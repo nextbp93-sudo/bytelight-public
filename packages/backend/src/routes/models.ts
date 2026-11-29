@@ -419,9 +419,9 @@ router.get('/models', async (req: Request, res: Response) => {
     models.push(...buildCodexCliCatalogEntries());
   }
 
-  // Consumer Antigravity terms forbid wrapping the CLI in third-party apps.
-  // Keep the historical catalog builder for migrations/tests, but never expose
-  // the lane from Bytelight unless it is rebuilt against an enterprise API.
+  if (!providerFilter || providerFilter === 'antigravity') {
+    models.push(...buildAntigravityCatalogEntries());
+  }
 
   if ((!providerFilter || providerFilter === 'huggingface') && providers.huggingface?.api_key && cfg.agent.routing !== 'sdk') {
     try {

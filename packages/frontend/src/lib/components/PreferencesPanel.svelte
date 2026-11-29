@@ -86,6 +86,7 @@
     // H2: OpenAI/Codex via the warm Codex app-server daemon (subscription/CLI-login).
     // Always selectable like claude-cli; catalog from /api/models?provider=codex-cli.
     { id: 'codex-cli',    label: 'Codex (CLI · subscription)' },
+    { id: 'antigravity',  label: 'Antigravity' },
   ];
 
   // Provider availability from /api/models/status (mirrors ModelSelector).

@@ -9,6 +9,7 @@ import { ACCENT_TEXT_COLOR_BY_THEME, CODEX_MODELS, ANTIGRAVITY_MODELS, OPENART_M
 
 const BACKEND_BUTTONS: ReadonlyArray<{ key: Backend; label: string }> = [
   { key: 'codex', label: 'Codex' },
+  { key: 'antigravity', label: 'Gemini' },
   { key: 'openart', label: 'OpenArt' },
 ];
 

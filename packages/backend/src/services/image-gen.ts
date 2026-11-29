@@ -102,7 +102,7 @@ export function getImageGenSettings(): ImageGenSettings {
   const antigravityModel = (getConfig('image_gen.antigravity_model') as AntigravityModel) || DEFAULT_ANTIGRAVITY_MODEL;
   return {
     enabled: getConfigBool('image_gen.enabled', false),
-    backend: ['codex', 'openai', 'cloudflare', 'openart'].includes(backend) ? backend as ImageGenSettings['backend'] : 'codex',
+    backend: ['codex', 'openai', 'cloudflare', 'antigravity', 'openart'].includes(backend) ? backend as ImageGenSettings['backend'] : 'codex',
     size: SIZE_MAP[size] ? size : 'square',
     quality: VALID_QUALITY.includes(quality) ? quality : 'auto',
     openaiModel: getConfig('image_gen.openai_model') || 'gpt-image-2',
@@ -745,8 +745,116 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
   };
 }
 
-async function generateViaAntigravity(_input: GenerateInput): Promise<GenerateResult> {
-  throw new ImageGenError('Antigravity is disabled in Bytelight to comply with consumer-plan terms.');
+async function generateViaAntigravity(input: GenerateInput): Promise<GenerateResult> {
+  const start = Date.now();
+  const { guidance: sizeDesc } = resolveSize(input);
+  const sizeGuidance = sizeDesc ? ` Make it ${sizeDesc}.` : '';
+  const refs = (await resolveAllRefs(input)).slice(0, 3);
+
+  // Build reference instruction if refs exist (Nano Banana ImagePaths takes up to 3)
+  const refLine = refs.length > 0
+    ? `Use these reference images in ImagePaths (max 3) to maintain strict character/subject consistency: ${refs.join(', ')}. `
+    : '';
+
+  const instruction = `Invoke the image-generator subagent immediately to generate one image. ${refLine}Prompt: ${input.prompt}${sizeGuidance}`;
+
+  const bin = antigravityBin();
+  if (!existsSync(bin)) {
+    throw new ImageGenError(`Antigravity CLI not found at ${bin}. Install with: curl -fsSL https://antigravity.google/cli/install.sh | bash`);
+  }
+
+  const env = {
+    ...process.env,
+    PATH: `${join(homedir(), '.local', 'bin')}:${process.env.PATH || ''}`,
+    HOME: process.env.HOME || homedir(),
+  };
+
+  // Use request model if provided, otherwise fall back to configured default
+  // Only Gemini models can generate images — Claude/GPT models can't
+  const settings = getImageGenSettings();
+  const model = (input.agyModel && ANTIGRAVITY_MODELS.includes(input.agyModel as AntigravityModel))
+    ? input.agyModel
+    : settings.antigravityModel;
+
+  const produced = await new Promise<string>((resolve, reject) => {
+    // Run from /tmp to avoid agy getting confused by workspace context
+    // agy's print mode accepts its prompt as the final positional argument; it does
+    // not read prompts from stdin. Keep every flag before --print, otherwise it
+    // mistakes a later flag (such as --print-timeout) for the prompt.
+    const child = spawn(bin, ['--model', model, '--dangerously-skip-permissions', '--print-timeout', '10m', '--print', instruction], { env, cwd: '/tmp', stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    let stdout = '';
+    let settled = false;
+    let lastSize = -1;
+    let stableHits = 0;
+    let foundPath: string | null = null;
+
+    const noteStdout = (chunk: string) => {
+      // Drain stdout so agy cannot block on a full pipe during long generations.
+      stdout = (stdout + chunk).slice(-20_000);
+    };
+
+    const settle = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killer);
+      clearInterval(poll);
+      fn();
+    };
+
+    const killer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      settle(() => reject(new ImageGenError('Image generation timed out (10 min).')));
+    }, 600_000);
+
+    const checkForImage = () => {
+      void (async () => {
+        try {
+          const p = foundPath ?? (await findNewestAntigravityImage(start));
+          if (!p) return;
+          foundPath = p;
+          const sz = (await fs.stat(p)).size;
+          if (sz > 0 && sz === lastSize) {
+            if (++stableHits >= 2) {
+              try { child.kill('SIGTERM'); } catch { /* ignore */ }
+              settle(() => resolve(p));
+            }
+          } else {
+            lastSize = sz;
+            stableHits = 0;
+          }
+        } catch { /* keep polling */ }
+      })();
+    };
+
+    const poll = setInterval(checkForImage, 500);
+
+    child.stdout.on('data', (d) => { noteStdout(String(d)); });
+    child.stderr.on('data', (d) => { stderr += String(d); });
+    checkForImage();
+    child.on('error', (err) => {
+      settle(() => reject(new ImageGenError(`Could not run agy CLI (${bin}): ${err.message}`)));
+    });
+    child.on('close', async (code) => {
+      const p = await findNewestAntigravityImage(start).catch(() => null);
+      if (p) settle(() => resolve(p));
+      else settle(() => reject(new ImageGenError(`agy exited ${code} with no image. ${stderr.slice(-400)}`)));
+    });
+  });
+
+  const producedExt = IMAGE_EXTS.has(extname(produced).toLowerCase()) ? extname(produced).toLowerCase() : '.png';
+  const filename = await newGalleryName(producedExt);
+  const dest = join(GALLERY_DIR, filename);
+  await fs.copyFile(produced, dest);
+
+  return {
+    filename,
+    path: dest,
+    backend: 'antigravity' as const,
+    model,
+    durationMs: Date.now() - start,
+    costUsd: 0,
+  };
 }
 
 // ─── OpenArt (direct MCP-over-HTTP) ──────────────────────────────────
@@ -1222,7 +1330,7 @@ export async function generateImage(input: GenerateInput): Promise<GenerateResul
   }
   if (effectiveBackend === 'cloudflare') return generateViaCloudflare(input);
   if (effectiveBackend === 'antigravity') {
-    throw new ImageGenError('Antigravity is disabled in Bytelight to comply with consumer-plan terms.');
+    return generateViaAntigravity(input);
   }
   if (effectiveBackend === 'openart') {
     return generateViaOpenArt(input);
@@ -1231,6 +1339,14 @@ export async function generateImage(input: GenerateInput): Promise<GenerateResul
   try {
     return await generateViaCodex(input);
   } catch (error) {
+    if (
+      error instanceof ImageGenError &&
+      /usage limit|hit your usage limit|quota|rate limit|too many requests|\b429\b|upgrade to pro|purchase more credits|Could not run codex CLI/i.test(error.message) &&
+      existsSync(antigravityBin())
+    ) {
+      console.warn('[image-gen] Codex hit usage/rate limit — automatically falling back to Antigravity Nano Banana');
+      return await generateViaAntigravity(input);
+    }
     if (!(error instanceof ImageGenError) || !error.message.startsWith('SAFETY_REFUSED:')) throw error;
     if ((input.subjects?.length ?? 0) || (input.extraRefs?.length ?? 0) || (input.oneOffRefs?.length ?? 0)) {
       console.warn('[image-gen] safety-refused with refs — retrying once without reference images');
