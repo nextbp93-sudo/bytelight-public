@@ -351,6 +351,16 @@ export const MODELS: readonly ModelEntry[] = [
   antigravityEntry('gemini-4-carbon-low', 'Gemini 4 Carbon (Low)'),
   antigravityEntry('gemini-4-carbon-medium', 'Gemini 4 Carbon (Medium)'),
   antigravityEntry('gemini-4-carbon-high', 'Gemini 4 Carbon (High)'),
+  // Antigravity's third-party allowance is separate from its Gemini quota.
+  // These ids come from `agy models` and must stay under the Antigravity
+  // provider: no direct Anthropic or OpenAI subscription is involved.
+  antigravityEntry('claude-opus-5-5-low', 'Claude Opus 5.5 (Low · Antigravity)'),
+  antigravityEntry('claude-opus-5-5-medium', 'Claude Opus 5.5 (Medium · Antigravity)'),
+  antigravityEntry('claude-opus-5-5-high', 'Claude Opus 5.5 (High · Antigravity)'),
+  antigravityEntry('claude-sonnet-5-5-low', 'Claude Sonnet 5.5 (Low · Antigravity)'),
+  antigravityEntry('claude-sonnet-5-5-medium', 'Claude Sonnet 5.5 (Medium · Antigravity)'),
+  antigravityEntry('claude-sonnet-5-5-high', 'Claude Sonnet 5.5 (High · Antigravity)'),
+  antigravityEntry('gpt-oss-120b-medium', 'GPT-OSS 120B (Medium · Antigravity)'),
 ] as const;
 
 /**

@@ -56,6 +56,25 @@ describe('model-manifest — Antigravity Argon catalog', () => {
   });
 });
 
+describe('model-manifest — Antigravity third-party allowance', () => {
+  test('registers every Claude and GPT-OSS model exposed by the Antigravity CLI', () => {
+    const ids = MODELS
+      .filter((m) => m.provider === 'antigravity' &&
+        (m.id.startsWith('claude-') || m.id.startsWith('gpt-oss-')))
+      .map((m) => m.id)
+      .sort();
+    assert.deepEqual(ids, [
+      'claude-opus-5-5-high',
+      'claude-opus-5-5-low',
+      'claude-opus-5-5-medium',
+      'claude-sonnet-5-5-high',
+      'claude-sonnet-5-5-low',
+      'claude-sonnet-5-5-medium',
+      'gpt-oss-120b-medium',
+    ]);
+  });
+});
+
 describe('model-manifest — Codex (ChatGPT OAuth) catalog presence', () => {
   test('all expected Codex model ids are registered', () => {
     const registered = new Set(codexModels.map((m) => m.id));

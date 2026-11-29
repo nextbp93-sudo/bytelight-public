@@ -35,7 +35,7 @@ export const PROVIDER_ROWS: ProviderRow[] = [
   { id: 'claude', label: 'Claude' },
   { id: 'claude-cli', label: 'Claude CLI' },
   { id: 'codex-cli', label: 'Codex CLI' },
-  { id: 'antigravity', label: 'Neon' },
+  { id: 'antigravity', label: 'Antigravity' },
   { id: 'openai-codex', label: 'Codex' },
   { id: 'openai', label: 'OpenAI' },
   { id: 'openrouter', label: 'OpenRouter' },

@@ -118,7 +118,11 @@ function num(value: unknown): number | null {
 function isoOrNull(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  // Antigravity uses the Unix epoch when an untouched quota bucket has no
+  // meaningful reset yet. Rendering that sentinel in local time produced the
+  // alarming-but-false "Dec 31 at 6:00 PM" date in the Usage screen.
+  if (Number.isNaN(date.getTime()) || date.getTime() <= 0) return null;
+  return date.toISOString();
 }
 
 function antigravityWindowMinutes(id: string, name: string): number | null {

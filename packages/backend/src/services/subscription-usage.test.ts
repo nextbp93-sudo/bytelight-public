@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  parseAntigravityUsage,
   parseClaudeUsage,
   parseCodexRateLimits,
   parseCodexTokenCountLine,
 } from './subscription-usage.js';
+
+test('parses Antigravity third-party quota and hides epoch reset sentinels', () => {
+  const usage = parseAntigravityUsage({
+    command: {
+      name: 'usage',
+      data: {
+        groups: [{
+          name: 'Claude and GPT models',
+          buckets: [{
+            id: '3p-weekly',
+            name: 'Weekly Limit Remaining',
+            remaining_fraction: 1,
+            reset_time: '1970-01-01T00:00:00Z',
+          }],
+        }],
+      },
+    },
+  });
+  assert.equal(usage.groups[0]?.buckets[0]?.remainingPercent, 100);
+  assert.equal(usage.groups[0]?.buckets[0]?.resetsAt, null);
+});
 
 test('parses a real-shaped Claude usage payload', () => {
   const usage = parseClaudeUsage({

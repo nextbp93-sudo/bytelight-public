@@ -78,7 +78,7 @@
     // — no BYOK key). Catalog fetched from /api/models?provider=codex-cli; always
     // selectable like claude-cli (no availability status object gates it).
     { id: 'codex-cli',    label: 'Codex (CLI · subscription)', placeholder: false },
-    { id: 'antigravity',  label: 'Gemini Neon (Antigravity)', placeholder: false },
+    { id: 'antigravity',  label: 'Antigravity', placeholder: false },
     { id: 'huggingface',  label: 'HuggingFace', placeholder: true },
   ];
 
@@ -579,12 +579,12 @@
           ? data.map((m: { id: string; name?: string }) => ({ id: m.id, name: m.name ?? m.id }))
           : [];
       } else {
-        antigravityFetchError = `Couldn't load Gemini Neon models (${res.status})`;
+        antigravityFetchError = `Couldn't load Antigravity models (${res.status})`;
       }
     } catch (err) {
       antigravityFetchError = err instanceof Error
-        ? `Couldn't load Gemini Neon models — ${err.message}`
-        : "Couldn't load Gemini Neon models — network error";
+        ? `Couldn't load Antigravity models — ${err.message}`
+        : "Couldn't load Antigravity models — network error";
     } finally {
       antigravityLoading = false;
       antigravityLoaded = true;
@@ -954,7 +954,7 @@
               <button type="button" class="retry-btn" onclick={() => void fetchAntigravityModels({ force: true })}>Retry</button>
             </div>
           {:else if antigravityModels.length === 0}
-            <div class="row disabled">No Gemini Neon models found</div>
+            <div class="row disabled">No Antigravity models found</div>
           {:else}
             {#each antigravityModels as m}
               <button class="row" class:active={draftModel === m.id} onclick={() => selectModel(m.id)}>
