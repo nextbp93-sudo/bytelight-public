@@ -372,11 +372,7 @@ export function resolveRuntimeForRef(modelRef: ModelRef): RuntimeDispatchPacket 
         capabilities: CODEX_CLI_CAPABILITIES,
       };
     case 'antigravity-cli':
-      return {
-        runtime: antigravityCliRuntime,
-        modelRef,
-        capabilities: ANTIGRAVITY_CLI_CAPABILITIES,
-      };
+      throw new Error('Antigravity is disabled in Bytelight: consumer plans do not permit third-party CLI wrappers.');
     default: {
       const _exhaustive: never = modelRef.runtime;
       throw new Error(`Unhandled runtime: ${_exhaustive as string}`);

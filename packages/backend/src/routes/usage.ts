@@ -9,7 +9,6 @@ import {
 } from '../services/db.js';
 import { authMiddleware } from '../middleware/auth.js';
 import {
-  getAntigravityUsage,
   getClaudeUsage,
   getCodexUsage,
   listPersistedUsageWindows,
@@ -103,12 +102,8 @@ router.get('/usage/codex', authMiddleware, async (_req, res) => {
   }
 });
 
-router.get('/usage/antigravity', authMiddleware, async (req, res) => {
-  try {
-    res.json(await getAntigravityUsage(req.query.refresh === '1'));
-  } catch (error) {
-    res.status(502).json({ error: error instanceof Error ? error.message : 'Antigravity usage unavailable' });
-  }
+router.get('/usage/antigravity', authMiddleware, (_req, res) => {
+  res.status(410).json({ error: 'Antigravity polling is disabled to comply with consumer-plan terms.' });
 });
 
 router.get('/usage/windows', authMiddleware, (req, res) => {

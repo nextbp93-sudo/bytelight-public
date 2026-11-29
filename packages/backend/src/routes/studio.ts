@@ -66,7 +66,7 @@ router.put('/studio/settings', (req, res) => {
     if ('enabled' in b) writes.push(['image_gen.enabled', b.enabled ? 'true' : 'false']);
     if ('backend' in b) {
       const v = String(b.backend);
-      if (!['codex', 'openai', 'cloudflare', 'antigravity', 'openart'].includes(v)) { res.status(400).json({ error: 'backend must be codex, openai, cloudflare, antigravity, or openart' }); return; }
+      if (!['codex', 'openai', 'cloudflare', 'openart'].includes(v)) { res.status(400).json({ error: 'backend must be codex, openai, cloudflare, or openart' }); return; }
       writes.push(['image_gen.backend', v]);
     }
     if ('size' in b) {

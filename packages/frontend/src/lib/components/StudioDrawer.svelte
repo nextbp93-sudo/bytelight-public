@@ -54,7 +54,7 @@
     { value: '3:2', label: '3:2' }, { value: '4:5', label: '4:5' }, { value: '5:4', label: '5:4' },
     { value: 'custom', label: 'Custom' },
   ];
-  const PROVIDERS = ['codex', 'openai', 'cloudflare', 'antigravity', 'openart'] as const;
+  const PROVIDERS = ['codex', 'openai', 'cloudflare', 'openart'] as const;
   const MODELS: Record<string, Array<{ value: string; label: string }>> = {
     codex: [{ value: 'gpt-5.4', label: 'GPT-5.4' }, { value: 'gpt-5.4-mini', label: 'GPT-5.4 Mini' }],
     openai: [{ value: 'gpt-image-2', label: 'GPT Image 2' }, { value: 'gpt-image-1.5', label: 'GPT Image 1.5' }],

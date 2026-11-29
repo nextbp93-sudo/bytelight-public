@@ -494,44 +494,9 @@ async function newestCodexTranscripts(limit: number): Promise<string[]> {
 }
 
 let codexCache: { at: number; data: CodexUsage } | null = null;
-let antigravityCache: { at: number; data: AntigravityUsage } | null = null;
 
-export async function getAntigravityUsage(forceRefresh = false): Promise<AntigravityUsage> {
-  if (!forceRefresh && antigravityCache && Date.now() - antigravityCache.at < USAGE_CACHE_MS) {
-    return antigravityCache.data;
-  }
-  const { stdout } = await execFileAsync(
-    ANTIGRAVITY_CLI_PATH,
-    ['-p', '/usage', '--output-format', 'json'],
-    { timeout: 30_000, maxBuffer: 2 * 1024 * 1024 },
-  );
-  let raw: Record<string, unknown>;
-  try {
-    raw = JSON.parse(stdout.trim()) as Record<string, unknown>;
-  } catch {
-    throw new Error('Antigravity CLI returned unreadable usage data');
-  }
-  const data = parseAntigravityUsage(raw);
-  for (const group of data.groups) {
-    const lane = `antigravity:${group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-    for (const bucket of group.buckets) {
-      recordUsageWindow({
-        lane,
-        windowKey: bucket.id || bucket.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
-        usedPercent: bucket.usedPercent,
-        windowMinutes: bucket.windowMinutes,
-        resetsAt: bucket.resetsAt,
-        capturedAt: data.capturedAt,
-        metadata: {
-          groupName: group.name,
-          bucketName: bucket.name,
-          remainingPercent: bucket.remainingPercent,
-        },
-      });
-    }
-  }
-  antigravityCache = { at: Date.now(), data };
-  return data;
+export async function getAntigravityUsage(_forceRefresh = false): Promise<AntigravityUsage> {
+  throw new Error('Antigravity polling is disabled: consumer plans do not permit third-party CLI wrappers.');
 }
 
 export async function getCodexUsage(): Promise<CodexUsage> {

@@ -78,7 +78,6 @@
     // — no BYOK key). Catalog fetched from /api/models?provider=codex-cli; always
     // selectable like claude-cli (no availability status object gates it).
     { id: 'codex-cli',    label: 'Codex (CLI · subscription)', placeholder: false },
-    { id: 'antigravity',  label: 'Antigravity', placeholder: false },
     { id: 'huggingface',  label: 'HuggingFace', placeholder: true },
   ];
 
