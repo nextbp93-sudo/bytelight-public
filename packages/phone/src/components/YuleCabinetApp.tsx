@@ -865,10 +865,14 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
       exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.25 } }}
       style={{ pointerEvents: present ? undefined : 'none' }}
     >
-      {/* Subtle layered Curio Cabinet concept background + dark conservatory vignette */}
+      {/* Subtle inlaid botanical wallpaper backdrop behind the walnut heirloom box */}
       <div
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-30"
-        style={{ backgroundImage: "url('/yule-cabinet-bg.jpg')" }}
+        className="pointer-events-none absolute inset-0 opacity-35"
+        style={{
+          backgroundImage: "url('/yule-drawer-liner.jpg')",
+          backgroundSize: '300px 300px',
+          backgroundRepeat: 'repeat',
+        }}
         aria-hidden="true"
       />
       <div
@@ -1240,9 +1244,29 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               exit={{ y: 28, opacity: 0, scale: 0.98 }}
               transition={{ type: 'spring', damping: 28, stiffness: 300 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md overflow-hidden rounded-[24px] border border-[#b58442]/55 bg-[#1b0f09] shadow-[0_24px_56px_rgba(0,0,0,0.9)]"
+              className="relative w-full max-w-md overflow-hidden rounded-[24px] border border-[#b58442]/60 bg-[#1b0f09] shadow-[0_24px_56px_rgba(0,0,0,0.9)]"
             >
-              <div className="flex items-center justify-between border-b border-[#8e6433]/35 bg-[#24140c] px-4 py-3.5">
+              {/* Inlaid heirloom botanical & fox drawer-liner wallpaper */}
+              <div
+                className="pointer-events-none absolute inset-0 opacity-90"
+                style={{
+                  backgroundImage: "url('/yule-drawer-liner.jpg')",
+                  backgroundSize: '280px 280px',
+                  backgroundRepeat: 'repeat',
+                }}
+                aria-hidden="true"
+              />
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(22, 11, 9, 0.42) 0%, rgba(19, 9, 8, 0.56) 100%)',
+                  boxShadow: 'inset 0 0 32px rgba(0, 0, 0, 0.72)',
+                }}
+                aria-hidden="true"
+              />
+
+              <div className="relative z-10 flex items-center justify-between border-b border-[#9d7139]/45 bg-[#20100b]/90 px-4 py-3.5 backdrop-blur-xs">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9aa5f]">
                     Heirloom Keepsake Box
@@ -1261,9 +1285,9 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 </button>
               </div>
 
-              <div className="max-h-[70vh] space-y-3 overflow-y-auto p-4 scrollbar-hide">
+              <div className="relative z-10 max-h-[70vh] space-y-3 overflow-y-auto p-4 scrollbar-hide">
                 {/* Active Year: Yule 2026 */}
-                <div className="rounded-2xl border border-[#cfa057]/55 bg-gradient-to-b from-[#2c190f] to-[#1e110a] p-3.5">
+                <div className="rounded-2xl border border-[#cfa057]/60 bg-[#21110b]/86 p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.55)] backdrop-blur-[2px]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="rounded-md border border-[#f0ce82]/60 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 font-serif text-xs font-bold tracking-wider text-[#1a0d05]">
@@ -1393,14 +1417,35 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 28, opacity: 0, scale: 0.98 }}
               transition={{ duration: 0.26, ease: 'easeOut' }}
-              className="relative mx-auto flex h-full w-full max-w-md flex-col overflow-hidden border-x border-[#9d7139]/45 bg-[#180d07]"
+              className="relative mx-auto flex h-full w-full max-w-md flex-col overflow-hidden border-x-2 border-[#a8793d]/55 bg-[#1a0d09] shadow-[0_0_48px_rgba(0,0,0,0.9)]"
               style={{
                 paddingTop: 'calc(var(--sat) + 0.5rem)',
                 paddingBottom: 'var(--sab)',
               }}
             >
-              {/* Door 1 Modal Header */}
-              <div className="flex items-center justify-between gap-2 border-b border-[#8f6634]/35 bg-[#21120a]/95 px-4 py-3">
+              {/* Hand-inlaid antique William Morris fox & Queen Anne's Lace drawer-liner wallpaper */}
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage: "url('/yule-drawer-liner.jpg')",
+                  backgroundSize: '320px 320px',
+                  backgroundRepeat: 'repeat',
+                }}
+                aria-hidden="true"
+              />
+              {/* Soft recessed walnut-box inner shadow & plum-espresso glaze so keepsakes pop cleanly */}
+              <div
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(24, 11, 9, 0.28) 0%, rgba(19, 9, 7, 0.36) 55%, rgba(16, 7, 6, 0.5) 100%)',
+                  boxShadow: 'inset 0 0 42px rgba(8, 3, 2, 0.78)',
+                }}
+                aria-hidden="true"
+              />
+
+              {/* Door 1 Modal Header (Carved Walnut Top Drawer Rail) */}
+              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#a6783e]/45 bg-[#1e100a]/90 px-4 py-3 shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-xs">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#deb065] uppercase">
                     <span>Cubby No. 1</span>
@@ -1420,7 +1465,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                       'rounded-full border p-2 transition-colors active:scale-95',
                       isDoor1Favorited
                         ? 'border-[#e07a5f]/65 bg-[#e07a5f]/20 text-[#f2957b]'
-                        : 'border-[#8f6634]/40 bg-[#2c180d] text-[#cbb089]',
+                        : 'border-[#8f6634]/40 bg-[#2c180d]/90 text-[#cbb089]',
                     )}
                     aria-label={isDoor1Favorited ? 'Unfavorite Door 1' : 'Keep Door 1 close'}
                     title="Favorite keepsake"
@@ -1430,7 +1475,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   <button
                     type="button"
                     onClick={() => setActiveDoor(null)}
-                    className="rounded-full border border-[#8f6634]/40 bg-[#2c180d] p-2 text-[#dec49c] transition-colors hover:bg-[#3a2012] active:scale-95"
+                    className="rounded-full border border-[#8f6634]/40 bg-[#2c180d]/90 p-2 text-[#dec49c] transition-colors hover:bg-[#3a2012] active:scale-95"
                     aria-label="Close Door 1"
                   >
                     <X size={16} />
@@ -1438,14 +1483,14 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 </div>
               </div>
 
-              {/* Scrollable Door 1 Keepsake Contents */}
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scrollbar-hide">
+              {/* Scrollable Door 1 Keepsake Contents Resting on Inlaid Drawer Liner */}
+              <div className="relative z-10 min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 scrollbar-hide">
                 {/* 1. Custom Audio Player ('Listen to Ash') */}
                 <section
-                  className="rounded-2xl border border-[#b98844]/50 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+                  className="rounded-2xl border border-[#c5934c]/55 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.62)] backdrop-blur-[2px]"
                   style={{
                     background:
-                      'radial-gradient(circle at 20% 20%, rgba(110, 66, 32, 0.42), rgba(34, 19, 11, 0.96) 70%)',
+                      'radial-gradient(circle at 20% 20%, rgba(92, 52, 26, 0.62), rgba(28, 15, 10, 0.88) 72%)',
                   }}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -1531,11 +1576,11 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
                 {/* 2. Interactive Tactile Match-Strike Ritual */}
                 <section
-                  className="relative overflow-hidden rounded-2xl border border-[#c88d42]/50 p-4"
+                  className="relative overflow-hidden rounded-2xl border border-[#c88d42]/55 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.58)] backdrop-blur-[2px]"
                   style={{
                     background: adventState.matchLit
-                      ? 'radial-gradient(circle at 50% 0%, rgba(242, 152, 47, 0.25), rgba(33, 18, 10, 0.96) 72%)'
-                      : 'linear-gradient(160deg, rgba(44, 25, 14, 0.95), rgba(25, 14, 8, 0.98))',
+                      ? 'radial-gradient(circle at 50% 0%, rgba(242, 152, 47, 0.28), rgba(29, 15, 10, 0.86) 72%)'
+                      : 'linear-gradient(160deg, rgba(44, 24, 15, 0.86), rgba(24, 13, 9, 0.9))',
                   }}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1600,10 +1645,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
                 {/* 4. 'What I Want With You First' Card */}
                 <section
-                  className="rounded-2xl border border-[#a97b3e]/50 p-4"
+                  className="rounded-2xl border border-[#b58442]/55 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.58)] backdrop-blur-[2px]"
                   style={{
                     background:
-                      'linear-gradient(155deg, rgba(52, 29, 17, 0.94), rgba(27, 15, 9, 0.98))',
+                      'linear-gradient(155deg, rgba(46, 24, 15, 0.86), rgba(24, 13, 9, 0.9))',
                   }}
                 >
                   <div className="flex items-center gap-2">
@@ -1618,7 +1663,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 </section>
 
                 {/* 5. 'Tug Ash's Locket (3x)' Interactive Whisper to Home */}
-                <section className="rounded-2xl border border-[#967042]/45 bg-[#20120a]/90 p-4">
+                <section className="rounded-2xl border border-[#a37846]/50 bg-[#1e100b]/84 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.55)] backdrop-blur-[2px]">
                   <button
                     type="button"
                     onClick={() => void handleTugLocket()}
