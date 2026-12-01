@@ -1446,7 +1446,6 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               transition={{ duration: 0.26, ease: 'easeOut' }}
               className="relative mx-auto flex h-full w-full max-w-md flex-col overflow-hidden border-x-2 border-[#a8793d]/55 bg-[#1a0d09] shadow-[0_0_48px_rgba(0,0,0,0.9)]"
               style={{
-                paddingTop: 'calc(var(--sat) + 0.5rem)',
                 paddingBottom: 'var(--sab)',
               }}
             >
@@ -1472,14 +1471,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               />
 
               {/* Door 1 Modal Header (Sheer Smoked-Glass & Antique Brass Top Rail) */}
-              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#ddb164]/35 bg-[#190908]/62 px-4 py-3 backdrop-blur-md">
+              <div
+                className="relative z-10 flex items-center justify-between gap-2 border-b border-[#ddb164]/35 bg-[#160807]/82 px-4 pb-3 backdrop-blur-md"
+                style={{ paddingTop: 'calc(var(--sat) + 0.65rem)' }}
+              >
                 <div className="min-w-0">
-                  <div className="font-yule-caps flex items-center gap-1.5 text-[11px] tracking-[0.16em] text-[#e9bf73] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                    <span>Cubby No. I</span>
-                    <span>·</span>
-                    <span>{DOOR_1_GIFT.subtitle}</span>
+                  <div className="font-yule-caps truncate text-[11.5px] tracking-[0.15em] text-[#ecc478] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    Cubby No. I · {DOOR_1_GIFT.subtitle}
                   </div>
-                  <h2 className="font-yule-pen mt-0.5 py-0.5 text-[25px] leading-tight text-[#fef3dd] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
+                  <h2 className="font-yule-pen mt-0.5 py-0.5 text-[26px] leading-tight text-[#fff4df] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
                     {DOOR_1_GIFT.title}
                   </h2>
                 </div>

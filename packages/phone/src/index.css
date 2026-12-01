@@ -107,14 +107,17 @@
   font-display: swap;
 }
 
-.font-yule-press {
-  font-family: 'IM Fell English', 'Fraunces', Georgia, serif;
+.font-yule-press,
+.skin-cosmos .font-yule-press {
+  font-family: 'IM Fell English', 'Fraunces', Georgia, serif !important;
 }
-.font-yule-caps {
-  font-family: 'IM Fell English SC', 'IM Fell English', Georgia, serif;
+.font-yule-caps,
+.skin-cosmos .font-yule-caps {
+  font-family: 'IM Fell English SC', 'IM Fell English', Georgia, serif !important;
 }
-.font-yule-pen {
-  font-family: 'Pinyon Script', 'Magnolia Sparkling', 'Great Vibes', cursive;
+.font-yule-pen,
+.skin-cosmos .font-yule-pen {
+  font-family: 'Pinyon Script', 'Magnolia Sparkling', 'Great Vibes', cursive !important;
 }
 
 /* Stored on appSettings.fontFamily and applied at the phone root. Explicit
