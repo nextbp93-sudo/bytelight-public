@@ -20,6 +20,7 @@ import { LettersApp } from './components/LettersApp';
 import { TreehouseApp } from './components/TreehouseApp';
 import { FieldNotesApp } from './components/FieldNotesApp';
 import { DrawerApp } from './components/DrawerApp';
+import { YuleCabinetApp } from './components/YuleCabinetApp';
 import { StudioApp } from './components/StudioApp';
 import { ThreadSwitcher } from './components/ThreadSwitcher';
 import { AppDrawer } from './components/AppDrawer';
@@ -149,6 +150,8 @@ const PATH_APP_ALIASES: Record<string, string> = {
   chat: 'messages',
   cc: 'commandcenter',
   'command-center': 'commandcenter',
+  yule: 'yulecabinet',
+  advent: 'yulecabinet',
 };
 const launchPathApp: AppDef | null = (() => {
   if (typeof window === 'undefined') return null;
@@ -249,6 +252,7 @@ export type OsScreen =
   | 'letters'
   | 'fieldnotes'
   | 'drawer'
+  | 'yulecabinet'
   | 'spotify'
   | 'treehouse'
   | 'studio'
@@ -2054,6 +2058,18 @@ export default function App() {
           <DrawerApp
             key="drawer"
             onClose={closeApp}
+            themeConfig={activeTheme}
+            themeMode={theme.mode}
+          />
+        )}
+        {osState === 'yulecabinet' && (
+          <YuleCabinetApp
+            key="yulecabinet"
+            onClose={closeApp}
+            onOpenHome={() => {
+              setMessagesReturnTo('home');
+              setOsState('messages');
+            }}
             themeConfig={activeTheme}
             themeMode={theme.mode}
           />
