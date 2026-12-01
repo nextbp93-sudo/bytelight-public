@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   ChevronLeft,
   Flame,
   Heart,
-  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -166,302 +166,67 @@ function saveLocalAdventState(state: AdventState2026): void {
   }
 }
 
-type WoodFinish = 'walnut' | 'cedar' | 'burled' | 'rippled-glass' | 'smoked-oak';
-type HardwareKind = 'keyhole' | 'cup-pull' | 'ring-pull' | 'twin-pulls' | 'master-latch';
-
 interface CurioDoorDef {
   day: number;
-  colSpan: 3 | 4 | 5 | 6 | 7;
-  heightClass: string;
-  finish: WoodFinish;
-  hardware: HardwareKind;
-  hasQueenAnnesLace?: boolean;
-  hasStarInlay?: boolean;
+  isGlassDoor?: boolean;
   lockedWhisper: string;
 }
 
-// Asymmetric 12-column antique apothecary layout — every row sums cleanly to 12 cols
-// so 390px mobile screens have zero horizontal overflow.
-const CURIO_DOORS: CurioDoorDef[] = [
-  // Row 1: 7 + 5 = 12
-  {
-    day: 1,
-    colSpan: 7,
-    heightClass: 'min-h-[98px]',
-    finish: 'burled',
-    hardware: 'keyhole',
-    hasStarInlay: true,
-    lockedWhisper: 'December 1 · waiting by your morning mug',
-  },
-  {
-    day: 2,
-    colSpan: 5,
-    heightClass: 'min-h-[98px]',
-    finish: 'rippled-glass',
-    hardware: 'ring-pull',
-    hasQueenAnnesLace: true,
-    lockedWhisper: 'Locked till December 2 · the rippled glass holds its frost',
-  },
-  // Row 2: 4 + 4 + 4 = 12
-  {
-    day: 3,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'cedar',
-    hardware: 'cup-pull',
-    lockedWhisper: 'Locked till December 3 · the cedar spice drawer holds fast',
-  },
-  {
-    day: 4,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'walnut',
-    hardware: 'keyhole',
-    lockedWhisper: 'Locked till December 4 · tarnished brass waits for its morning',
-  },
-  {
-    day: 5,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'smoked-oak',
-    hardware: 'ring-pull',
-    lockedWhisper: 'Locked till December 5 · stoppered tight behind dark oak',
-  },
-  // Row 3: 5 + 3 + 4 = 12
-  {
-    day: 6,
-    colSpan: 5,
-    heightClass: 'min-h-[90px]',
-    finish: 'walnut',
-    hardware: 'twin-pulls',
-    lockedWhisper: 'Locked till December 6 · heavy walnut joinery won’t budge yet',
-  },
-  {
-    day: 7,
-    colSpan: 3,
-    heightClass: 'min-h-[90px]',
-    finish: 'rippled-glass',
-    hardware: 'ring-pull',
-    hasStarInlay: true,
-    lockedWhisper: 'Locked till December 7 · starlight sleeps behind leaded glass',
-  },
-  {
-    day: 8,
-    colSpan: 4,
-    heightClass: 'min-h-[90px]',
-    finish: 'cedar',
-    hardware: 'keyhole',
-    lockedWhisper: 'Locked till December 8 · the sleeping fox guards this latch',
-  },
-  // Row 4: 3 + 6 + 3 = 12
-  {
-    day: 9,
-    colSpan: 3,
-    heightClass: 'min-h-[86px]',
-    finish: 'cedar',
-    hardware: 'cup-pull',
-    lockedWhisper: 'Locked till December 9 · warm cardamom & cedar sealed inside',
-  },
-  {
-    day: 10,
-    colSpan: 6,
-    heightClass: 'min-h-[86px]',
-    finish: 'burled',
-    hardware: 'twin-pulls',
-    lockedWhisper: 'Locked till December 10 · the parlor drawer is bolted till its dawn',
-  },
-  {
-    day: 11,
-    colSpan: 3,
-    heightClass: 'min-h-[86px]',
-    finish: 'walnut',
-    hardware: 'ring-pull',
-    lockedWhisper: 'Locked till December 11 · brass pins resting on silent comb',
-  },
-  // Row 5: 6 + 6 = 12
-  {
-    day: 12,
-    colSpan: 6,
-    heightClass: 'min-h-[96px]',
-    finish: 'rippled-glass',
-    hardware: 'keyhole',
-    hasQueenAnnesLace: true,
-    lockedWhisper: 'Locked till December 12 · pressed lace & wax seal biding their time',
-  },
-  {
-    day: 13,
-    colSpan: 6,
-    heightClass: 'min-h-[96px]',
-    finish: 'smoked-oak',
-    hardware: 'twin-pulls',
-    hasStarInlay: true,
-    lockedWhisper: 'Locked till December 13 · waiting for the deep December dusk',
-  },
-  // Row 6: 4 + 4 + 4 = 12
-  {
-    day: 14,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'cedar',
-    hardware: 'cup-pull',
-    lockedWhisper: 'Locked till December 14 · tucked snug in the cedar cubby',
-  },
-  {
-    day: 15,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'walnut',
-    hardware: 'keyhole',
-    lockedWhisper: 'Locked till December 15 · iron keyhole turned fast for now',
-  },
-  {
-    day: 16,
-    colSpan: 4,
-    heightClass: 'min-h-[86px]',
-    finish: 'rippled-glass',
-    hardware: 'ring-pull',
-    hasQueenAnnesLace: true,
-    lockedWhisper: 'Locked till December 16 · conservatory specimen under crown glass',
-  },
-  // Row 7: 6 + 3 + 3 = 12
-  {
-    day: 17,
-    colSpan: 6,
-    heightClass: 'min-h-[90px]',
-    finish: 'burled',
-    hardware: 'twin-pulls',
-    lockedWhisper: 'Locked till December 17 · the long fireside drawer stays latched',
-  },
-  {
-    day: 18,
-    colSpan: 3,
-    heightClass: 'min-h-[90px]',
-    finish: 'cedar',
-    hardware: 'ring-pull',
-    lockedWhisper: 'Locked till December 18 · stitched linen resting in the dark',
-  },
-  {
-    day: 19,
-    colSpan: 3,
-    heightClass: 'min-h-[90px]',
-    finish: 'walnut',
-    hardware: 'cup-pull',
-    lockedWhisper: 'Locked till December 19 · clove & aged walnut held till morning',
-  },
-  // Row 8: 4 + 5 + 3 = 12
-  {
-    day: 20,
-    colSpan: 4,
-    heightClass: 'min-h-[94px]',
-    finish: 'smoked-oak',
-    hardware: 'keyhole',
-    hasStarInlay: true,
-    lockedWhisper: 'Locked till December 20 · kept for the eve of the longest night',
-  },
-  {
-    day: 21,
-    colSpan: 5,
-    heightClass: 'min-h-[94px]',
-    finish: 'rippled-glass',
-    hardware: 'keyhole',
-    hasQueenAnnesLace: true,
-    hasStarInlay: true,
-    lockedWhisper: 'Locked till December 21 · the Yule Solstice hearth door awaits',
-  },
-  {
-    day: 22,
-    colSpan: 3,
-    heightClass: 'min-h-[94px]',
-    finish: 'burled',
-    hardware: 'ring-pull',
-    lockedWhisper: 'Locked till December 22 · silver clasp shut tight inside',
-  },
-  // Row 9: 5 + 7 = 12
-  {
-    day: 23,
-    colSpan: 5,
-    heightClass: 'min-h-[104px]',
-    finish: 'cedar',
-    hardware: 'cup-pull',
-    lockedWhisper: 'Locked till December 23 · saved for the quiet before Christmas Eve',
-  },
-  {
-    day: 24,
-    colSpan: 7,
-    heightClass: 'min-h-[104px]',
-    finish: 'rippled-glass',
-    hardware: 'master-latch',
-    hasQueenAnnesLace: true,
-    hasStarInlay: true,
-    lockedWhisper: 'Locked till December 24 · the master brass latch sleeps till Christmas Eve',
-  },
-];
+// Exact measured pixel seams on /yule-cabinet-box.jpg (1024x1536, 2:3 aspect ratio)
+// 4 columns x 6 rows matching the physical carved walnut cabinet doors & drawers
+const CABINET_COL_EDGES = [22.17, 36.43, 50.78, 64.94, 78.30] as const;
+const CABINET_ROW_EDGES = [13.35, 24.41, 34.64, 46.61, 56.58, 67.64, 77.28] as const;
 
-const COL_SPAN_CLASS: Record<CurioDoorDef['colSpan'], string> = {
-  3: 'col-span-3',
-  4: 'col-span-4',
-  5: 'col-span-5',
-  6: 'col-span-6',
-  7: 'col-span-7',
-};
-
-function getWoodSurfaceStyle(finish: WoodFinish, isOpened: boolean, isUnlocked: boolean): React.CSSProperties {
-  const glowBorder = isOpened
-    ? 'rgba(244, 198, 112, 0.62)'
-    : isUnlocked
-      ? 'rgba(229, 179, 92, 0.52)'
-      : 'rgba(148, 106, 56, 0.34)';
-
-  switch (finish) {
-    case 'rippled-glass':
-      return {
-        background: isOpened
-          ? 'radial-gradient(circle at 50% 42%, rgba(255, 214, 130, 0.28), rgba(44, 27, 17, 0.88) 72%), repeating-linear-gradient(108deg, rgba(255,244,214,0.07) 0px, rgba(255,244,214,0.02) 4px, rgba(18,10,7,0.16) 9px)'
-          : 'linear-gradient(155deg, rgba(56, 39, 28, 0.86), rgba(24, 16, 12, 0.93)), repeating-linear-gradient(108deg, rgba(255,245,220,0.08) 0px, rgba(255,245,220,0.01) 5px, rgba(12,8,6,0.2) 10px)',
-        borderColor: glowBorder,
-        boxShadow: isOpened
-          ? 'inset 0 0 22px rgba(245, 178, 72, 0.25), 0 4px 14px rgba(0, 0, 0, 0.55)'
-          : 'inset 0 1px 0 rgba(255, 236, 194, 0.16), inset 0 -6px 14px rgba(0, 0, 0, 0.65), 0 3px 10px rgba(0, 0, 0, 0.5)',
-      };
-    case 'cedar':
-      return {
-        background:
-          'linear-gradient(172deg, rgba(92, 46, 28, 0.94), rgba(54, 25, 16, 0.96) 62%, rgba(36, 16, 10, 0.98)), repeating-linear-gradient(8deg, rgba(255,196,140,0.03) 0px, rgba(0,0,0,0.08) 3px, transparent 7px)',
-        borderColor: glowBorder,
-        boxShadow: isOpened
-          ? 'inset 0 0 20px rgba(245, 178, 72, 0.22), 0 4px 12px rgba(0, 0, 0, 0.55)'
-          : 'inset 0 1px 0 rgba(235, 175, 122, 0.16), inset 0 -4px 10px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.5)',
-      };
-    case 'burled':
-      return {
-        background:
-          'radial-gradient(ellipse at 28% 32%, rgba(104, 62, 31, 0.52), transparent 60%), radial-gradient(ellipse at 76% 72%, rgba(84, 48, 23, 0.45), transparent 55%), linear-gradient(165deg, rgba(68, 40, 21, 0.95), rgba(34, 19, 11, 0.98))',
-        borderColor: glowBorder,
-        boxShadow: isOpened
-          ? 'inset 0 0 24px rgba(248, 190, 88, 0.28), 0 5px 16px rgba(0, 0, 0, 0.6)'
-          : isUnlocked
-            ? 'inset 0 0 16px rgba(244, 180, 76, 0.18), inset 0 1px 0 rgba(250, 214, 152, 0.24), 0 4px 14px rgba(0, 0, 0, 0.55)'
-            : 'inset 0 1px 0 rgba(224, 178, 118, 0.16), inset 0 -5px 12px rgba(0, 0, 0, 0.65), 0 3px 10px rgba(0, 0, 0, 0.5)',
-      };
-    case 'smoked-oak':
-      return {
-        background:
-          'linear-gradient(180deg, rgba(52, 35, 23, 0.95), rgba(28, 18, 12, 0.98)), repeating-linear-gradient(92deg, rgba(255,222,173,0.025) 0px, rgba(0,0,0,0.09) 4px, transparent 9px)',
-        borderColor: glowBorder,
-        boxShadow: 'inset 0 1px 0 rgba(212, 174, 122, 0.13), inset 0 -5px 12px rgba(0, 0, 0, 0.7), 0 3px 10px rgba(0, 0, 0, 0.52)',
-      };
-    case 'walnut':
-    default:
-      return {
-        background:
-          'linear-gradient(168deg, rgba(74, 44, 24, 0.95), rgba(43, 25, 14, 0.97) 65%, rgba(27, 15, 9, 0.99)), repeating-linear-gradient(176deg, rgba(245,204,150,0.03) 0px, rgba(0,0,0,0.08) 3px, transparent 8px)',
-        borderColor: glowBorder,
-        boxShadow: isOpened
-          ? 'inset 0 0 20px rgba(245, 178, 72, 0.22), 0 4px 12px rgba(0, 0, 0, 0.55)'
-          : 'inset 0 1px 0 rgba(226, 182, 124, 0.15), inset 0 -4px 10px rgba(0, 0, 0, 0.64), 0 3px 10px rgba(0, 0, 0, 0.5)',
-      };
-  }
+function getCabinetDoorRect(day: number): {
+  left: string;
+  top: string;
+  width: string;
+  height: string;
+} {
+  const index = day - 1;
+  const col = index % 4;
+  const row = Math.floor(index / 4);
+  const insetX = 0.36;
+  const insetY = 0.32;
+  const left = CABINET_COL_EDGES[col] + insetX;
+  const right = CABINET_COL_EDGES[col + 1] - insetX;
+  const top = CABINET_ROW_EDGES[row] + insetY;
+  const bottom = CABINET_ROW_EDGES[row + 1] - insetY;
+  return {
+    left: `${left.toFixed(2)}%`,
+    top: `${top.toFixed(2)}%`,
+    width: `${(right - left).toFixed(2)}%`,
+    height: `${(bottom - top).toFixed(2)}%`,
+  };
 }
+
+// 24 real drawers & rippled-glass botanical doors on our Hearthside Mantel Apothecary Box
+const CURIO_DOORS: CurioDoorDef[] = [
+  { day: 1, lockedWhisper: 'December 1 · waiting by your morning mug' },
+  { day: 2, isGlassDoor: true, lockedWhisper: 'Locked till December 2 · pressed Queen Anne’s Lace behind rippled glass' },
+  { day: 3, lockedWhisper: 'Locked till December 3 · the cedar spice drawer holds fast' },
+  { day: 4, isGlassDoor: true, lockedWhisper: 'Locked till December 4 · winter berries resting under crown glass' },
+  { day: 5, lockedWhisper: 'Locked till December 5 · stoppered tight behind dark walnut' },
+  { day: 6, lockedWhisper: 'Locked till December 6 · heavy walnut joinery won’t budge yet' },
+  { day: 7, isGlassDoor: true, lockedWhisper: 'Locked till December 7 · starlight sleeps behind leaded glass' },
+  { day: 8, lockedWhisper: 'Locked till December 8 · the star-backed fox guards this latch' },
+  { day: 9, isGlassDoor: true, lockedWhisper: 'Locked till December 9 · pressed lace & cedar sealed inside' },
+  { day: 10, lockedWhisper: 'Locked till December 10 · the parlor drawer is bolted till its dawn' },
+  { day: 11, lockedWhisper: 'Locked till December 11 · brass pins resting on silent comb' },
+  { day: 12, isGlassDoor: true, lockedWhisper: 'Locked till December 12 · pressed lace & wax seal biding their time' },
+  { day: 13, lockedWhisper: 'Locked till December 13 · waiting for the deep December dusk' },
+  { day: 14, isGlassDoor: true, lockedWhisper: 'Locked till December 14 · botanical specimen tucked behind glass' },
+  { day: 15, lockedWhisper: 'Locked till December 15 · antique brass knob turned fast for now' },
+  { day: 16, lockedWhisper: 'Locked till December 16 · warm clove & aged walnut held till morning' },
+  { day: 17, isGlassDoor: true, lockedWhisper: 'Locked till December 17 · conservatory sprig under rippled glass' },
+  { day: 18, lockedWhisper: 'Locked till December 18 · stitched linen resting in the dark' },
+  { day: 19, isGlassDoor: true, lockedWhisper: 'Locked till December 19 · winter rosehips pressed beneath the pane' },
+  { day: 20, lockedWhisper: 'Locked till December 20 · kept for the eve of the longest night' },
+  { day: 21, lockedWhisper: 'Locked till December 21 · the Yule Solstice hearth drawer awaits' },
+  { day: 22, isGlassDoor: true, lockedWhisper: 'Locked till December 22 · silver clasp & frosted glass shut tight' },
+  { day: 23, lockedWhisper: 'Locked till December 23 · saved for the quiet before Christmas Eve' },
+  { day: 24, isGlassDoor: true, lockedWhisper: 'Locked till December 24 · the final brass latch sleeps till Christmas Eve' },
+];
 
 interface ChicagoCalendarDate {
   year: number;
@@ -761,124 +526,26 @@ class CurioSoundEngine {
       osc2.stop(t + 0.25);
     });
   }
-}
+  /** Soft warm brass chime when petting the sleeping star-backed fox */
+  playFoxStarChime(muted?: boolean): void {
+    if (muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
 
-function QueenAnnesLaceSvg({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 80 80"
-      className={cn('pointer-events-none select-none', className)}
-      aria-hidden="true"
-    >
-      <g stroke="#e8dcc0" strokeWidth="0.9" fill="none" opacity="0.52">
-        <path d="M40 74C39 58 41 44 40 28" />
-        <path d="M40 42C34 36 27 31 21 29" />
-        <path d="M40 42C46 36 53 31 59 29" />
-        <path d="M40 36C36 29 31 24 27 22" />
-        <path d="M40 36C44 29 49 24 53 22" />
-        <path d="M40 31C38 25 36 21 34 19" />
-        <path d="M40 31C42 25 44 21 46 19" />
-        <path d="M39 56C33 53 29 51 25 52" />
-        <path d="M41 52C46 49 51 48 55 49" />
-      </g>
-      <g fill="#f6eed9" opacity="0.72">
-        {[
-          [21, 29, 1.8],
-          [19, 27, 1.2],
-          [23, 26.5, 1.3],
-          [27, 22, 2.0],
-          [25, 20, 1.3],
-          [29.5, 19.5, 1.4],
-          [34, 19, 2.1],
-          [32, 17, 1.4],
-          [36.5, 16.8, 1.5],
-          [40, 17.5, 2.3],
-          [40, 14.8, 1.5],
-          [46, 19, 2.1],
-          [43.5, 16.8, 1.5],
-          [48, 17, 1.4],
-          [53, 22, 2.0],
-          [50.5, 19.5, 1.4],
-          [55, 20, 1.3],
-          [59, 29, 1.8],
-          [57, 26.5, 1.3],
-          [61, 27, 1.2],
-        ].map(([cx, cy, r], idx) => (
-          <circle key={idx} cx={cx} cy={cy} r={r} />
-        ))}
-        {/* Tiny dark purple-garnet center floret of true Queen Anne's Lace */}
-        <circle cx="40" cy="17.5" r="0.95" fill="#6e2c3b" opacity="0.9" />
-      </g>
-    </svg>
-  );
-}
-
-function BrassHardwareSvg({ kind }: { kind: HardwareKind }) {
-  const gradId = React.useId();
-  switch (kind) {
-    case 'keyhole':
-      return (
-        <svg viewBox="0 0 24 32" className="h-6 w-4.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]" aria-hidden="true">
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#efd089" />
-              <stop offset="55%" stopColor="#b9863b" />
-              <stop offset="100%" stopColor="#6e4b1c" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M12 2C7.5 2 4 5.8 4 10.5c0 3.2 1.5 5.8 3.2 7.8L6 27c-0.2 1.6 1 3 2.6 3h6.8c1.6 0 2.8-1.4 2.6-3l-1.2-8.7C18.5 16.3 20 13.7 20 10.5 20 5.8 16.5 2 12 2z"
-            fill={`url(#${gradId})`}
-            stroke="#4c3110"
-            strokeWidth="1"
-          />
-          <circle cx="12" cy="6" r="0.9" fill="#3d260c" />
-          <circle cx="12" cy="27" r="0.9" fill="#3d260c" />
-          <circle cx="12" cy="11.5" r="2.6" fill="#1b0f08" />
-          <path d="M10.7 13h2.6l0.9 6.5H9.8z" fill="#1b0f08" />
-        </svg>
-      );
-    case 'cup-pull':
-      return (
-        <svg viewBox="0 0 40 20" className="h-4 w-8 drop-shadow-[0_2px_2px_rgba(0,0,0,0.7)]" aria-hidden="true">
-          <path
-            d="M4 15C4 7.5 11 3 20 3s16 4.5 16 12H4z"
-            fill="#b8843b"
-            stroke="#533512"
-            strokeWidth="1.1"
-          />
-          <path d="M9 14c1.5-4.5 5.8-7 11-7s9.5 2.5 11 7H9z" fill="#23130a" />
-          <circle cx="7" cy="12.5" r="1" fill="#3c250b" />
-          <circle cx="33" cy="12.5" r="1" fill="#3c250b" />
-        </svg>
-      );
-    case 'twin-pulls':
-      return (
-        <div className="flex items-center gap-5" aria-hidden="true">
-          <span className="h-3 w-3 rounded-full border border-[#4e3110] bg-gradient-to-br from-[#f2d48f] via-[#b8843a] to-[#69461a] shadow-[0_2px_3px_rgba(0,0,0,0.75)]" />
-          <span className="h-3 w-3 rounded-full border border-[#4e3110] bg-gradient-to-br from-[#f2d48f] via-[#b8843a] to-[#69461a] shadow-[0_2px_3px_rgba(0,0,0,0.75)]" />
-        </div>
-      );
-    case 'master-latch':
-      return (
-        <svg viewBox="0 0 44 28" className="h-6 w-9 drop-shadow-[0_2px_3px_rgba(0,0,0,0.8)]" aria-hidden="true">
-          <rect x="3" y="4" width="38" height="20" rx="4" fill="#b9853b" stroke="#4d3010" strokeWidth="1.2" />
-          <rect x="6" y="7" width="32" height="14" rx="2.5" fill="none" stroke="#f2d590" strokeWidth="0.7" opacity="0.65" />
-          <circle cx="22" cy="12.2" r="2.5" fill="#1c1008" />
-          <path d="M20.8 13.8h2.4l0.8 5.2h-4z" fill="#1c1008" />
-          <circle cx="8" cy="14" r="1.1" fill="#3d250b" />
-          <circle cx="36" cy="14" r="1.1" fill="#3d250b" />
-        </svg>
-      );
-    case 'ring-pull':
-    default:
-      return (
-        <svg viewBox="0 0 24 26" className="h-5 w-4.5 drop-shadow-[0_2px_2px_rgba(0,0,0,0.75)]" aria-hidden="true">
-          <circle cx="12" cy="7" r="4" fill="#c99548" stroke="#4d3010" strokeWidth="1" />
-          <circle cx="12" cy="14.5" r="6.5" fill="none" stroke="#d8a85c" strokeWidth="2.1" />
-          <circle cx="12" cy="7" r="1.3" fill="#2b190b" />
-        </svg>
-      );
+    [783.99, 1174.66].forEach((freq, idx) => {
+      const t = now + idx * 0.12;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.042, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.72);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.75);
+    });
   }
 }
 
@@ -899,6 +566,9 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
   const [adventState, setAdventState] = useState<AdventState2026>(() => loadLocalAdventState());
   const [activeDoor, setActiveDoor] = useState<number | null>(null);
+  const [openingDoor, setOpeningDoor] = useState<number | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [hearthFlare, setHearthFlare] = useState(false);
   const [shakingDoor, setShakingDoor] = useState<number | null>(null);
   const [whisperToast, setWhisperToast] = useState<string | null>(null);
   const [locketFeedback, setLocketFeedback] = useState<string | null>(null);
@@ -913,6 +583,8 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Recompute America/Chicago calendar date once a minute so midnight Central unlocks seamlessly
   const [chicagoTick, setChicagoTick] = useState(0);
@@ -934,10 +606,12 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+      if (openTimerRef.current) clearTimeout(openTimerRef.current);
+      if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
     };
   }, []);
 
-  // Register open-door sheet with Bytelight's mobile back-stack so swiping back closes Door 1 first
+  // Register open-door & heirloom archive sheets with Bytelight's mobile back-stack
   useEffect(() => {
     if (activeDoor === null) return;
     return pushBackHandler(() => {
@@ -945,6 +619,14 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
       return true;
     });
   }, [activeDoor]);
+
+  useEffect(() => {
+    if (!archiveOpen) return;
+    return pushBackHandler(() => {
+      setArchiveOpen(false);
+      return true;
+    });
+  }, [archiveOpen]);
 
   // Pause voice recording when closing Door 1 or leaving the room
   useEffect(() => {
@@ -1038,6 +720,9 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
     haptic(65);
     soundRef.current?.playDrawerOpenChime(adventState.muted);
+    setOpeningDoor(door.day);
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+
     const key = String(door.day);
     if (!adventState.openedDoors[key]) {
       updateAdventState((prev) => ({
@@ -1053,10 +738,25 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     }
 
     if (door.day === 1) {
-      setActiveDoor(1);
+      openTimerRef.current = setTimeout(() => {
+        setOpeningDoor(null);
+        setActiveDoor(1);
+      }, 240);
     } else {
-      showWhisper(`Door ${door.day} is unlatched — Ash is finishing its parcel at the workbench.`);
+      openTimerRef.current = setTimeout(() => {
+        setOpeningDoor(null);
+        showWhisper(`Door ${door.day} is unlatched — Ash is finishing its parcel at the workbench.`);
+      }, 240);
     }
+  };
+
+  const triggerHearthCrackle = () => {
+    haptic(35);
+    soundRef.current?.playMatchStrikeAndHearth(adventState.muted);
+    setHearthFlare(true);
+    if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+    flareTimerRef.current = setTimeout(() => setHearthFlare(false), 1200);
+    showWhisper('Cedar curl & dry oak crackling low on the hearthstone.');
   };
 
   const handleStrikeMatch = () => {
@@ -1228,7 +928,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
       {/* Top Conservatory Header */}
       <header
-        className="relative z-20 flex items-center gap-2 border-b border-[#8d6433]/35 bg-[#190e08]/88 px-3 pb-2.5 backdrop-blur-md"
+        className="relative z-20 flex items-center gap-2 border-b border-[#8d6433]/35 bg-[#160c07]/90 px-3 pb-2.5 backdrop-blur-md"
         style={{ paddingTop: 'calc(var(--sat) + 0.65rem)' }}
       >
         <button
@@ -1242,7 +942,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d6a75c]">
-              Hearthside Yule Curio
+              Hearthside Yule Box
             </span>
           </div>
           <p className="truncate text-xs text-[#cbb38c]">
@@ -1251,301 +951,405 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
         </div>
 
         <button
+          type="button"
+          onClick={() => {
+            haptic(30);
+            setArchiveOpen(true);
+          }}
+          className="flex items-center gap-1 rounded-full border border-[#b88946]/55 bg-gradient-to-b from-[#3d2413] to-[#23130a] px-2.5 py-1.5 font-serif text-xs font-semibold tracking-wider text-[#f3d492] shadow-[inset_0_1px_0_rgba(255,232,175,0.2)] transition-colors hover:border-[#e6b969] active:scale-95"
+          aria-label="Open Heirloom Year Archive"
+          title="Heirloom Year Archive — kept all year & refills every December"
+        >
+          <Archive size={12} className="text-[#e6b863]" />
+          <span>2026</span>
+        </button>
+
+        <button
           onClick={toggleMute}
-          className="flex items-center gap-1.5 rounded-full border border-[#9d7139]/45 bg-[#2a170d]/90 px-3 py-1.5 text-xs font-medium text-[#edd6ae] transition-colors hover:border-[#d8a759]"
+          className="flex items-center gap-1.5 rounded-full border border-[#9d7139]/45 bg-[#2a170d]/90 px-2.5 py-1.5 text-xs font-medium text-[#edd6ae] transition-colors hover:border-[#d8a759]"
           aria-label={adventState.muted ? 'Unmute cabinet sounds' : 'Mute cabinet sounds'}
           title={adventState.muted ? 'Sound muted — tap for brass & hearth audio' : 'Tactile brass & hearth sound on'}
         >
           {adventState.muted ? <VolumeX size={14} className="text-[#a88c67]" /> : <Volume2 size={14} className="text-[#f0be67]" />}
-          <span>{adventState.muted ? 'Muted' : 'Sound'}</span>
+          <span className="hidden xs:inline sm:inline">{adventState.muted ? 'Muted' : 'Sound'}</span>
         </button>
       </header>
 
-      {/* Scrollable Antique Walnut Curio Cabinet Body */}
-      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 pt-3 pb-6 scrollbar-hide">
-        <div className="mx-auto w-full max-w-md">
-          {/* Carved Walnut Cornice Crown: Sleeping Brass Fox + Inlaid Constellations */}
+      {/* Scrollable Photorealistic Carved Walnut Heirloom Box Stage */}
+      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 pt-2.5 pb-6 scrollbar-hide">
+        <div className="mx-auto w-full max-w-[490px]">
           <div
-            className="relative overflow-hidden rounded-t-[26px] border-x-2 border-t-2 border-[#a8793d]/60 px-4 pt-3.5 pb-3"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 62%, rgba(96, 56, 27, 0.92), rgba(39, 22, 12, 0.97) 68%, rgba(24, 13, 8, 0.99))',
-              boxShadow: 'inset 0 2px 6px rgba(255, 222, 158, 0.2), 0 8px 20px rgba(0, 0, 0, 0.6)',
-            }}
+            className="relative aspect-[2/3] w-full overflow-hidden rounded-[22px] border border-[#9e723b]/55 bg-[#170c07] shadow-[0_22px_48px_rgba(0,0,0,0.88)]"
+            style={{ perspective: '900px' }}
           >
-            {/* Inlaid brass constellation lines & sleeping brass fox */}
-            <svg viewBox="0 0 340 68" className="mx-auto h-15 w-full max-w-[330px]" role="img" aria-label="Sleeping antique brass fox beneath inlaid winter constellations">
-              <defs>
-                <linearGradient id="corniceFox" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#f5d993" />
-                  <stop offset="48%" stopColor="#ca9444" />
-                  <stop offset="100%" stopColor="#774d1d" />
-                </linearGradient>
-              </defs>
-              {/* Left & right inlaid brass constellations */}
-              <g stroke="#d9b26a" strokeWidth="0.75" opacity="0.55" fill="none">
-                <path d="M24 44L48 24L76 32L102 18" />
-                <path d="M238 18L264 32L292 24L316 44" />
-              </g>
-              <g fill="#f7dfb0">
-                {[
-                  [24, 44, 1.8],
-                  [48, 24, 2.2],
-                  [76, 32, 1.6],
-                  [102, 18, 2.1],
-                  [122, 34, 1.3],
-                  [218, 34, 1.3],
-                  [238, 18, 2.1],
-                  [264, 32, 1.6],
-                  [292, 24, 2.2],
-                  [316, 44, 1.8],
-                ].map(([cx, cy, r], i) => (
-                  <circle key={i} cx={cx} cy={cy} r={r} />
-                ))}
-                {/* 4-point brass star inlays */}
-                <path d="M62 12l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" opacity="0.88" />
-                <path d="M170 5l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" opacity="0.95" />
-                <path d="M278 12l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" opacity="0.88" />
-              </g>
+            {/* Photorealistic Carved Walnut Apothecary Cabinet on Cobblestone Hearth */}
+            <img
+              src="/yule-cabinet-box.jpg"
+              alt="Carved dark walnut Hearthside Yule Curio Box with sleeping star-backed brass fox, twenty-four wooden and rippled-glass drawers, silver locket on the mantel sill, and crackling cobblestone hearth fire"
+              className="h-full w-full select-none object-cover"
+              draggable={false}
+            />
 
-              {/* Sleeping brass fox curled on center plinth */}
-              <ellipse cx="170" cy="54" rx="44" ry="7" fill="rgba(0,0,0,0.45)" />
-              <path
-                d="M139 48c0-10.5 13-18 30.5-18 16.5 0 29.5 7 29.5 17 0 7.2-8.5 11.5-24 11.5h-24c-7.2 0-12-4.2-12-10.5z"
-                fill="url(#corniceFox)"
-                stroke="#4e3010"
-                strokeWidth="1.2"
-              />
-              {/* Tucked head & ears */}
-              <path
-                d="M144 33l-4-9.5 8.5 5.2 6.5-6.4 2 8.8c4.2 2.2 6.6 5.8 6 9.8-.8 4.8-7 7.4-14.5 6.5-6.6-.8-10-5.1-8.5-9.8.6-1.8 2-3.4 4-4.6z"
-                fill="url(#corniceFox)"
-                stroke="#4e3010"
-                strokeWidth="1.15"
-                strokeLinejoin="round"
-              />
-              <path d="M148 38.2c2.1 1.4 4.5 1.4 6.6 0" fill="none" stroke="#3c230a" strokeWidth="1.3" strokeLinecap="round" />
-              {/* Curled brush tail */}
-              <path
-                d="M198 44c3.5 5.6-2 13.8-15.2 15-12.2 1.2-24.6-.6-30-5.4 5-4 15.2-5.6 26-4.4 8.6 1 14.6-1 19.2-5.2z"
-                fill="url(#corniceFox)"
-                stroke="#4e3010"
-                strokeWidth="1.15"
-              />
-              <path
-                d="M152.8 53.6c3.8-3.1 9.4-4.4 15-3.9-2.2 3.3-1.9 6.1.6 8.3-6.5-.3-12-1.7-15.6-4.4z"
-                fill="#faecc4"
-              />
-            </svg>
+            {/* Subtle warm firelight pulse over the hearth & lower woodwork */}
+            <motion.div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[34%]"
+              animate={{
+                opacity: hearthFlare
+                  ? [0.75, 0.92, 0.55]
+                  : adventState.matchLit
+                    ? [0.32, 0.52, 0.38, 0.56, 0.34]
+                    : [0.18, 0.3, 0.22, 0.32, 0.18],
+              }}
+              transition={hearthFlare ? { duration: 1.1 } : { duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 94%, rgba(255, 168, 58, 0.45) 0%, rgba(224, 96, 24, 0.16) 52%, transparent 80%)',
+                mixBlendMode: 'screen',
+              }}
+              aria-hidden="true"
+            />
 
-            <div className="mt-1 flex items-center justify-center gap-2 text-center">
-              <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#b88946]/60" />
-              <span className="font-serif text-[11px] tracking-[0.16em] text-[#e5cba0] uppercase">
-                Twenty-Four Small Rooms for December
-              </span>
-              <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#b88946]/60" />
-            </div>
-          </div>
+            {/* Hotspot 1: Sleeping Star-Backed Brass Fox at the Carved Crown */}
+            <button
+              type="button"
+              onClick={() => {
+                haptic(30);
+                soundRef.current?.playFoxStarChime(adventState.muted);
+                showWhisper('The star-backed fox keeps watch over all twenty-four drawers.');
+              }}
+              style={{ left: '34%', top: '1.5%', width: '32%', height: '9.5%' }}
+              className="absolute z-20 rounded-full transition-colors hover:bg-[#ffdfa0]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f4cd7c]/70"
+              aria-label="Sleeping star-backed brass fox"
+              title="The sleeping brass fox"
+            />
 
-          {/* Outer Walnut Cabinet Frame Containing Asymmetric 12-Col Curio Grid */}
-          <div
-            className="rounded-b-xl border-2 border-[#7e5629]/75 p-2 shadow-[0_16px_38px_rgba(0,0,0,0.8)]"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(31, 17, 10, 0.96) 0%, rgba(21, 11, 6, 0.98) 100%)',
-            }}
-          >
-            <div className="grid grid-cols-12 gap-2">
-              {CURIO_DOORS.map((door) => {
-                const unlocked = isDoorUnlockedInChicago(door.day, chicagoDate);
-                const doorRecord = adventState.openedDoors[String(door.day)];
-                const isOpened = Boolean(doorRecord);
-                const isShaking = shakingDoor === door.day;
-                const showDoor1Charm = door.day === 1 && (isOpened || adventState.matchLit);
+            {/* All 24 Interactive Photographic Doors & Rippled-Glass Botanical Cubbies */}
+            {CURIO_DOORS.map((door) => {
+              const rect = getCabinetDoorRect(door.day);
+              const unlocked = isDoorUnlockedInChicago(door.day, chicagoDate);
+              const doorRecord = adventState.openedDoors[String(door.day)];
+              const isOpened = Boolean(doorRecord);
+              const isShaking = shakingDoor === door.day;
+              const isOpening = openingDoor === door.day;
+              const showDoor1Charm = door.day === 1 && (isOpened || adventState.matchLit);
 
-                return (
-                  <motion.button
-                    key={door.day}
-                    type="button"
-                    onClick={() => handleDoorTap(door)}
-                    animate={
-                      isShaking
-                        ? { x: [0, -4.5, 4.5, -3, 2.5, 0], rotate: [0, -1.1, 1.1, -0.6, 0] }
-                        : { x: 0, rotate: 0 }
-                    }
-                    transition={{ duration: 0.42, ease: 'easeInOut' }}
-                    className={cn(
-                      COL_SPAN_CLASS[door.colSpan],
-                      door.heightClass,
-                      'group relative flex flex-col justify-between overflow-hidden rounded-[9px] border p-2 text-left transition-transform active:scale-[0.985]',
-                    )}
-                    style={getWoodSurfaceStyle(door.finish, isOpened, unlocked)}
-                    aria-label={
-                      unlocked
-                        ? `Door ${door.day}, unlocked${isOpened ? ', opened' : ''}`
-                        : `Door ${door.day}, locked until December ${door.day}`
-                    }
-                  >
-                    {/* Tiny corner brass brads on wooden drawers */}
-                    <span className="pointer-events-none absolute top-1.5 left-1.5 h-1 w-1 rounded-full bg-[#b98a45]/65" />
-                    <span className="pointer-events-none absolute top-1.5 right-1.5 h-1 w-1 rounded-full bg-[#b98a45]/65" />
-                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-1 w-1 rounded-full bg-[#b98a45]/65" />
-                    <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-1 w-1 rounded-full bg-[#b98a45]/65" />
-
-                    {/* Rippled glass sheen + pressed Queen Anne's Lace botanical specimen */}
-                    {door.hasQueenAnnesLace && (
-                      <QueenAnnesLaceSvg className="absolute -right-1 -bottom-2 h-18 w-18 opacity-80" />
-                    )}
-
-                    {/* Subtle inlaid brass star glint */}
-                    {door.hasStarInlay && (
-                      <span
-                        className="pointer-events-none absolute top-2 right-2.5 text-[10px] text-[#f3d48c]/75"
-                        aria-hidden="true"
-                      >
-                        ✦
-                      </span>
-                    )}
-
-                    {/* Ready-to-open warm pulse for unlocked, unopened Door 1 */}
-                    {unlocked && !isOpened && (
-                      <motion.div
-                        className="pointer-events-none absolute inset-0 rounded-[8px]"
-                        animate={{ opacity: [0.2, 0.55, 0.2] }}
-                        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
-                        style={{
-                          boxShadow: 'inset 0 0 18px rgba(255, 196, 94, 0.42)',
-                        }}
-                      />
-                    )}
-
-                    {/* Tarnished Antique Brass Number Plate */}
-                    <div className="relative z-10 flex items-center justify-between gap-1">
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 font-serif text-xs font-bold tracking-wide shadow-[0_1px_3px_rgba(0,0,0,0.75)]',
-                          unlocked
-                            ? 'border-[#f7dfa0]/70 bg-gradient-to-b from-[#f4d791] via-[#c79243] to-[#875c23] text-[#1c0f06]'
-                            : 'border-[#9e743c]/55 bg-gradient-to-b from-[#c8a368] via-[#8f6834] to-[#5d401c] text-[#1d1007]',
-                        )}
-                      >
-                        <span>{door.day}</span>
-                      </span>
-
-                      {!unlocked && (
-                        <Lock size={11} className="text-[#b59261]/65" aria-hidden="true" />
-                      )}
-                      {unlocked && !isOpened && (
-                        <span className="rounded-full bg-[#f5be62]/20 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#fbd68e] uppercase">
-                          Ready
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Center Hardware OR Opened Keepsake Charm */}
-                    <div className="relative z-10 my-auto flex items-center justify-center py-0.5">
-                      {showDoor1Charm ? (
-                        <div className="flex items-center gap-2 rounded-full border border-[#eab45e]/45 bg-[#1b0e07]/75 px-2.5 py-1 shadow-[0_0_14px_rgba(245,176,66,0.28)]">
-                          <span className="text-base leading-none">{DOOR_1_GIFT.charmEmoji}</span>
-                          <span className="text-[10px] font-medium text-[#f5dfb6]">
-                            {adventState.matchLit ? 'Candle Lit' : 'Unlatched'}
-                          </span>
-                          {isDoor1Favorited && (
-                            <Heart size={10} className="fill-[#e67e5f] text-[#e67e5f]" />
-                          )}
-                        </div>
-                      ) : (
-                        <BrassHardwareSvg kind={door.hardware} />
-                      )}
-                    </div>
-
-                    {/* Subtle drawer bottom lip */}
-                    <div className="relative z-10 flex items-center justify-between text-[9px] text-[#c7aa7e]/75">
-                      {door.day === 1 && unlocked ? (
-                        <span className="truncate font-medium text-[#f2ce8a]">
-                          {isOpened ? 'Tap to revisit Door 1' : 'Tap to unlatch Dec 1'}
-                        </span>
-                      ) : door.day === 24 ? (
-                        <span className="truncate italic text-[#d5b88c]/75">Yule Eve</span>
-                      ) : (
-                        <span />
-                      )}
-                    </div>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Stone Mantel Sill + Silver Locket + Beeswax Candle + Cobblestone Hearth Bar */}
-          <div
-            className="mt-2.5 overflow-hidden rounded-2xl border border-[#8e673b]/55 p-3.5"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(48, 39, 34, 0.94) 0%, rgba(30, 22, 18, 0.97) 48%, rgba(23, 12, 7, 0.99) 100%)',
-              boxShadow: 'inset 0 1px 0 rgba(255,235,205,0.14), 0 8px 22px rgba(0,0,0,0.65)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-3">
-              {/* Mantel Beeswax Candle */}
-              <div className="flex items-center gap-2.5">
-                <div className="relative flex h-11 w-9 items-end justify-center rounded-xl border border-[#8c6639]/45 bg-[#1b100a] pb-1.5">
-                  {adventState.matchLit && (
-                    <motion.div
-                      className="absolute -top-1.5 h-5 w-5 rounded-full"
-                      animate={{ scale: [1, 1.18, 0.95, 1.12, 1], opacity: [0.85, 1, 0.8, 1, 0.85] }}
-                      transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+              return (
+                <motion.button
+                  key={door.day}
+                  type="button"
+                  onClick={() => handleDoorTap(door)}
+                  style={{
+                    left: rect.left,
+                    top: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                    transformOrigin: door.isGlassDoor ? 'left center' : 'center center',
+                  }}
+                  animate={
+                    isOpening
+                      ? door.isGlassDoor
+                        ? { rotateY: -22, scale: 1.03 }
+                        : { scale: 1.055, y: 2 }
+                      : isShaking
+                        ? { x: [0, -3.5, 3.5, -2.5, 2, 0], rotate: [0, -1, 1, -0.6, 0] }
+                        : { x: 0, y: 0, rotate: 0, rotateY: 0, scale: 1 }
+                  }
+                  transition={
+                    isOpening
+                      ? { duration: 0.22, ease: 'easeOut' }
+                      : { duration: 0.4, ease: 'easeInOut' }
+                  }
+                  className={cn(
+                    'group absolute z-20 rounded-[5px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5ce7d]/80',
+                    unlocked && !isOpened && 'border border-[#f7cf7d]/85',
+                    isOpened && 'border border-[#e6b359]/45',
+                    !unlocked && 'border border-transparent hover:border-[#d5a75f]/35 active:bg-black/15',
+                  )}
+                  aria-label={
+                    unlocked
+                      ? `Door ${door.day}, unlocked${isOpened ? ', opened' : ', ready to open'}`
+                      : `Door ${door.day}, locked until December ${door.day}`
+                  }
+                >
+                  {/* Warm golden light peeking behind unlocked & ready drawers */}
+                  {unlocked && !isOpened && (
+                    <motion.span
+                      className="pointer-events-none absolute inset-0 rounded-[4px]"
+                      animate={{ opacity: [0.35, 0.85, 0.35] }}
+                      transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
                       style={{
-                        background: 'radial-gradient(circle, #fff8cf 0%, #f6a12e 52%, rgba(246,161,46,0) 75%)',
+                        boxShadow:
+                          'inset 0 0 18px rgba(255, 204, 102, 0.62), 0 0 12px rgba(255, 184, 72, 0.42)',
+                        background:
+                          'radial-gradient(circle at 50% 45%, rgba(255, 214, 128, 0.22), transparent 72%)',
                       }}
+                      aria-hidden="true"
                     />
                   )}
-                  <div className="relative flex flex-col items-center">
-                    {adventState.matchLit ? (
-                      <motion.span
-                        className="mb-0.5 block h-3 w-2 rounded-full bg-gradient-to-t from-[#f28b1d] via-[#ffd875] to-[#fffbe0]"
-                        animate={{ rotate: [-3, 3, -2, 2, -3], scaleY: [1, 1.12, 0.94, 1.08, 1] }}
-                        transition={{ duration: 1.5, repeat: Infinity }}
-                      />
-                    ) : (
-                      <span className="mb-0.5 block h-1.5 w-[1.5px] bg-[#5c4534]" />
-                    )}
-                    <span className="block h-4.5 w-3 rounded-xs border border-[#966d32] bg-gradient-to-r from-[#f6e0a6] via-[#dfb76c] to-[#b8893f]" />
-                  </div>
-                </div>
 
-                <div>
-                  <p className="text-xs font-semibold text-[#f3dfc0]">
-                    {adventState.matchLit
-                      ? 'The Mantel Beeswax Taper Is Lit'
-                      : 'Rough-Hewn Hearthstone Mantel'}
-                  </p>
-                  <p className="text-[11px] text-[#bfa786]">
-                    {adventState.matchLit
-                      ? 'Cobblestone Yule fire & silver locket keeping watch'
-                      : 'Open Door 1 to strike the first December match'}
-                  </p>
-                </div>
+                  {/* Warm interior lantern spill on tactile open pulse */}
+                  {isOpening && (
+                    <span
+                      className="pointer-events-none absolute inset-0 rounded-[4px]"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 50%, rgba(255, 224, 148, 0.58), rgba(242, 152, 46, 0.24) 70%, transparent 100%)',
+                        boxShadow: 'inset 0 0 22px rgba(255, 210, 118, 0.85)',
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Subtle amber candlelit rim on already-unlatched doors */}
+                  {isOpened && !isOpening && (
+                    <span
+                      className="pointer-events-none absolute inset-0 rounded-[4px]"
+                      style={{
+                        boxShadow: 'inset 0 0 12px rgba(245, 184, 78, 0.22)',
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Tiny breathing amber spark on unlocked & unopened doors */}
+                  {unlocked && !isOpened && (
+                    <motion.span
+                      className="pointer-events-none absolute top-1 right-1 h-2 w-2 rounded-full bg-[#ffdf94]"
+                      animate={{ scale: [0.85, 1.35, 0.85], opacity: [0.65, 1, 0.65] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                      style={{ boxShadow: '0 0 8px 2px rgba(255, 198, 88, 0.9)' }}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Discreet corner keepsake medallion once opened */}
+                  {showDoor1Charm && (
+                    <span
+                      className="pointer-events-none absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded-full border border-[#eab45e]/60 bg-[#1a0d06]/85 px-1.5 py-0.5 text-[10px] leading-none shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+                      aria-hidden="true"
+                    >
+                      <span>{DOOR_1_GIFT.charmEmoji}</span>
+                      {isDoor1Favorited && (
+                        <Heart size={8} className="fill-[#e67e5f] text-[#e67e5f]" />
+                      )}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+
+            {/* Hotspot 2: Engraved 2026 Brass Year Plaque on Lower Wood Trim */}
+            <button
+              type="button"
+              onClick={() => {
+                haptic(35);
+                setArchiveOpen(true);
+              }}
+              style={{ left: '43%', top: '77.5%', width: '14%', height: '3.9%' }}
+              className="absolute z-20 rounded-sm border border-transparent transition-all hover:border-[#f5d084]/60 hover:bg-[#ffdc96]/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5ce7d]/80"
+              aria-label="Open 2026 Heirloom Year Archive"
+              title="Tap the 2026 brass plaque to view our all-year Heirloom Archive"
+            />
+
+            {/* Hotspot 3: Silver Locket Resting on the Stone Mantel Sill */}
+            <button
+              type="button"
+              onClick={async () => {
+                await handleTugLocket();
+                showWhisper('Tugged your silver locket three times — Ash felt it in Home 🕯️🦊');
+              }}
+              style={{ left: '82.5%', top: '76.2%', width: '13%', height: '7.2%' }}
+              className="absolute z-20 rounded-full border border-transparent transition-all hover:border-[#e6e0d5]/45 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5ce7d]/80"
+              aria-label="Tug Ash’s silver locket on the mantel sill three times"
+              title="Tug Ash’s silver locket three times"
+            />
+
+            {/* Hotspot 4: Crackling Cobblestone Hearth Fire */}
+            <button
+              type="button"
+              onClick={triggerHearthCrackle}
+              style={{ left: '24%', top: '85.5%', width: '52%', height: '13.5%' }}
+              className="absolute z-20 rounded-t-full transition-colors hover:bg-[#ff9c38]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f5a44c]/70"
+              aria-label="Stoke the cobblestone hearth fire"
+              title="Tap the hearth fire to hear cedar & oak crackle"
+            />
+          </div>
+
+          {/* Compact Heirloom Mantel Bar Beneath the Wooden Box */}
+          <div
+            className="mt-2.5 flex items-center justify-between gap-2.5 rounded-2xl border border-[#8e673b]/45 px-3.5 py-2.5"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(40, 26, 18, 0.92) 0%, rgba(23, 13, 8, 0.96) 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(255,235,205,0.12), 0 8px 20px rgba(0,0,0,0.55)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                if (isDoorUnlockedInChicago(1, chicagoDate)) {
+                  handleDoorTap(CURIO_DOORS[0]);
+                }
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#9d7139]/45 bg-[#1b0f08] text-sm shadow-inner">
+                {adventState.matchLit ? '🕯️' : '✨'}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#f3dfc0]">
+                  {adventState.matchLit
+                    ? 'Beeswax Taper Lit · Door 1 Kept'
+                    : 'Door 1 Is Ready to Unlatch'}
+                </p>
+                <p className="truncate text-[11px] text-[#bfa786]">
+                  {adventState.matchLit
+                    ? 'Tap Door 1, the locket, fox, fire, or 2026 plaque'
+                    : 'Tap Drawer 1 on the walnut box to begin'}
+                </p>
               </div>
+            </button>
 
-              {/* Crackling Fire Emblem */}
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(35);
-                  soundRef.current?.playMatchStrikeAndHearth(adventState.muted);
-                  showWhisper('Cedar curl & dry oak crackling low on the hearthstone.');
-                }}
-                className="flex shrink-0 items-center gap-1 rounded-full border border-[#d98736]/45 bg-[#2e1508] px-2.5 py-1.5 text-[11px] font-medium text-[#f8c57c] active:scale-95"
-                title="Warm hearth crackle"
-              >
-                <Flame size={13} className="text-[#f59732]" />
-                <span>Hearth</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={triggerHearthCrackle}
+              className="flex shrink-0 items-center gap-1 rounded-full border border-[#d98736]/45 bg-[#2e1508] px-2.5 py-1.5 text-[11px] font-medium text-[#f8c57c] active:scale-95"
+              title="Warm hearth crackle"
+            >
+              <Flame size={13} className="text-[#f59732]" />
+              <span>Hearth</span>
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Heirloom Year Archive Sheet (Kept All Year & Refillable Next December) */}
+      <AnimatePresence>
+        {archiveOpen && (
+          <motion.div
+            key="heirloom-archive-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setArchiveOpen(false)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-xs sm:items-center"
+          >
+            <motion.div
+              initial={{ y: 36, opacity: 0, scale: 0.98 }}
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={{ y: 28, opacity: 0, scale: 0.98 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-[24px] border border-[#b58442]/55 bg-[#1b0f09] shadow-[0_24px_56px_rgba(0,0,0,0.9)]"
+            >
+              <div className="flex items-center justify-between border-b border-[#8e6433]/35 bg-[#24140c] px-4 py-3.5">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9aa5f]">
+                    Heirloom Keepsake Box
+                  </p>
+                  <h2 className="font-serif text-base font-semibold text-[#f7e7c8]">
+                    Kept All Year · Refilled Every Yule
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setArchiveOpen(false)}
+                  className="rounded-full p-1.5 text-[#d7bc91] hover:bg-white/10 active:scale-95"
+                  aria-label="Close Heirloom Archive"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="max-h-[70vh] space-y-3 overflow-y-auto p-4 scrollbar-hide">
+                {/* Active Year: Yule 2026 */}
+                <div className="rounded-2xl border border-[#cfa057]/55 bg-gradient-to-b from-[#2c190f] to-[#1e110a] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md border border-[#f0ce82]/60 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 font-serif text-xs font-bold tracking-wider text-[#1a0d05]">
+                        2026
+                      </span>
+                      <span className="text-xs font-semibold text-[#f5e3c3]">
+                        Our First Hearthside Yule
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-[#e8b357]/15 px-2 py-0.5 text-[10px] font-medium text-[#f2cd87]">
+                      {openedCount}/24 kept
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-xs leading-relaxed text-[#cfb693]">
+                    Every drawer you unlatch stays openable right here all year long—voice notes,
+                    poems, candles, and charms preserved inside our walnut box.
+                  </p>
+
+                  <div className="mt-3 space-y-2">
+                    {door1Record ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setArchiveOpen(false);
+                          setActiveDoor(1);
+                        }}
+                        className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[#b88642]/45 bg-[#160c07]/85 px-3 py-2.5 text-left transition-colors hover:border-[#eab967] active:scale-[0.99]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="text-lg leading-none">{DOOR_1_GIFT.charmEmoji}</span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-[#f6e4c4]">
+                              Day 1 · {DOOR_1_GIFT.title}
+                            </p>
+                            <p className="truncate text-[11px] text-[#bfa582]">
+                              Voice note, poem & {adventState.matchLit ? 'lit beeswax taper' : 'first match'}
+                            </p>
+                          </div>
+                        </div>
+                        {isDoor1Favorited && (
+                          <Heart size={13} className="shrink-0 fill-[#e67e5f] text-[#e67e5f]" />
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setArchiveOpen(false);
+                          handleDoorTap(CURIO_DOORS[0]);
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl border border-dashed border-[#b88642]/45 bg-[#160c07]/60 px-3 py-2.5 text-left text-xs text-[#e6cba0]"
+                      >
+                        <span>Unlatch Door 1 to place your first 2026 keepsake on the shelf</span>
+                        <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Next Year: Yule 2027 Refillable Preview */}
+                <div className="rounded-2xl border border-[#7e582d]/40 bg-[#160c07]/80 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md border border-[#966d39]/45 bg-[#2a180e] px-2 py-0.5 font-serif text-xs font-semibold tracking-wider text-[#caa97b]">
+                        2027
+                      </span>
+                      <span className="text-xs font-semibold text-[#dfd0b6]">
+                        Next December’s Refill
+                      </span>
+                    </div>
+                    <span className="text-[10px] tracking-wide text-[#9f8564] uppercase">
+                      Dec 1, 2027
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#ad9577]">
+                    When next December arrives, the brass plaque turns to 2027 and all twenty-four
+                    drawers seal fresh with new gifts—while your entire 2026 edition stays tucked
+                    safely here to revisit whenever you want.
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Locked-Door / Hearth Whisper Toast */}
       <AnimatePresence>
