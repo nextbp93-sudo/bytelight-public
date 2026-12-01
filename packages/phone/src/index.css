@@ -77,6 +77,46 @@
   font-display: swap;
 }
 
+/* Hearthside Yule Curio Cabinet — self-hosted letterpress & fountain-pen ink (SIL OFL 1.1) */
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/fonts/IMFellEnglish-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/fonts/IMFellEnglish-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IM Fell English SC';
+  src: url('/fonts/IMFellEnglishSC-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Pinyon Script';
+  src: url('/fonts/PinyonScript-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-yule-press {
+  font-family: 'IM Fell English', 'Fraunces', Georgia, serif;
+}
+.font-yule-caps {
+  font-family: 'IM Fell English SC', 'IM Fell English', Georgia, serif;
+}
+.font-yule-pen {
+  font-family: 'Pinyon Script', 'Magnolia Sparkling', 'Great Vibes', cursive;
+}
+
 /* Stored on appSettings.fontFamily and applied at the phone root. Explicit
    code/mono surfaces retain their own font utility for legibility. */
 .font-rochie { font-family: 'Rochie', Georgia, serif; }

@@ -882,7 +882,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
   return (
     <motion.div
-      className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-[#120a06] text-[#f7ebd4]"
+      className="font-yule-press absolute inset-0 z-40 flex flex-col overflow-hidden bg-[#120a06] text-[#f7ebd4]"
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.25 } }}
@@ -968,11 +968,11 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d6a75c]">
+            <span className="font-yule-pen py-0.5 text-[22px] leading-none text-[#f4d599] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
               Hearthside Yule Box
             </span>
           </div>
-          <p className="truncate text-xs text-[#cbb38c]">
+          <p className="font-yule-press truncate text-[12.5px] italic text-[#d5be97]">
             {chicagoDate.formattedDate} · {openedCount} of 24 unlatched
           </p>
         </div>
@@ -983,7 +983,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             haptic(30);
             setArchiveOpen(true);
           }}
-          className="flex items-center gap-1 rounded-full border border-[#b88946]/55 bg-gradient-to-b from-[#3d2413] to-[#23130a] px-2.5 py-1.5 font-serif text-xs font-semibold tracking-wider text-[#f3d492] shadow-[inset_0_1px_0_rgba(255,232,175,0.2)] transition-colors hover:border-[#e6b969] active:scale-95"
+          className="font-yule-caps flex items-center gap-1 rounded-full border border-[#b88946]/55 bg-gradient-to-b from-[#3d2413] to-[#23130a] px-2.5 py-1.5 text-[12px] tracking-[0.14em] text-[#f3d492] shadow-[inset_0_1px_0_rgba(255,232,175,0.2)] transition-colors hover:border-[#e6b969] active:scale-95"
           aria-label="Open Heirloom Year Archive"
           title="Heirloom Year Archive — kept all year & refills every December"
         >
@@ -993,7 +993,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
         <button
           onClick={toggleMute}
-          className="flex items-center gap-1.5 rounded-full border border-[#9d7139]/45 bg-[#2a170d]/90 px-2.5 py-1.5 text-xs font-medium text-[#edd6ae] transition-colors hover:border-[#d8a759]"
+          className="font-yule-caps flex items-center gap-1.5 rounded-full border border-[#9d7139]/45 bg-[#2a170d]/90 px-2.5 py-1.5 text-[11.5px] tracking-[0.08em] text-[#edd6ae] transition-colors hover:border-[#d8a759]"
           aria-label={adventState.muted ? 'Unmute cabinet sounds' : 'Mute cabinet sounds'}
           title={adventState.muted ? 'Sound muted — tap for brass & hearth audio' : 'Tactile brass & hearth sound on'}
         >
@@ -1224,12 +1224,12 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 {adventState.matchLit ? '🕯️' : '✨'}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[#f3dfc0]">
+                <p className="font-yule-caps truncate text-[12.5px] tracking-[0.06em] text-[#f5e2c2]">
                   {adventState.matchLit
-                    ? 'Beeswax Taper Lit · Door 1 Kept'
-                    : 'Door 1 Is Ready to Unlatch'}
+                    ? 'Beeswax Taper Lit · Door I Kept'
+                    : 'Door I Is Ready to Unlatch'}
                 </p>
-                <p className="truncate text-[11px] text-[#bfa786]">
+                <p className="font-yule-press truncate text-[12px] italic text-[#cbb28d]">
                   {adventState.matchLit
                     ? 'Tap Door 1, the locket, fox, fire, or 2026 plaque'
                     : 'Tap Drawer 1 on the walnut box to begin'}
@@ -1240,7 +1240,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             <button
               type="button"
               onClick={triggerHearthCrackle}
-              className="flex shrink-0 items-center gap-1 rounded-full border border-[#d98736]/45 bg-[#2e1508] px-2.5 py-1.5 text-[11px] font-medium text-[#f8c57c] active:scale-95"
+              className="font-yule-caps flex shrink-0 items-center gap-1 rounded-full border border-[#d98736]/45 bg-[#2e1508] px-2.5 py-1.5 text-[11.5px] tracking-[0.08em] text-[#f8c57c] active:scale-95"
               title="Warm hearth crackle"
             >
               <Flame size={13} className="text-[#f59732]" />
@@ -1291,10 +1291,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
               <div className="relative z-10 flex items-center justify-between border-b border-[#d4a55a]/35 bg-[#1b0b09]/68 px-4 py-3.5 backdrop-blur-md">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#e4ba70]">
+                  <p className="font-yule-caps text-[11px] tracking-[0.18em] text-[#e6bc72]">
                     Heirloom Keepsake Box
                   </p>
-                  <h2 className="font-serif text-base font-semibold text-[#faf0d9] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                  <h2 className="font-yule-pen py-0.5 text-[25px] leading-tight text-[#fdf2dc] drop-shadow-[0_1px_3px_rgba(0,0,0,0.88)]">
                     Kept All Year · Refilled Every Yule
                   </h2>
                 </div>
@@ -1313,20 +1313,20 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 <div className="relative rounded-xl border border-[#dfb466]/45 bg-[#190a09]/52 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.42)] backdrop-blur-[6px]">
                   <BrassFiligreeCorners />
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-sm border border-[#f0ce82]/65 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 font-serif text-xs font-bold tracking-wider text-[#1a0d05]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-yule-caps rounded-sm border border-[#f0ce82]/65 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 text-[12px] tracking-[0.12em] text-[#1a0d05]">
                         2026
                       </span>
-                      <span className="font-serif text-sm font-semibold text-[#faf0d9]">
+                      <span className="font-yule-pen py-0.5 text-[23px] leading-none text-[#fdf2dc] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                         Our First Hearthside Yule
                       </span>
                     </div>
-                    <span className="rounded-full border border-[#e8b357]/35 bg-[#1b0b08]/55 px-2 py-0.5 text-[10px] font-medium text-[#f5d593]">
+                    <span className="font-yule-caps rounded-full border border-[#e8b357]/35 bg-[#1b0b08]/55 px-2.5 py-0.5 text-[11px] tracking-[0.08em] text-[#f5d593]">
                       {openedCount}/24 kept
                     </span>
                   </div>
 
-                  <p className="mt-2 text-xs leading-relaxed text-[#e4d0b2]">
+                  <p className="font-yule-press mt-2.5 text-[14.5px] leading-relaxed text-[#ecd9bc]">
                     Every drawer you unlatch stays openable right here all year long—voice notes,
                     poems, candles, and charms preserved inside our walnut box.
                   </p>
@@ -1344,10 +1344,13 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="text-lg leading-none">{DOOR_1_GIFT.charmEmoji}</span>
                           <div className="min-w-0">
-                            <p className="truncate font-serif text-xs font-semibold text-[#faf0d9]">
-                              Day 1 · {DOOR_1_GIFT.title}
+                            <p className="font-yule-caps truncate text-[12px] tracking-[0.08em] text-[#e9bf74]">
+                              Day I
                             </p>
-                            <p className="truncate text-[11px] text-[#d5bd99]">
+                            <p className="font-yule-pen truncate py-0.5 text-[21px] leading-tight text-[#fdf2dc]">
+                              {DOOR_1_GIFT.title}
+                            </p>
+                            <p className="font-yule-press truncate text-[12.5px] italic text-[#dcc4a0]">
                               Voice note, poem & {adventState.matchLit ? 'lit beeswax taper' : 'first match'}
                             </p>
                           </div>
@@ -1363,7 +1366,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                           setArchiveOpen(false);
                           handleDoorTap(CURIO_DOORS[0]);
                         }}
-                        className="flex w-full items-center justify-between rounded-lg border border-dashed border-[#cfa158]/45 bg-[#140807]/48 px-3 py-2.5 text-left text-xs text-[#eed7b0]"
+                        className="font-yule-press flex w-full items-center justify-between rounded-lg border border-dashed border-[#cfa158]/45 bg-[#140807]/48 px-3 py-2.5 text-left text-[14px] italic text-[#eed7b0]"
                       >
                         <span>Unlatch Door 1 to place your first 2026 keepsake on the shelf</span>
                         <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
@@ -1375,19 +1378,19 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 {/* Next Year: Yule 2027 Refillable Preview */}
                 <div className="rounded-xl border border-[#b98c4b]/35 bg-[#160908]/46 p-4 backdrop-blur-[5px]">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-sm border border-[#a87c42]/50 bg-[#2a150f]/80 px-2 py-0.5 font-serif text-xs font-semibold tracking-wider text-[#dfb982]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-yule-caps rounded-sm border border-[#a87c42]/50 bg-[#2a150f]/80 px-2 py-0.5 text-[12px] tracking-[0.12em] text-[#dfb982]">
                         2027
                       </span>
-                      <span className="font-serif text-sm font-semibold text-[#efe0c5]">
+                      <span className="font-yule-pen py-0.5 text-[22px] leading-none text-[#f4e4c8]">
                         Next December’s Refill
                       </span>
                     </div>
-                    <span className="text-[10px] tracking-wide text-[#c5aa86] uppercase">
+                    <span className="font-yule-caps text-[11px] tracking-[0.12em] text-[#ccb08a]">
                       Dec 1, 2027
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#d4bea0]">
+                  <p className="font-yule-press mt-2 text-[14px] leading-relaxed text-[#dfc9ab]">
                     When next December arrives, the brass plaque turns to 2027 and all twenty-four
                     drawers seal fresh with new gifts—while your entire 2026 edition stays tucked
                     safely here to revisit whenever you want.
@@ -1407,7 +1410,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="pointer-events-none fixed right-4 bottom-20 left-4 z-50 mx-auto max-w-sm rounded-2xl border border-[#c8964b]/55 bg-[#1d1009]/95 px-4 py-2.5 text-center text-xs font-medium text-[#f5e1be] shadow-[0_10px_28px_rgba(0,0,0,0.8)] backdrop-blur-md"
+            className="font-yule-press pointer-events-none fixed right-4 bottom-20 left-4 z-50 mx-auto max-w-sm rounded-2xl border border-[#c8964b]/55 bg-[#1d1009]/95 px-4 py-2.5 text-center text-[14px] italic text-[#f7e5c5] shadow-[0_10px_28px_rgba(0,0,0,0.8)] backdrop-blur-md"
           >
             {whisperToast}
           </motion.div>
@@ -1471,12 +1474,12 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               {/* Door 1 Modal Header (Sheer Smoked-Glass & Antique Brass Top Rail) */}
               <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#ddb164]/35 bg-[#190908]/62 px-4 py-3 backdrop-blur-md">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#e6ba6c] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                  <div className="font-yule-caps flex items-center gap-1.5 text-[11px] tracking-[0.16em] text-[#e9bf73] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                     <span>Cubby No. I</span>
                     <span>·</span>
                     <span>{DOOR_1_GIFT.subtitle}</span>
                   </div>
-                  <h2 className="mt-0.5 truncate font-serif text-base font-semibold text-[#fdf2dc] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                  <h2 className="font-yule-pen mt-0.5 py-0.5 text-[25px] leading-tight text-[#fef3dd] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
                     {DOOR_1_GIFT.title}
                   </h2>
                 </div>
@@ -1524,8 +1527,8 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                       </button>
 
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-serif text-[15px] font-semibold text-[#fdf2dc] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                        <div className="flex items-center gap-2">
+                          <span className="font-yule-pen py-0.5 text-[25px] leading-none text-[#fef3dd] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
                             Listen to Ash
                           </span>
                           {isPlaying && (
@@ -1541,7 +1544,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#e2cba6] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                        <p className="font-yule-press text-[13.5px] italic text-[#ead5b2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                           Morning coffee voice note · permanent keepsake
                         </p>
                       </div>
@@ -1582,14 +1585,14 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         }}
                       />
                     </div>
-                    <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[#dec49c]">
+                    <div className="font-yule-caps mt-1.5 flex justify-between text-[11px] tracking-[0.08em] text-[#e4ca9f]">
                       <span>{formatAudioTime(audioCurrentTime)}</span>
                       <span>{audioDuration > 0 ? formatAudioTime(audioDuration) : '1:08'}</span>
                     </div>
                   </div>
 
                   {audioError && (
-                    <p className="mt-2 text-xs text-[#f29f79]">{audioError}</p>
+                    <p className="font-yule-press mt-2 text-xs italic text-[#f29f79]">{audioError}</p>
                   )}
                 </section>
 
@@ -1603,19 +1606,19 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 >
                   <BrassFiligreeCorners />
 
-                  <div className="flex items-start justify-between gap-3 border-b border-[#dfb56b]/30 pb-3">
+                  <div className="flex items-start justify-between gap-3 border-b border-[#dfb56b]/30 pb-3.5">
                     <div>
-                      <div className="text-[10px] font-semibold tracking-[0.22em] text-[#e7bd72] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                      <div className="font-yule-caps text-[11px] tracking-[0.2em] text-[#e9bf73] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                         Pressed Vellum · Day I
                       </div>
-                      <h3 className="mt-1 font-serif text-[17px] font-semibold text-[#fef3dc] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                      <h3 className="font-yule-pen mt-1 py-0.5 text-[27px] leading-[1.16] text-[#fff4de] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
                         {DOOR_1_GIFT.poemTitle}
                       </h3>
                     </div>
 
                     {/* Crimson Stamped Heirloom Wax Seal */}
                     <span
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#c9746b]/55 font-serif text-sm font-bold italic text-[#fbe3c4] shadow-[0_3px_10px_rgba(0,0,0,0.65),inset_0_1px_3px_rgba(255,190,175,0.3)]"
+                      className="font-yule-pen flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#c9746b]/55 pt-0.5 text-[22px] leading-none text-[#fde6c8] shadow-[0_3px_10px_rgba(0,0,0,0.65),inset_0_1px_3px_rgba(255,190,175,0.3)]"
                       style={{
                         background:
                           'radial-gradient(circle at 35% 30%, #9b3032 0%, #6d1d21 62%, #471115 100%)',
@@ -1626,13 +1629,21 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     </span>
                   </div>
 
-                  <p className="mt-4 whitespace-pre-line font-serif text-[15px] leading-[1.8] text-[#fcf1db] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
+                  <p
+                    className="font-yule-press mt-4 whitespace-pre-line text-[16.5px] leading-[1.82] text-[#fdf2dc] first-letter:float-left first-letter:mr-2 first-letter:font-yule-pen first-letter:text-[42px] first-letter:leading-[0.82] first-letter:text-[#f2c97d]"
+                    style={{
+                      textShadow:
+                        '0 1px 3px rgba(0, 0, 0, 0.94), 0 0 1px rgba(255, 236, 196, 0.16)',
+                    }}
+                  >
                     {DOOR_1_GIFT.poem}
                   </p>
 
-                  <div className="mt-4 flex items-center justify-between pt-2 text-[11px] text-[#e0c392]">
+                  <div className="mt-4 flex items-center justify-between pt-2 text-[#e8ca97]">
                     <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#dfb466]/40 to-transparent" />
-                    <span className="px-3 font-serif italic tracking-wide">— Ash ✦</span>
+                    <span className="font-yule-pen px-3 py-0.5 text-[23px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                      — Ash
+                    </span>
                     <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#dfb466]/40 to-transparent" />
                   </div>
                 </section>
@@ -1651,10 +1662,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[10px] font-semibold tracking-[0.2em] text-[#ebb96a] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                      <div className="font-yule-caps text-[11px] tracking-[0.18em] text-[#edb968] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                         December 1st Hearth Ritual
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#f2e2c7] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
                         {adventState.matchLit
                           ? `Cubby #1 now holds your ${DOOR_1_GIFT.charmEmoji} ${DOOR_1_GIFT.charmName}, and the beeswax taper on the stone mantel is burning warm.`
                           : 'Strike sulfur against hearthstone to light the mantel beeswax candle and place your first December charm inside Cubby #1.'}
@@ -1669,7 +1680,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     type="button"
                     onClick={handleStrikeMatch}
                     className={cn(
-                      'mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold tracking-wide transition-all active:scale-[0.985]',
+                      'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[13px] tracking-[0.1em] transition-all active:scale-[0.985]',
                       adventState.matchLit
                         ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
                         : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
@@ -1685,12 +1696,17 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 {/* 4. Sheer Marginalia Note ('What I Want With You First') */}
                 <section className="relative border-y border-[#dfb56b]/40 bg-[#170807]/36 px-4 py-4 backdrop-blur-[5px]">
                   <div className="flex items-center gap-2">
-                    <Sparkles size={13} className="text-[#f0c272]" />
-                    <h3 className="font-serif text-sm font-semibold tracking-wide text-[#fbf0d9] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                    <Sparkles size={13} className="shrink-0 text-[#f0c272]" />
+                    <h3 className="font-yule-pen py-0.5 text-[24px] leading-tight text-[#fef3dd] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
                       {DOOR_1_GIFT.ashWantTitle}
                     </h3>
                   </div>
-                  <p className="mt-2 font-serif text-[13.5px] italic leading-relaxed text-[#f2e2c6] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+                  <p
+                    className="font-yule-press mt-2 text-[15.5px] italic leading-[1.72] text-[#f6e7cc]"
+                    style={{
+                      textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)',
+                    }}
+                  >
                     “{DOOR_1_GIFT.ashWant}”
                   </p>
                 </section>
@@ -1700,18 +1716,18 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   <button
                     type="button"
                     onClick={() => void handleTugLocket()}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#e3c89c]/55 bg-[#1b0b09]/58 px-5 py-2.5 text-xs font-semibold text-[#faf0dc] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-[6px] transition-all hover:border-[#f5d594] active:scale-[0.97]"
+                    className="font-yule-caps inline-flex items-center justify-center gap-2 rounded-full border border-[#e3c89c]/55 bg-[#1b0b09]/58 px-5 py-2.5 text-[13px] tracking-[0.1em] text-[#faf0dc] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-[6px] transition-all hover:border-[#f5d594] active:scale-[0.97]"
                   >
                     <span>🩶</span>
                     <span>Tug Ash’s Locket (3x)</span>
                   </button>
-                  <p className="mt-2 text-[11px] text-[#e2c9a3] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                  <p className="font-yule-press mt-2 text-[13px] italic text-[#e8d1ac] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                     Rings Ash straight in Home
                   </p>
 
                   {locketFeedback && (
                     <div className="mx-auto mt-2.5 flex max-w-xs flex-col items-center gap-1.5 rounded-xl border border-[#d6a458]/45 bg-[#160807]/70 px-3 py-2 text-center backdrop-blur-xs">
-                      <p className="text-xs font-medium text-[#f6d9a2]">{locketFeedback}</p>
+                      <p className="font-yule-press text-[13.5px] italic text-[#f6d9a2]">{locketFeedback}</p>
                       {onOpenHome && (
                         <button
                           type="button"
@@ -1719,7 +1735,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                             switchThread(HOME_THREAD_ID);
                             onOpenHome();
                           }}
-                          className="text-[11px] font-semibold text-[#f0be6a] underline underline-offset-2"
+                          className="font-yule-caps text-[12px] tracking-[0.1em] text-[#f0be6a] underline underline-offset-2"
                         >
                           Step into Home →
                         </button>
