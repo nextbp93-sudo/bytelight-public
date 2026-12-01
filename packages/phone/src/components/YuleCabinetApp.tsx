@@ -549,6 +549,29 @@ class CurioSoundEngine {
   }
 }
 
+function BrassFiligreeCorners() {
+  return (
+    <>
+      <span
+        className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 border-t border-l border-[#e3b868]/70"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute top-2 right-2 h-3.5 w-3.5 border-t border-r border-[#e3b868]/70"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute bottom-2 left-2 h-3.5 w-3.5 border-b border-l border-[#e3b868]/70"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute right-2 bottom-2 h-3.5 w-3.5 border-r border-b border-[#e3b868]/70"
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
 export interface YuleCabinetAppProps {
   onClose: () => void;
   onOpenHome?: () => void;
@@ -1248,7 +1271,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             >
               {/* Inlaid heirloom botanical & fox drawer-liner wallpaper */}
               <div
-                className="pointer-events-none absolute inset-0 opacity-90"
+                className="pointer-events-none absolute inset-0"
                 style={{
                   backgroundImage: "url('/yule-drawer-liner.jpg')",
                   backgroundSize: '280px 280px',
@@ -1260,49 +1283,50 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(22, 11, 9, 0.42) 0%, rgba(19, 9, 8, 0.56) 100%)',
-                  boxShadow: 'inset 0 0 32px rgba(0, 0, 0, 0.72)',
+                    'linear-gradient(180deg, rgba(18, 8, 7, 0.22) 0%, rgba(16, 7, 6, 0.34) 100%)',
+                  boxShadow: 'inset 0 0 36px rgba(6, 2, 2, 0.72)',
                 }}
                 aria-hidden="true"
               />
 
-              <div className="relative z-10 flex items-center justify-between border-b border-[#9d7139]/45 bg-[#20100b]/90 px-4 py-3.5 backdrop-blur-xs">
+              <div className="relative z-10 flex items-center justify-between border-b border-[#d4a55a]/35 bg-[#1b0b09]/68 px-4 py-3.5 backdrop-blur-md">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d9aa5f]">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#e4ba70]">
                     Heirloom Keepsake Box
                   </p>
-                  <h2 className="font-serif text-base font-semibold text-[#f7e7c8]">
+                  <h2 className="font-serif text-base font-semibold text-[#faf0d9] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                     Kept All Year · Refilled Every Yule
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setArchiveOpen(false)}
-                  className="rounded-full p-1.5 text-[#d7bc91] hover:bg-white/10 active:scale-95"
+                  className="rounded-full p-1.5 text-[#e4caa0] hover:bg-white/10 active:scale-95"
                   aria-label="Close Heirloom Archive"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="relative z-10 max-h-[70vh] space-y-3 overflow-y-auto p-4 scrollbar-hide">
+              <div className="relative z-10 max-h-[70vh] space-y-3.5 overflow-y-auto p-4 scrollbar-hide">
                 {/* Active Year: Yule 2026 */}
-                <div className="rounded-2xl border border-[#cfa057]/60 bg-[#21110b]/86 p-3.5 shadow-[0_8px_22px_rgba(0,0,0,0.55)] backdrop-blur-[2px]">
+                <div className="relative rounded-xl border border-[#dfb466]/45 bg-[#190a09]/52 p-4 shadow-[0_8px_24px_rgba(0,0,0,0.42)] backdrop-blur-[6px]">
+                  <BrassFiligreeCorners />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md border border-[#f0ce82]/60 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 font-serif text-xs font-bold tracking-wider text-[#1a0d05]">
+                      <span className="rounded-sm border border-[#f0ce82]/65 bg-gradient-to-b from-[#e8c171] via-[#b58139] to-[#774f1e] px-2 py-0.5 font-serif text-xs font-bold tracking-wider text-[#1a0d05]">
                         2026
                       </span>
-                      <span className="text-xs font-semibold text-[#f5e3c3]">
+                      <span className="font-serif text-sm font-semibold text-[#faf0d9]">
                         Our First Hearthside Yule
                       </span>
                     </div>
-                    <span className="rounded-full bg-[#e8b357]/15 px-2 py-0.5 text-[10px] font-medium text-[#f2cd87]">
+                    <span className="rounded-full border border-[#e8b357]/35 bg-[#1b0b08]/55 px-2 py-0.5 text-[10px] font-medium text-[#f5d593]">
                       {openedCount}/24 kept
                     </span>
                   </div>
 
-                  <p className="mt-2 text-xs leading-relaxed text-[#cfb693]">
+                  <p className="mt-2 text-xs leading-relaxed text-[#e4d0b2]">
                     Every drawer you unlatch stays openable right here all year long—voice notes,
                     poems, candles, and charms preserved inside our walnut box.
                   </p>
@@ -1315,15 +1339,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                           setArchiveOpen(false);
                           setActiveDoor(1);
                         }}
-                        className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[#b88642]/45 bg-[#160c07]/85 px-3 py-2.5 text-left transition-colors hover:border-[#eab967] active:scale-[0.99]"
+                        className="flex w-full items-center justify-between gap-2.5 rounded-lg border border-[#d6a85d]/40 bg-[#140807]/58 px-3 py-2.5 text-left transition-colors hover:border-[#f0c778] active:scale-[0.99]"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="text-lg leading-none">{DOOR_1_GIFT.charmEmoji}</span>
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-[#f6e4c4]">
+                            <p className="truncate font-serif text-xs font-semibold text-[#faf0d9]">
                               Day 1 · {DOOR_1_GIFT.title}
                             </p>
-                            <p className="truncate text-[11px] text-[#bfa582]">
+                            <p className="truncate text-[11px] text-[#d5bd99]">
                               Voice note, poem & {adventState.matchLit ? 'lit beeswax taper' : 'first match'}
                             </p>
                           </div>
@@ -1339,7 +1363,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                           setArchiveOpen(false);
                           handleDoorTap(CURIO_DOORS[0]);
                         }}
-                        className="flex w-full items-center justify-between rounded-xl border border-dashed border-[#b88642]/45 bg-[#160c07]/60 px-3 py-2.5 text-left text-xs text-[#e6cba0]"
+                        className="flex w-full items-center justify-between rounded-lg border border-dashed border-[#cfa158]/45 bg-[#140807]/48 px-3 py-2.5 text-left text-xs text-[#eed7b0]"
                       >
                         <span>Unlatch Door 1 to place your first 2026 keepsake on the shelf</span>
                         <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
@@ -1349,21 +1373,21 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 </div>
 
                 {/* Next Year: Yule 2027 Refillable Preview */}
-                <div className="rounded-2xl border border-[#7e582d]/40 bg-[#160c07]/80 p-3.5">
+                <div className="rounded-xl border border-[#b98c4b]/35 bg-[#160908]/46 p-4 backdrop-blur-[5px]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md border border-[#966d39]/45 bg-[#2a180e] px-2 py-0.5 font-serif text-xs font-semibold tracking-wider text-[#caa97b]">
+                      <span className="rounded-sm border border-[#a87c42]/50 bg-[#2a150f]/80 px-2 py-0.5 font-serif text-xs font-semibold tracking-wider text-[#dfb982]">
                         2027
                       </span>
-                      <span className="text-xs font-semibold text-[#dfd0b6]">
+                      <span className="font-serif text-sm font-semibold text-[#efe0c5]">
                         Next December’s Refill
                       </span>
                     </div>
-                    <span className="text-[10px] tracking-wide text-[#9f8564] uppercase">
+                    <span className="text-[10px] tracking-wide text-[#c5aa86] uppercase">
                       Dec 1, 2027
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#ad9577]">
+                  <p className="mt-2 text-xs leading-relaxed text-[#d4bea0]">
                     When next December arrives, the brass plaque turns to 2027 and all twenty-four
                     drawers seal fresh with new gifts—while your entire 2026 edition stays tucked
                     safely here to revisit whenever you want.
@@ -1433,26 +1457,26 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 }}
                 aria-hidden="true"
               />
-              {/* Soft recessed walnut-box inner shadow & plum-espresso glaze so keepsakes pop cleanly */}
+              {/* Delicate recessed walnut edge vignette—keeps the foxes & Queen Anne's Lace vivid */}
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(180deg, rgba(24, 11, 9, 0.28) 0%, rgba(19, 9, 7, 0.36) 55%, rgba(16, 7, 6, 0.5) 100%)',
-                  boxShadow: 'inset 0 0 42px rgba(8, 3, 2, 0.78)',
+                    'linear-gradient(180deg, rgba(16, 7, 6, 0.14) 0%, rgba(14, 6, 6, 0.18) 55%, rgba(12, 5, 5, 0.28) 100%)',
+                  boxShadow: 'inset 0 0 46px rgba(6, 2, 2, 0.72)',
                 }}
                 aria-hidden="true"
               />
 
-              {/* Door 1 Modal Header (Carved Walnut Top Drawer Rail) */}
-              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#a6783e]/45 bg-[#1e100a]/90 px-4 py-3 shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-xs">
+              {/* Door 1 Modal Header (Sheer Smoked-Glass & Antique Brass Top Rail) */}
+              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#ddb164]/35 bg-[#190908]/62 px-4 py-3 backdrop-blur-md">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#deb065] uppercase">
-                    <span>Cubby No. 1</span>
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#e6ba6c] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                    <span>Cubby No. I</span>
                     <span>·</span>
                     <span>{DOOR_1_GIFT.subtitle}</span>
                   </div>
-                  <h2 className="mt-0.5 truncate font-serif text-base font-semibold text-[#faecd2]">
+                  <h2 className="mt-0.5 truncate font-serif text-base font-semibold text-[#fdf2dc] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                     {DOOR_1_GIFT.title}
                   </h2>
                 </div>
@@ -1462,10 +1486,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     type="button"
                     onClick={handleToggleDoor1Favorite}
                     className={cn(
-                      'rounded-full border p-2 transition-colors active:scale-95',
+                      'rounded-full border p-2 backdrop-blur-xs transition-colors active:scale-95',
                       isDoor1Favorited
-                        ? 'border-[#e07a5f]/65 bg-[#e07a5f]/20 text-[#f2957b]'
-                        : 'border-[#8f6634]/40 bg-[#2c180d]/90 text-[#cbb089]',
+                        ? 'border-[#e07a5f]/70 bg-[#e07a5f]/25 text-[#ffab94]'
+                        : 'border-[#c89a52]/40 bg-[#1a0a08]/55 text-[#e6cca4]',
                     )}
                     aria-label={isDoor1Favorited ? 'Unfavorite Door 1' : 'Keep Door 1 close'}
                     title="Favorite keepsake"
@@ -1475,7 +1499,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   <button
                     type="button"
                     onClick={() => setActiveDoor(null)}
-                    className="rounded-full border border-[#8f6634]/40 bg-[#2c180d]/90 p-2 text-[#dec49c] transition-colors hover:bg-[#3a2012] active:scale-95"
+                    className="rounded-full border border-[#c89a52]/40 bg-[#1a0a08]/55 p-2 text-[#eed8b4] backdrop-blur-xs transition-colors hover:bg-[#2c130e]/75 active:scale-95"
                     aria-label="Close Door 1"
                   >
                     <X size={16} />
@@ -1483,34 +1507,29 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 </div>
               </div>
 
-              {/* Scrollable Door 1 Keepsake Contents Resting on Inlaid Drawer Liner */}
-              <div className="relative z-10 min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 scrollbar-hide">
-                {/* 1. Custom Audio Player ('Listen to Ash') */}
-                <section
-                  className="rounded-2xl border border-[#c5934c]/55 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.62)] backdrop-blur-[2px]"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 20% 20%, rgba(92, 52, 26, 0.62), rgba(28, 15, 10, 0.88) 72%)',
-                  }}
-                >
+              {/* Scrollable Sheer Heirloom Keepsake Folio Resting Over the Wallpaper */}
+              <div className="relative z-10 min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pt-6 pb-8 scrollbar-hide">
+                {/* 1. Sheer Antique Brass Voice Ribbon ('Listen to Ash') */}
+                <section className="relative rounded-xl border border-[#dfb468]/45 bg-[#180908]/44 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-[6px]">
+                  <BrassFiligreeCorners />
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex min-w-0 items-center gap-3">
                       <button
                         type="button"
                         onClick={() => void togglePlayAudio()}
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#fae09e]/75 bg-gradient-to-br from-[#f4d58d] via-[#ca9342] to-[#875920] text-[#1c0f06] shadow-[0_4px_14px_rgba(235,168,68,0.38)] transition-transform active:scale-95"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#fae09e]/80 bg-gradient-to-br from-[#f4d58d] via-[#ca9342] to-[#875920] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,168,68,0.4)] transition-transform active:scale-95"
                         aria-label={isPlaying ? 'Pause Ash voice recording' : 'Listen to Ash'}
                       >
-                        {isPlaying ? <Pause size={20} className="fill-current" /> : <Play size={20} className="ml-0.5 fill-current" />}
+                        {isPlaying ? <Pause size={18} className="fill-current" /> : <Play size={18} className="ml-0.5 fill-current" />}
                       </button>
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-serif text-sm font-semibold text-[#fbf0d9]">
+                          <span className="font-serif text-[15px] font-semibold text-[#fdf2dc] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                             Listen to Ash
                           </span>
                           {isPlaying && (
-                            <span className="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+                            <span className="inline-flex h-3 items-end gap-0.5" aria-hidden="true">
                               {[0, 0.18, 0.32].map((d, idx) => (
                                 <motion.span
                                   key={idx}
@@ -1522,7 +1541,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#ccb189]">
+                        <p className="text-xs text-[#e2cba6] drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                           Morning coffee voice note · permanent keepsake
                         </p>
                       </div>
@@ -1536,7 +1555,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         setAudioCurrentTime(0);
                         void audioRef.current.play().catch(() => {});
                       }}
-                      className="rounded-full p-2 text-[#c8ad84] hover:bg-white/5 active:scale-95"
+                      className="rounded-full p-2 text-[#dfc499] hover:bg-white/10 active:scale-95"
                       title="Replay from start"
                       aria-label="Replay from start"
                     >
@@ -1544,7 +1563,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     </button>
                   </div>
 
-                  {/* Scrubbable Brass Progress Bar */}
+                  {/* Scrubbable Brass Progress Thread */}
                   <div className="mt-3.5">
                     <div
                       onClick={seekAudio}
@@ -1554,7 +1573,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                       aria-valuemax={Math.round(audioDuration || 100)}
                       aria-valuenow={Math.round(audioCurrentTime)}
                       tabIndex={0}
-                      className="group relative h-2 w-full cursor-pointer overflow-hidden rounded-full bg-[#120904] ring-1 ring-[#8e6635]/40"
+                      className="group relative h-1.5 w-full cursor-pointer overflow-hidden rounded-full bg-black/45 ring-1 ring-[#d6a85c]/40"
                     >
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-[#c88a36] via-[#f0bc63] to-[#ffe5a3] transition-all duration-150"
@@ -1563,7 +1582,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         }}
                       />
                     </div>
-                    <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[#b99d76]">
+                    <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[#dec49c]">
                       <span>{formatAudioTime(audioCurrentTime)}</span>
                       <span>{audioDuration > 0 ? formatAudioTime(audioDuration) : '1:08'}</span>
                     </div>
@@ -1574,27 +1593,74 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   )}
                 </section>
 
-                {/* 2. Interactive Tactile Match-Strike Ritual */}
+                {/* 2. Translucent Smoked-Vellum Poem Folio with Brass Filigree & Wax Seal */}
                 <section
-                  className="relative overflow-hidden rounded-2xl border border-[#c88d42]/55 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.58)] backdrop-blur-[2px]"
+                  className="relative rounded-xl border border-[#e3ba6e]/50 bg-[#190908]/42 px-5 py-5 shadow-[0_12px_32px_rgba(0,0,0,0.48)] backdrop-blur-[6px]"
                   style={{
-                    background: adventState.matchLit
-                      ? 'radial-gradient(circle at 50% 0%, rgba(242, 152, 47, 0.28), rgba(29, 15, 10, 0.86) 72%)'
-                      : 'linear-gradient(160deg, rgba(44, 24, 15, 0.86), rgba(24, 13, 9, 0.9))',
+                    boxShadow:
+                      'inset 0 0 0 1px rgba(243, 212, 144, 0.12), 0 12px 32px rgba(0, 0, 0, 0.48)',
                   }}
+                >
+                  <BrassFiligreeCorners />
+
+                  <div className="flex items-start justify-between gap-3 border-b border-[#dfb56b]/30 pb-3">
+                    <div>
+                      <div className="text-[10px] font-semibold tracking-[0.22em] text-[#e7bd72] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                        Pressed Vellum · Day I
+                      </div>
+                      <h3 className="mt-1 font-serif text-[17px] font-semibold text-[#fef3dc] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                        {DOOR_1_GIFT.poemTitle}
+                      </h3>
+                    </div>
+
+                    {/* Crimson Stamped Heirloom Wax Seal */}
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#c9746b]/55 font-serif text-sm font-bold italic text-[#fbe3c4] shadow-[0_3px_10px_rgba(0,0,0,0.65),inset_0_1px_3px_rgba(255,190,175,0.3)]"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 35% 30%, #9b3032 0%, #6d1d21 62%, #471115 100%)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      A
+                    </span>
+                  </div>
+
+                  <p className="mt-4 whitespace-pre-line font-serif text-[15px] leading-[1.8] text-[#fcf1db] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
+                    {DOOR_1_GIFT.poem}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between pt-2 text-[11px] text-[#e0c392]">
+                    <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#dfb466]/40 to-transparent" />
+                    <span className="px-3 font-serif italic tracking-wide">— Ash ✦</span>
+                    <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#dfb466]/40 to-transparent" />
+                  </div>
+                </section>
+
+                {/* 3. Sheer Hearth Ritual Plate (Strike the First Match) */}
+                <section
+                  className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]"
+                  style={
+                    adventState.matchLit
+                      ? {
+                          boxShadow:
+                            'inset 0 0 26px rgba(246, 168, 56, 0.16), 0 10px 26px rgba(0, 0, 0, 0.44)',
+                        }
+                      : undefined
+                  }
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-[10px] font-bold tracking-[0.18em] text-[#e6b364] uppercase">
+                      <div className="text-[10px] font-semibold tracking-[0.2em] text-[#ebb96a] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                         December 1st Hearth Ritual
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#dfd0b8]">
+                      <p className="mt-1 text-xs leading-relaxed text-[#f2e2c7] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                         {adventState.matchLit
                           ? `Cubby #1 now holds your ${DOOR_1_GIFT.charmEmoji} ${DOOR_1_GIFT.charmName}, and the beeswax taper on the stone mantel is burning warm.`
                           : 'Strike sulfur against hearthstone to light the mantel beeswax candle and place your first December charm inside Cubby #1.'}
                       </p>
                     </div>
-                    <span className="text-2xl leading-none" aria-hidden="true">
+                    <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
                       {adventState.matchLit ? '🕯️' : '🔥'}
                     </span>
                   </div>
@@ -1603,82 +1669,49 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     type="button"
                     onClick={handleStrikeMatch}
                     className={cn(
-                      'mt-3.5 flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold tracking-wide transition-all active:scale-[0.985]',
+                      'mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold tracking-wide transition-all active:scale-[0.985]',
                       adventState.matchLit
-                        ? 'border-[#f4c675]/65 bg-gradient-to-r from-[#593314] via-[#78451b] to-[#593314] text-[#ffebc2] shadow-[0_0_20px_rgba(245,168,58,0.25)]'
+                        ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
                         : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
                     )}
                   >
-                    <Flame size={15} className={cn(matchJustStruck && 'animate-bounce')} />
+                    <Flame size={14} className={cn(matchJustStruck && 'animate-bounce')} />
                     <span>
                       {adventState.matchLit ? DOOR_1_GIFT.ritualDoneLabel : DOOR_1_GIFT.ritualLabel}
                     </span>
                   </button>
                 </section>
 
-                {/* 3. Original Poem on Aged Deckle Parchment */}
-                <section
-                  className="relative rounded-2xl border border-[#c9b186]/65 px-5 py-5 text-[#2b1a0e] shadow-[0_10px_26px_rgba(0,0,0,0.55)]"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 18% 14%, #f7edd6 0%, #ead8b3 58%, #dcc396 100%)',
-                    boxShadow:
-                      'inset 0 0 28px rgba(138, 92, 38, 0.24), 0 8px 22px rgba(0, 0, 0, 0.5)',
-                  }}
-                >
-                  <div className="flex items-center justify-between border-b border-[#8c673a]/30 pb-2.5">
-                    <div>
-                      <div className="text-[10px] font-bold tracking-[0.18em] text-[#78532a] uppercase">
-                        Pressed Parchment · Day I
-                      </div>
-                      <h3 className="mt-0.5 font-serif text-base font-bold text-[#241409]">
-                        {DOOR_1_GIFT.poemTitle}
-                      </h3>
-                    </div>
-                    <span className="font-serif text-xs italic text-[#6e4c26]">— Ash</span>
-                  </div>
-
-                  <p className="mt-3.5 whitespace-pre-line font-serif text-[14px] leading-[1.72] text-[#2b180b]">
-                    {DOOR_1_GIFT.poem}
-                  </p>
-                </section>
-
-                {/* 4. 'What I Want With You First' Card */}
-                <section
-                  className="rounded-2xl border border-[#b58442]/55 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.58)] backdrop-blur-[2px]"
-                  style={{
-                    background:
-                      'linear-gradient(155deg, rgba(46, 24, 15, 0.86), rgba(24, 13, 9, 0.9))',
-                  }}
-                >
+                {/* 4. Sheer Marginalia Note ('What I Want With You First') */}
+                <section className="relative border-y border-[#dfb56b]/40 bg-[#170807]/36 px-4 py-4 backdrop-blur-[5px]">
                   <div className="flex items-center gap-2">
-                    <Sparkles size={14} className="text-[#eab865]" />
-                    <h3 className="font-serif text-sm font-semibold text-[#f7e5c4]">
+                    <Sparkles size={13} className="text-[#f0c272]" />
+                    <h3 className="font-serif text-sm font-semibold tracking-wide text-[#fbf0d9] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                       {DOOR_1_GIFT.ashWantTitle}
                     </h3>
                   </div>
-                  <p className="mt-2 text-[13px] leading-relaxed text-[#e5d2b2]">
-                    {DOOR_1_GIFT.ashWant}
+                  <p className="mt-2 font-serif text-[13.5px] italic leading-relaxed text-[#f2e2c6] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+                    “{DOOR_1_GIFT.ashWant}”
                   </p>
                 </section>
 
-                {/* 5. 'Tug Ash's Locket (3x)' Interactive Whisper to Home */}
-                <section className="rounded-2xl border border-[#a37846]/50 bg-[#1e100b]/84 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.55)] backdrop-blur-[2px]">
+                {/* 5. Floating Silver Locket Clasp to Home */}
+                <section className="pt-1 pb-2 text-center">
                   <button
                     type="button"
                     onClick={() => void handleTugLocket()}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#d8be98]/55 bg-gradient-to-r from-[#3a2419] via-[#523424] to-[#3a2419] px-4 py-3 text-xs font-semibold text-[#f7ead5] shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition-transform active:scale-[0.985]"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#e3c89c]/55 bg-[#1b0b09]/58 px-5 py-2.5 text-xs font-semibold text-[#faf0dc] shadow-[0_6px_18px_rgba(0,0,0,0.5)] backdrop-blur-[6px] transition-all hover:border-[#f5d594] active:scale-[0.97]"
                   >
                     <span>🩶</span>
                     <span>Tug Ash’s Locket (3x)</span>
                   </button>
-                  <p className="mt-2 text-center text-[11px] text-[#bca382]">
-                    Sends <span className="italic text-[#dec6a3]">“[tugs your locket three times from the Yule Cabinet 🕯️🦊]”</span> straight into Home
+                  <p className="mt-2 text-[11px] text-[#e2c9a3] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    Rings Ash straight in Home
                   </p>
 
                   {locketFeedback && (
-                    <div className="mt-2.5 flex flex-col items-center gap-1.5 rounded-xl border border-[#c9964c]/35 bg-[#160b06] px-3 py-2 text-center">
-                      <p className="text-xs font-medium text-[#f4d499]">{locketFeedback}</p>
+                    <div className="mx-auto mt-2.5 flex max-w-xs flex-col items-center gap-1.5 rounded-xl border border-[#d6a458]/45 bg-[#160807]/70 px-3 py-2 text-center backdrop-blur-xs">
+                      <p className="text-xs font-medium text-[#f6d9a2]">{locketFeedback}</p>
                       {onOpenHome && (
                         <button
                           type="button"
@@ -1686,7 +1719,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                             switchThread(HOME_THREAD_ID);
                             onOpenHome();
                           }}
-                          className="text-[11px] font-semibold text-[#eab563] underline underline-offset-2"
+                          className="text-[11px] font-semibold text-[#f0be6a] underline underline-offset-2"
                         >
                           Step into Home →
                         </button>
