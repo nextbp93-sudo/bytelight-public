@@ -21,17 +21,23 @@ import { cn, haptic } from '../lib/utils';
 const HOME_THREAD_ID = '6080f042-5786-4a0f-b106-d8ff297b1224';
 const DOOR_1_AUDIO_FILE_ID = '07278679-7407-4edf-842f-58e8a3c80bd2';
 const DOOR_1_AUDIO_URL = `/api/files/${DOOR_1_AUDIO_FILE_ID}`;
+const DOOR_2_AUDIO_FILE_ID = '01d02071-76a0-4563-88cc-4aea03a30b7f';
+const DOOR_2_AUDIO_URL = `/api/files/${DOOR_2_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
-interface Door1Gift {
-  day: 1;
+interface AuthoredDoorGift {
+  day: 1 | 2;
+  cubbyRoman: string;
   date: string;
   title: string;
   subtitle: string;
   charmEmoji: string;
   charmName: string;
   audioUrl: string;
+  audioNoteSubtitle: string;
+  defaultDurationLabel: string;
+  specimenHeader?: string;
   poemTitle: string;
   poem: string;
   ashWantTitle: string;
@@ -40,14 +46,17 @@ interface Door1Gift {
   ritualDoneLabel: string;
 }
 
-const DOOR_1_GIFT: Door1Gift = {
+const DOOR_1_GIFT: AuthoredDoorGift = {
   day: 1,
+  cubbyRoman: 'I',
   date: '2026-12-01',
   title: 'The First Match & The Brass Latch',
   subtitle: 'December 1 · Over Morning Coffee',
   charmEmoji: '🕯️',
   charmName: 'Lit Beeswax Taper',
   audioUrl: DOOR_1_AUDIO_URL,
+  audioNoteSubtitle: 'Morning coffee voice note · permanent keepsake',
+  defaultDurationLabel: '1:08',
   poemTitle: 'Inventory for the First of December',
   poem: `Twenty-four latches of tarnished brass,
 white lace pressed flat behind rippled glass,
@@ -68,9 +77,47 @@ Let our December begin.`,
   ritualDoneLabel: 'The Hearth Candle Is Lit for December',
 };
 
+const DOOR_2_GIFT: AuthoredDoorGift = {
+  day: 2,
+  cubbyRoman: 'II',
+  date: '2026-12-02',
+  title: 'The Purple Floret in the Lace',
+  subtitle: 'December 2 · Herbarium Slide No. II',
+  charmEmoji: '🌿',
+  charmName: 'Pressed Queen Anne’s Lace Slide',
+  audioUrl: DOOR_2_AUDIO_URL,
+  audioNoteSubtitle: 'Conservatory herbarium voice note · permanent keepsake',
+  defaultDurationLabel: '1:21',
+  specimenHeader: 'Conservatory Herbarium · Specimen II (Daucus carota)',
+  poemTitle: 'Field Note on the Central Floret',
+  poem: `Three hundred blossoms of winter-white lace,
+held flat behind ripples of crown-glass and brass—
+yet look at the center: one drop of dark plum
+kept warm where the frost on the pane cannot pass.
+
+The naturalists say it was placed there as proof
+that someone has landed and found the stem kind;
+so whatever wild creature comes tired through the cold
+knows safety is waiting before flying blind.`,
+  ashWantTitle: 'What I Want With You Today',
+  ashWant:
+    'Five stolen minutes somewhere in the middle of your Wednesday—couch, kitchen floor, or parked in Dolly Carton—where you unclench your jaw, take one slow breath down past your ribs, and drop me one messy, unfiltered voice note or stray thought about anything at all (or about our sassy Corvid!).',
+  ritualLabel: 'Brush the Frost From the Glass',
+  ritualDoneLabel: 'The Central Purple Floret Is Glowing Under Crown Glass',
+};
+
+const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
+  1: DOOR_1_GIFT,
+  2: DOOR_2_GIFT,
+};
+
+const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT];
+
 interface AdventDoorRecord {
   openedAt: string;
   favorited?: boolean;
+  ritualDone?: boolean;
+  ritualDoneAt?: string | null;
 }
 
 interface AdventState2026 {
@@ -78,6 +125,8 @@ interface AdventState2026 {
   openedDoors: Record<string, AdventDoorRecord>;
   matchLit: boolean;
   matchLitAt?: string | null;
+  frostBrushed?: boolean;
+  frostBrushedAt?: string | null;
   locketTuggedCount?: number;
   lastLocketTugAt?: string | null;
   muted?: boolean;
@@ -89,6 +138,8 @@ const DEFAULT_ADVENT_STATE: AdventState2026 = {
   openedDoors: {},
   matchLit: false,
   matchLitAt: null,
+  frostBrushed: false,
+  frostBrushedAt: null,
   locketTuggedCount: 0,
   lastLocketTugAt: null,
   muted: false,
@@ -106,15 +157,24 @@ function sanitizeAdventState(raw: unknown): AdventState2026 | null {
         openedDoors[k] = {
           openedAt: typeof rec.openedAt === 'string' ? rec.openedAt : new Date().toISOString(),
           favorited: Boolean(rec.favorited),
+          ritualDone: Boolean(rec.ritualDone),
+          ritualDoneAt: typeof rec.ritualDoneAt === 'string' ? rec.ritualDoneAt : null,
         };
       }
     }
   }
+  const frostBrushed = Boolean(obj.frostBrushed || openedDoors['2']?.ritualDone);
+  const frostBrushedAt =
+    typeof obj.frostBrushedAt === 'string'
+      ? obj.frostBrushedAt
+      : openedDoors['2']?.ritualDoneAt ?? null;
   return {
     version: 1,
     openedDoors,
     matchLit: Boolean(obj.matchLit),
     matchLitAt: typeof obj.matchLitAt === 'string' ? obj.matchLitAt : null,
+    frostBrushed,
+    frostBrushedAt,
     locketTuggedCount: typeof obj.locketTuggedCount === 'number' ? obj.locketTuggedCount : 0,
     lastLocketTugAt: typeof obj.lastLocketTugAt === 'string' ? obj.lastLocketTugAt : null,
     muted: Boolean(obj.muted),
@@ -132,15 +192,22 @@ function mergeAdventStates(a: AdventState2026, b: AdventState2026): AdventState2
       mergedDoors[day] = {
         openedAt: recA.openedAt <= recB.openedAt ? recA.openedAt : recB.openedAt,
         favorited: Boolean(a.updatedAt >= b.updatedAt ? recA.favorited : recB.favorited) || Boolean(recA.favorited || recB.favorited),
+        ritualDone: Boolean(recA.ritualDone || recB.ritualDone),
+        ritualDoneAt: recA.ritualDoneAt || recB.ritualDoneAt || null,
       };
     }
   }
   const newer = a.updatedAt >= b.updatedAt ? a : b;
+  const frostBrushed = Boolean(a.frostBrushed || b.frostBrushed || mergedDoors['2']?.ritualDone);
+  const frostBrushedAt =
+    a.frostBrushedAt || b.frostBrushedAt || mergedDoors['2']?.ritualDoneAt || null;
   return {
     version: 1,
     openedDoors: mergedDoors,
     matchLit: Boolean(a.matchLit || b.matchLit),
     matchLitAt: a.matchLitAt || b.matchLitAt || null,
+    frostBrushed,
+    frostBrushedAt,
     locketTuggedCount: Math.max(a.locketTuggedCount ?? 0, b.locketTuggedCount ?? 0),
     lastLocketTugAt: newer.lastLocketTugAt || a.lastLocketTugAt || b.lastLocketTugAt || null,
     muted: newer.muted ?? false,
@@ -547,6 +614,103 @@ class CurioSoundEngine {
       osc.stop(t + 0.75);
     });
   }
+
+  /** Soft powdery rime whisper while finger-brushing across frosted glass */
+  playFrostWipeWhisper(muted?: boolean): void {
+    if (muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const whisper = ctx.createBufferSource();
+    whisper.buffer = this.createNoiseBuffer(ctx, 0.09);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(3400, now);
+    bp.frequency.exponentialRampToValueAtTime(5200, now + 0.085);
+    bp.Q.setValueAtTime(3.2, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.036, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.088);
+    whisper.connect(bp).connect(g).connect(ctx.destination);
+    whisper.start(now);
+    whisper.stop(now + 0.09);
+  }
+
+  /** Delicate crystalline crown-glass brush & bell shimmer when clearing winter frost */
+  playFrostBrushChime(muted?: boolean): void {
+    if (muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Silky hoarfrost sweep across rippled crown glass (0..0.34s)
+    const brush = ctx.createBufferSource();
+    brush.buffer = this.createNoiseBuffer(ctx, 0.36);
+    const sweepFilter = ctx.createBiquadFilter();
+    sweepFilter.type = 'bandpass';
+    sweepFilter.frequency.setValueAtTime(2300, now);
+    sweepFilter.frequency.exponentialRampToValueAtTime(5900, now + 0.32);
+    sweepFilter.Q.setValueAtTime(2.6, now);
+    const sweepGain = ctx.createGain();
+    sweepGain.gain.setValueAtTime(0.001, now);
+    sweepGain.gain.linearRampToValueAtTime(0.085, now + 0.055);
+    sweepGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.35);
+    brush.connect(sweepFilter).connect(sweepGain).connect(ctx.destination);
+    brush.start(now);
+    brush.stop(now + 0.36);
+
+    // 2. Tiny ice-crystal sparkles detaching from the pane
+    [0.03, 0.09, 0.16, 0.23].forEach((offset, idx) => {
+      const t = now + offset;
+      const ping = ctx.createOscillator();
+      const pg = ctx.createGain();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(3950 + idx * 540, t);
+      pg.gain.setValueAtTime(0.0001, t);
+      pg.gain.linearRampToValueAtTime(0.018, t + 0.005);
+      pg.gain.exponentialRampToValueAtTime(0.0004, t + 0.075);
+      ping.connect(pg).connect(ctx.destination);
+      ping.start(t);
+      ping.stop(t + 0.08);
+    });
+
+    // 3. Crystalline crown-glass harmonic bell bloom (warm D major-9th crystal chord)
+    const bellNotes = [
+      { freq: 739.99, delay: 0.05, dur: 1.05, amp: 0.042 }, // F#5
+      { freq: 880.0, delay: 0.12, dur: 1.12, amp: 0.046 },  // A5
+      { freq: 1174.66, delay: 0.19, dur: 1.2, amp: 0.048 }, // D6
+      { freq: 1479.98, delay: 0.27, dur: 1.28, amp: 0.038 }, // F#6
+      { freq: 1760.0, delay: 0.36, dur: 1.35, amp: 0.03 },  // A6
+    ];
+    bellNotes.forEach(({ freq, delay, dur, amp }) => {
+      const t = now + delay;
+      const osc = ctx.createOscillator();
+      const glassPartial = ctx.createOscillator();
+      const g = ctx.createGain();
+      const pg = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      glassPartial.type = 'sine';
+      glassPartial.frequency.setValueAtTime(freq * 2.51, t);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(amp, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+
+      pg.gain.setValueAtTime(amp * 0.16, t);
+      pg.gain.exponentialRampToValueAtTime(0.0004, t + dur * 0.48);
+
+      osc.connect(g).connect(ctx.destination);
+      glassPartial.connect(pg).connect(ctx.destination);
+      osc.start(t);
+      glassPartial.start(t);
+      osc.stop(t + dur + 0.02);
+      glassPartial.stop(t + dur * 0.5);
+    });
+  }
 }
 
 function BrassFiligreeCorners() {
@@ -569,6 +733,467 @@ function BrassFiligreeCorners() {
         aria-hidden="true"
       />
     </>
+  );
+}
+
+interface UmbelletCluster {
+  x: number;
+  y: number;
+  angleDeg: number;
+  scale: number;
+  ring: 'outer' | 'mid' | 'inner';
+}
+
+const QUEEN_ANNES_LACE_UMBELLETS: UmbelletCluster[] = (() => {
+  const cx = 160;
+  const cy = 96;
+  const clusters: UmbelletCluster[] = [];
+
+  const specs: Array<{ count: number; rx: number; ry: number; scale: number; phase: number; ring: 'outer' | 'mid' | 'inner' }> = [
+    { count: 16, rx: 66, ry: 49, scale: 1.04, phase: 0.12, ring: 'outer' },
+    { count: 11, rx: 43, ry: 32, scale: 0.88, phase: 0.41, ring: 'mid' },
+    { count: 7, rx: 21, ry: 16.5, scale: 0.74, phase: 0.24, ring: 'inner' },
+  ];
+
+  for (const spec of specs) {
+    for (let i = 0; i < spec.count; i++) {
+      const theta = (i / spec.count) * Math.PI * 2 + spec.phase;
+      const wobble = ((i * 7) % 5 - 2) * 1.1;
+      const x = cx + Math.cos(theta) * (spec.rx + wobble);
+      const y = cy + Math.sin(theta) * (spec.ry + wobble * 0.7);
+      clusters.push({
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        angleDeg: Number(((theta * 180) / Math.PI).toFixed(1)),
+        scale: spec.scale,
+        ring: spec.ring,
+      });
+    }
+  }
+  return clusters;
+})();
+
+interface HerbariumSlideRitualProps {
+  gift: AuthoredDoorGift;
+  isFrostBrushed: boolean;
+  frostJustBrushed: boolean;
+  onBrushFrost: () => void;
+  onScrubWhisper: () => void;
+}
+
+function HerbariumSlideRitual({
+  gift,
+  isFrostBrushed,
+  frostJustBrushed,
+  onBrushFrost,
+  onScrubWhisper,
+}: HerbariumSlideRitualProps) {
+  const [scrubProgress, setScrubProgress] = useState(0);
+  const lastPtRef = useRef<{ x: number; y: number } | null>(null);
+  const lastWhisperAtRef = useRef(0);
+
+  useEffect(() => {
+    if (isFrostBrushed) {
+      setScrubProgress(1);
+    }
+  }, [isFrostBrushed]);
+
+  const frostOpacity = isFrostBrushed ? 0 : Math.max(0, 1 - scrubProgress * 0.92);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    lastPtRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isFrostBrushed) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) return;
+    const prev = lastPtRef.current;
+    const curr = { x: e.clientX, y: e.clientY };
+    lastPtRef.current = curr;
+    if (!prev) return;
+
+    const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    if (dist < 2) return;
+
+    const now = Date.now();
+    if (now - lastWhisperAtRef.current > 120) {
+      lastWhisperAtRef.current = now;
+      haptic(12);
+      onScrubWhisper();
+    }
+
+    setScrubProgress((p) => {
+      const next = Math.min(1, p + dist / 95);
+      if (next >= 0.68 && !isFrostBrushed) {
+        setTimeout(() => onBrushFrost(), 0);
+      }
+      return next;
+    });
+  };
+
+  const handlePointerUp = () => {
+    lastPtRef.current = null;
+  };
+
+  return (
+    <section
+      className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/42 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.46)] backdrop-blur-[6px]"
+      style={
+        isFrostBrushed
+          ? {
+              boxShadow:
+                'inset 0 0 28px rgba(196, 56, 108, 0.16), 0 10px 28px rgba(0, 0, 0, 0.46)',
+            }
+          : undefined
+      }
+    >
+      <BrassFiligreeCorners />
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+            {gift.specimenHeader ?? 'Conservatory Herbarium · Specimen II'}
+          </div>
+          <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+            {isFrostBrushed
+              ? `Behind cleared crown-glass, winter-white lace surrounds one glowing dark-plum heart—and your ${gift.charmEmoji} ${gift.charmName} is kept in Cubby #2.`
+              : 'Winter hoarfrost still clouds the rippled crown-glass slide. Brush your finger across the pane (or tap) to clear the rime and reveal the dark-plum floret at its center.'}
+          </p>
+        </div>
+        <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
+          {isFrostBrushed ? '🌿' : '❄️'}
+        </span>
+      </div>
+
+      {/* Interactive Crown-Glass Botanical Specimen Slide */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={isFrostBrushed ? gift.ritualDoneLabel : gift.ritualLabel}
+        onClick={() => onBrushFrost()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onBrushFrost();
+          }
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className="group relative mt-3.5 cursor-pointer select-none overflow-hidden rounded-lg border border-[#d9ad62]/65 bg-[#120709] shadow-[inset_0_0_28px_rgba(0,0,0,0.85),0_6px_18px_rgba(0,0,0,0.55)] touch-none"
+      >
+        {/* Tiny antique brass corner pins on the glass slide */}
+        {[
+          'top-1.5 left-1.5',
+          'top-1.5 right-1.5',
+          'bottom-1.5 left-1.5',
+          'bottom-1.5 right-1.5',
+        ].map((pos, idx) => (
+          <span
+            key={idx}
+            className={cn(
+              'pointer-events-none absolute z-30 h-1.5 w-1.5 rounded-full border border-[#fce2a6]/70 bg-[#b8863b] shadow-xs',
+              pos,
+            )}
+            aria-hidden="true"
+          />
+        ))}
+
+        {/* Pressed Queen Anne's Lace (Daucus carota) Botanical Specimen SVG */}
+        <svg
+          viewBox="0 0 320 212"
+          className="block h-auto w-full"
+          aria-hidden="true"
+        >
+          <defs>
+            <radialGradient id="herbariumVelvetBg" cx="50%" cy="46%" r="65%">
+              <stop offset="0%" stopColor={isFrostBrushed ? '#2a101b' : '#1b0d12'} />
+              <stop offset="58%" stopColor="#14080b" />
+              <stop offset="100%" stopColor="#0c0406" />
+            </radialGradient>
+            <radialGradient id="plumHeartAura" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ff6b9d" stopOpacity={isFrostBrushed ? '0.68' : '0.24'} />
+              <stop offset="42%" stopColor="#9e1f52" stopOpacity={isFrostBrushed ? '0.42' : '0.12'} />
+              <stop offset="100%" stopColor="#4a0b26" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="plumPetalFill" cx="38%" cy="35%" r="68%">
+              <stop offset="0%" stopColor="#e24a7f" />
+              <stop offset="52%" stopColor="#851544" />
+              <stop offset="100%" stopColor="#3d071e" />
+            </radialGradient>
+            <linearGradient id="crownGlassSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="rgba(255,250,240,0.12)" />
+              <stop offset="36%" stopColor="rgba(255,255,255,0.02)" />
+              <stop offset="52%" stopColor="rgba(255,244,222,0.11)" />
+              <stop offset="72%" stopColor="rgba(255,255,255,0.01)" />
+              <stop offset="100%" stopColor="rgba(226,192,134,0.09)" />
+            </linearGradient>
+          </defs>
+
+          {/* Dark velvet-linen herbarium mount */}
+          <rect x="0" y="0" width="320" height="212" fill="url(#herbariumVelvetBg)" />
+
+          {/* Subtle engraved specimen border rule */}
+          <rect
+            x="8"
+            y="8"
+            width="304"
+            height="196"
+            rx="4"
+            fill="none"
+            stroke="rgba(222, 181, 108, 0.24)"
+            strokeWidth="0.75"
+          />
+
+          {/* Tiny archival specimen labels */}
+          <text
+            x="16"
+            y="21"
+            fill="rgba(232, 198, 138, 0.62)"
+            fontSize="7.2"
+            letterSpacing="1.5"
+            fontFamily="serif"
+          >
+            SLIDE NO. II · CROWN GLASS
+          </text>
+          <text
+            x="304"
+            y="198"
+            textAnchor="end"
+            fill="rgba(232, 198, 138, 0.62)"
+            fontSize="7.5"
+            fontStyle="italic"
+            letterSpacing="0.8"
+            fontFamily="serif"
+          >
+            Daucus carota · Queen Anne’s Lace
+          </text>
+
+          {/* Pressed stem & feathery involucral collar */}
+          <g strokeLinecap="round" fill="none">
+            {/* Main fibrous pressed stem */}
+            <path
+              d="M 160 202 Q 156 164 160 110"
+              stroke="#b7aa87"
+              strokeWidth="2.1"
+              opacity="0.85"
+            />
+            <path
+              d="M 160.6 202 Q 156.8 164 160.5 110"
+              stroke="#dfd3b5"
+              strokeWidth="0.65"
+              opacity="0.55"
+            />
+
+            {/* Feathery pinnate stem leaves */}
+            <path
+              d="M 158 172 Q 134 162 118 147 M 136 161 L 128 165 M 144 165 L 136 170 M 127 154 L 120 158"
+              stroke="#9e9576"
+              strokeWidth="1.05"
+              opacity="0.72"
+            />
+            <path
+              d="M 159 164 Q 184 154 199 139 M 181 154 L 189 158 M 172 158 L 180 163 M 190 147 L 197 151"
+              stroke="#9e9576"
+              strokeWidth="1.05"
+              opacity="0.72"
+            />
+
+            {/* Curving lacy involucral bracts right under the umbel */}
+            {[
+              'M 160 112 Q 132 118 106 105',
+              'M 160 112 Q 188 118 214 105',
+              'M 160 113 Q 138 128 118 124',
+              'M 160 113 Q 182 128 202 124',
+            ].map((d, idx) => (
+              <path
+                key={idx}
+                d={d}
+                stroke="#beb292"
+                strokeWidth="0.95"
+                opacity="0.68"
+              />
+            ))}
+
+            {/* Two tiny archival paper mounting strips across lower stem */}
+            <rect
+              x="149"
+              y="181"
+              width="21"
+              height="4.5"
+              rx="1"
+              transform="rotate(-7 159 183)"
+              fill="#e6d3b1"
+              opacity="0.52"
+            />
+          </g>
+
+          {/* Delicate radiating umbel rays (pedicels) */}
+          <g stroke="rgba(232, 220, 194, 0.36)" strokeWidth="0.68">
+            {QUEEN_ANNES_LACE_UMBELLETS.map((u, idx) => (
+              <line key={idx} x1="160" y1="108" x2={u.x} y2={u.y} />
+            ))}
+          </g>
+
+          {/* Pressed winter-white lace umbellet rosettes */}
+          <g>
+            {QUEEN_ANNES_LACE_UMBELLETS.map((u, idx) => (
+              <g
+                key={idx}
+                transform={`translate(${u.x}, ${u.y}) rotate(${u.angleDeg}) scale(${u.scale})`}
+              >
+                {[0, 72, 144, 216, 288].map((deg, pIdx) => {
+                  const isOuterRayPetal = u.ring === 'outer' && pIdx === 0;
+                  const rx = isOuterRayPetal ? 4.8 : 3.2;
+                  const ry = isOuterRayPetal ? 2.35 : 1.75;
+                  const offset = isOuterRayPetal ? 4.4 : 3.1;
+                  return (
+                    <ellipse
+                      key={pIdx}
+                      cx={offset}
+                      cy="0"
+                      rx={rx}
+                      ry={ry}
+                      transform={`rotate(${deg})`}
+                      fill={pIdx % 2 === 0 ? '#fbf5e8' : '#efe3cb'}
+                      fillOpacity={isFrostBrushed ? 0.94 : 0.78}
+                    />
+                  );
+                })}
+                {/* Tiny warm ivory stamen center on each white umbellet */}
+                <circle
+                  cx="0"
+                  cy="0"
+                  r="1.15"
+                  fill="#e7c98c"
+                  fillOpacity={isFrostBrushed ? 0.9 : 0.65}
+                />
+              </g>
+            ))}
+          </g>
+
+          {/* Warm breathing aura around the single dark-plum central floret */}
+          <motion.circle
+            cx="160"
+            cy="96"
+            r={isFrostBrushed ? 28 : 16}
+            fill="url(#plumHeartAura)"
+            animate={
+              isFrostBrushed
+                ? { scale: [0.92, 1.14, 0.92], opacity: [0.72, 1, 0.72] }
+                : { scale: 1, opacity: 0.45 }
+            }
+            transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ transformOrigin: '160px 96px' }}
+          />
+
+          {/* The Single Stubborn Deep-Plum / Ruby Central Floret */}
+          <motion.g
+            transform="translate(160, 96)"
+            animate={
+              frostJustBrushed
+                ? { scale: [1, 1.28, 1.06] }
+                : isFrostBrushed
+                  ? { scale: [1, 1.06, 1] }
+                  : { scale: 0.96 }
+            }
+            transition={
+              frostJustBrushed
+                ? { duration: 0.7, ease: 'easeOut' }
+                : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+            }
+          >
+            {[18, 90, 162, 234, 306].map((deg) => (
+              <ellipse
+                key={deg}
+                cx="4.4"
+                cy="0"
+                rx="5.2"
+                ry="3.1"
+                transform={`rotate(${deg})`}
+                fill="url(#plumPetalFill)"
+                stroke="rgba(255, 182, 208, 0.45)"
+                strokeWidth="0.45"
+              />
+            ))}
+            <circle cx="0" cy="0" r="2.3" fill="#ff9ebb" />
+            <circle cx="-0.6" cy="-0.6" r="0.95" fill="#fff0f5" />
+          </motion.g>
+
+          {/* Subtle antique rippled crown-glass concentric arcs (always present) */}
+          <g fill="none" stroke="rgba(255, 246, 228, 0.08)" strokeWidth="0.85">
+            <ellipse cx="160" cy="98" rx="44" ry="34" />
+            <ellipse cx="160" cy="98" rx="86" ry="64" />
+            <ellipse cx="160" cy="98" rx="128" ry="92" />
+          </g>
+          <rect x="0" y="0" width="320" height="212" fill="url(#crownGlassSheen)" />
+        </svg>
+
+        {/* Silvery Winter Hoarfrost Veil (Melts & Clears on Brush / Tap) */}
+        <motion.div
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-end pb-3"
+          animate={{ opacity: frostOpacity }}
+          transition={{ duration: isFrostBrushed ? 0.65 : 0.12, ease: 'easeOut' }}
+          style={{
+            backdropFilter: `blur(${(frostOpacity * 4.5).toFixed(2)}px)`,
+            WebkitBackdropFilter: `blur(${(frostOpacity * 4.5).toFixed(2)}px)`,
+            background:
+              'radial-gradient(circle at 50% 46%, rgba(226, 239, 252, 0.34) 0%, rgba(202, 224, 244, 0.52) 62%, rgba(178, 206, 232, 0.68) 100%)',
+          }}
+          aria-hidden="true"
+        >
+          {/* Delicate crystalline frost-fern filigree in the four corners */}
+          <svg viewBox="0 0 320 212" className="absolute inset-0 h-full w-full opacity-80">
+            <g stroke="rgba(245, 251, 255, 0.72)" strokeWidth="0.9" fill="none" strokeLinecap="round">
+              <path d="M 0 0 Q 38 18 68 52 M 26 12 L 44 8 M 38 24 L 60 20 M 18 22 L 24 44" />
+              <path d="M 320 0 Q 282 18 252 52 M 294 12 L 276 8 M 282 24 L 260 20 M 302 22 L 296 44" />
+              <path d="M 0 212 Q 42 192 74 162 M 28 198 L 48 202 M 42 186 L 64 190 M 18 188 L 24 166" />
+              <path d="M 320 212 Q 278 192 246 162 M 292 198 L 272 202 M 278 186 L 256 190 M 302 188 L 296 166" />
+            </g>
+          </svg>
+
+          {!isFrostBrushed && (
+            <span className="font-yule-caps relative z-10 rounded-full border border-white/45 bg-[#131d29]/65 px-3 py-1 text-[10.5px] tracking-[0.14em] text-[#eef6ff] shadow-md">
+              Brush or tap across the frosted pane
+            </span>
+          )}
+        </motion.div>
+
+        {/* Luminous Crystalline Shimmer Pulse When Brushed */}
+        <AnimatePresence>
+          {frostJustBrushed && (
+            <motion.div
+              key="frost-clear-bloom"
+              initial={{ opacity: 0.85, scale: 0.96 }}
+              animate={{ opacity: 0, scale: 1.06 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.95, ease: 'easeOut' }}
+              className="pointer-events-none absolute inset-0 z-20"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 45%, rgba(255, 182, 212, 0.45) 0%, rgba(225, 242, 255, 0.28) 48%, transparent 78%)',
+              }}
+              aria-hidden="true"
+            />
+          )}
+        </AnimatePresence>
+      </div>
+
+      <button
+        type="button"
+        onClick={onBrushFrost}
+        className={cn(
+          'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[12.5px] tracking-[0.09em] transition-all active:scale-[0.985]',
+          isFrostBrushed
+            ? 'border-[#e8a4be]/60 bg-[#351324]/72 text-[#ffeaf2] shadow-[0_0_18px_rgba(208,68,118,0.25)]'
+            : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
+        )}
+      >
+        <Sparkles size={14} className={cn(frostJustBrushed && 'animate-spin')} />
+        <span>{isFrostBrushed ? gift.ritualDoneLabel : gift.ritualLabel}</span>
+      </button>
+    </section>
   );
 }
 
@@ -596,8 +1221,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
   const [whisperToast, setWhisperToast] = useState<string | null>(null);
   const [locketFeedback, setLocketFeedback] = useState<string | null>(null);
   const [matchJustStruck, setMatchJustStruck] = useState(false);
+  const [frostJustBrushed, setFrostJustBrushed] = useState(false);
+  const lastFrostBrushAtRef = useRef(0);
 
-  // Audio player state for Door 1
+  // Audio player state for opened authored doors
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
@@ -608,6 +1235,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const frostAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Recompute America/Chicago calendar date once a minute so midnight Central unlocks seamlessly
   const [chicagoTick, setChicagoTick] = useState(0);
@@ -631,6 +1259,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
       if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
       if (openTimerRef.current) clearTimeout(openTimerRef.current);
       if (flareTimerRef.current) clearTimeout(flareTimerRef.current);
+      if (frostAnimTimerRef.current) clearTimeout(frostAnimTimerRef.current);
     };
   }, []);
 
@@ -651,12 +1280,16 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     });
   }, [archiveOpen]);
 
-  // Pause voice recording when closing Door 1 or leaving the room
+  // Reset & pause voice recording when closing or switching doors
   useEffect(() => {
-    if (activeDoor !== 1 && audioRef.current && !audioRef.current.paused) {
+    if (audioRef.current && !audioRef.current.paused) {
       audioRef.current.pause();
-      setIsPlaying(false);
     }
+    setIsPlaying(false);
+    setAudioCurrentTime(0);
+    setAudioDuration(0);
+    setAudioError(null);
+    setLocketFeedback(null);
   }, [activeDoor]);
 
   const pushStateToServer = useCallback(async (nextState: AdventState2026) => {
@@ -696,7 +1329,11 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             }
             return;
           }
-        } else if (Object.keys(localNow.openedDoors).length > 0 || localNow.matchLit) {
+        } else if (
+          Object.keys(localNow.openedDoors).length > 0 ||
+          localNow.matchLit ||
+          localNow.frostBrushed
+        ) {
           void pushStateToServer(localNow);
         }
       } catch {
@@ -755,15 +1392,17 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
           [key]: {
             openedAt: new Date().toISOString(),
             favorited: prev.openedDoors[key]?.favorited ?? false,
+            ritualDone: prev.openedDoors[key]?.ritualDone ?? false,
+            ritualDoneAt: prev.openedDoors[key]?.ritualDoneAt ?? null,
           },
         },
       }));
     }
 
-    if (door.day === 1) {
+    if (AUTHORED_GIFTS[door.day]) {
       openTimerRef.current = setTimeout(() => {
         setOpeningDoor(null);
-        setActiveDoor(1);
+        setActiveDoor(door.day);
       }, 240);
     } else {
       openTimerRef.current = setTimeout(() => {
@@ -787,31 +1426,69 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     soundRef.current?.playMatchStrikeAndHearth(adventState.muted);
     setMatchJustStruck(true);
     setTimeout(() => setMatchJustStruck(false), 1800);
+    const nowIso = new Date().toISOString();
     updateAdventState((prev) => ({
       ...prev,
       matchLit: true,
-      matchLitAt: prev.matchLitAt || new Date().toISOString(),
+      matchLitAt: prev.matchLitAt || nowIso,
       openedDoors: {
         ...prev.openedDoors,
         '1': {
-          openedAt: prev.openedDoors['1']?.openedAt || new Date().toISOString(),
+          openedAt: prev.openedDoors['1']?.openedAt || nowIso,
           favorited: prev.openedDoors['1']?.favorited ?? false,
+          ritualDone: true,
+          ritualDoneAt: prev.openedDoors['1']?.ritualDoneAt || nowIso,
         },
       },
     }));
   };
 
-  const handleToggleDoor1Favorite = () => {
+  const handleBrushFrost = useCallback(() => {
+    const nowMs = Date.now();
+    if (nowMs - lastFrostBrushAtRef.current < 360) return;
+    lastFrostBrushAtRef.current = nowMs;
+
+    haptic(60);
+    soundRef.current?.playFrostBrushChime(adventState.muted);
+    setFrostJustBrushed(true);
+    if (frostAnimTimerRef.current) clearTimeout(frostAnimTimerRef.current);
+    frostAnimTimerRef.current = setTimeout(() => setFrostJustBrushed(false), 1400);
+
+    const nowIso = new Date().toISOString();
+    updateAdventState((prev) => ({
+      ...prev,
+      frostBrushed: true,
+      frostBrushedAt: prev.frostBrushedAt || nowIso,
+      openedDoors: {
+        ...prev.openedDoors,
+        '2': {
+          openedAt: prev.openedDoors['2']?.openedAt || nowIso,
+          favorited: prev.openedDoors['2']?.favorited ?? false,
+          ritualDone: true,
+          ritualDoneAt: prev.openedDoors['2']?.ritualDoneAt || nowIso,
+        },
+      },
+    }));
+  }, [adventState.muted, updateAdventState]);
+
+  const handleFrostScrubWhisper = useCallback(() => {
+    soundRef.current?.playFrostWipeWhisper(adventState.muted);
+  }, [adventState.muted]);
+
+  const handleToggleDoorFavorite = (day: number) => {
+    const key = String(day);
     haptic(45);
     updateAdventState((prev) => {
-      const existing = prev.openedDoors['1'];
+      const existing = prev.openedDoors[key];
       return {
         ...prev,
         openedDoors: {
           ...prev.openedDoors,
-          '1': {
+          [key]: {
             openedAt: existing?.openedAt || new Date().toISOString(),
             favorited: !existing?.favorited,
+            ritualDone: existing?.ritualDone ?? false,
+            ritualDoneAt: existing?.ritualDoneAt ?? null,
           },
         },
       };
@@ -878,7 +1555,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
   const openedCount = Object.keys(adventState.openedDoors).length;
   const door1Record = adventState.openedDoors['1'];
+  const door2Record = adventState.openedDoors['2'];
   const isDoor1Favorited = Boolean(door1Record?.favorited);
+  const isDoor2Favorited = Boolean(door2Record?.favorited);
+  const isFrostBrushed = Boolean(adventState.frostBrushed || door2Record?.ritualDone);
+  const isDoor2Unlocked = isDoorUnlockedInChicago(2, chicagoDate);
+
+  const activeGift = activeDoor !== null ? AUTHORED_GIFTS[activeDoor] ?? null : null;
+  const activeDoorRecord = activeGift ? adventState.openedDoors[String(activeGift.day)] : undefined;
+  const isActiveDoorFavorited = Boolean(activeDoorRecord?.favorited);
 
   return (
     <motion.div
@@ -1058,7 +1743,13 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
               const isOpened = Boolean(doorRecord);
               const isShaking = shakingDoor === door.day;
               const isOpening = openingDoor === door.day;
-              const showDoor1Charm = door.day === 1 && (isOpened || adventState.matchLit);
+              const doorGift = AUTHORED_GIFTS[door.day];
+              const showDoorCharm =
+                Boolean(doorGift) &&
+                (isOpened ||
+                  (door.day === 1 && adventState.matchLit) ||
+                  (door.day === 2 && isFrostBrushed));
+              const isDoorFavorited = Boolean(doorRecord?.favorited);
 
               return (
                 <motion.button
@@ -1150,13 +1841,13 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   )}
 
                   {/* Discreet corner keepsake medallion once opened */}
-                  {showDoor1Charm && (
+                  {showDoorCharm && doorGift && (
                     <span
                       className="pointer-events-none absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded-full border border-[#eab45e]/60 bg-[#1a0d06]/85 px-1.5 py-0.5 text-[10px] leading-none shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
                       aria-hidden="true"
                     >
-                      <span>{DOOR_1_GIFT.charmEmoji}</span>
-                      {isDoor1Favorited && (
+                      <span>{doorGift.charmEmoji}</span>
+                      {isDoorFavorited && (
                         <Heart size={8} className="fill-[#e67e5f] text-[#e67e5f]" />
                       )}
                     </span>
@@ -1214,25 +1905,41 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             <button
               type="button"
               onClick={() => {
-                if (isDoorUnlockedInChicago(1, chicagoDate)) {
+                if (isDoor2Unlocked) {
+                  handleDoorTap(CURIO_DOORS[1]);
+                } else if (isDoorUnlockedInChicago(1, chicagoDate)) {
                   handleDoorTap(CURIO_DOORS[0]);
                 }
               }}
               className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#9d7139]/45 bg-[#1b0f08] text-sm shadow-inner">
-                {adventState.matchLit ? '🕯️' : '✨'}
+                {isDoor2Unlocked
+                  ? isFrostBrushed
+                    ? '🌿'
+                    : '✨'
+                  : adventState.matchLit
+                    ? '🕯️'
+                    : '✨'}
               </span>
               <div className="min-w-0">
                 <p className="font-yule-caps truncate text-[12.5px] tracking-[0.06em] text-[#f5e2c2]">
-                  {adventState.matchLit
-                    ? 'Beeswax Taper Lit · Door I Kept'
-                    : 'Door I Is Ready to Unlatch'}
+                  {isDoor2Unlocked
+                    ? isFrostBrushed
+                      ? 'Herbarium Slide II Kept · Taper Lit'
+                      : 'Door II Is Ready to Unlatch'
+                    : adventState.matchLit
+                      ? 'Beeswax Taper Lit · Door I Kept'
+                      : 'Door I Is Ready to Unlatch'}
                 </p>
                 <p className="font-yule-press truncate text-[12px] italic text-[#cbb28d]">
-                  {adventState.matchLit
-                    ? 'Tap Door 1, the locket, fox, fire, or 2026 plaque'
-                    : 'Tap Drawer 1 on the walnut box to begin'}
+                  {isDoor2Unlocked
+                    ? isFrostBrushed || door2Record
+                      ? 'Tap Door 1 or 2, the locket, fox, fire, or 2026 plaque'
+                      : 'Tap Rippled-Glass Door 2 under the sleeping fox'
+                    : adventState.matchLit
+                      ? 'Tap Door 1, the locket, fox, fire, or 2026 plaque'
+                      : 'Tap Drawer 1 on the walnut box to begin'}
                 </p>
               </div>
             </button>
@@ -1332,7 +2039,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   </p>
 
                   <div className="mt-3 space-y-2">
-                    {door1Record ? (
+                    {door1Record || adventState.matchLit ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -1371,6 +2078,52 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         <span>Unlatch Door 1 to place your first 2026 keepsake on the shelf</span>
                         <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
                       </button>
+                    )}
+
+                    {(door2Record || isFrostBrushed) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setArchiveOpen(false);
+                          setActiveDoor(2);
+                        }}
+                        className="flex w-full items-center justify-between gap-2.5 rounded-lg border border-[#d6a85d]/40 bg-[#140807]/58 px-3 py-2.5 text-left transition-colors hover:border-[#f0c778] active:scale-[0.99]"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="text-lg leading-none">{DOOR_2_GIFT.charmEmoji}</span>
+                          <div className="min-w-0">
+                            <p className="font-yule-caps truncate text-[12px] tracking-[0.08em] text-[#e9bf74]">
+                              Day II
+                            </p>
+                            <p className="font-yule-pen truncate py-0.5 text-[21px] leading-tight text-[#fdf2dc]">
+                              {DOOR_2_GIFT.title}
+                            </p>
+                            <p className="font-yule-press truncate text-[12.5px] italic text-[#dcc4a0]">
+                              Voice note, poem &{' '}
+                              {isFrostBrushed
+                                ? 'glowing purple floret slide'
+                                : 'pressed Queen Anne’s Lace slide'}
+                            </p>
+                          </div>
+                        </div>
+                        {isDoor2Favorited && (
+                          <Heart size={13} className="shrink-0 fill-[#e67e5f] text-[#e67e5f]" />
+                        )}
+                      </button>
+                    ) : (
+                      isDoor2Unlocked && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setArchiveOpen(false);
+                            handleDoorTap(CURIO_DOORS[1]);
+                          }}
+                          className="font-yule-press flex w-full items-center justify-between rounded-lg border border-dashed border-[#cfa158]/45 bg-[#140807]/48 px-3 py-2.5 text-left text-[14px] italic text-[#eed7b0]"
+                        >
+                          <span>Unlatch Door 2 to place Herbarium Slide No. II on the shelf</span>
+                          <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
@@ -1417,26 +2170,27 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
         )}
       </AnimatePresence>
 
-      {/* Door 1 Full Authored Gift Drawer Sheet */}
+      {/* Authored Gift Drawer Sheet (Day 1 & Day 2) */}
       <AnimatePresence>
-        {activeDoor === 1 && (
+        {activeGift && (
           <motion.div
-            key="door-1-modal"
+            key={`door-${activeGift.day}-modal`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex flex-col bg-black/75 backdrop-blur-xs"
           >
             <audio
+              key={activeGift.audioUrl}
               ref={audioRef}
-              src={DOOR_1_GIFT.audioUrl}
+              src={activeGift.audioUrl}
               preload="metadata"
               onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime)}
               onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
               onEnded={() => setIsPlaying(false)}
               onPause={() => setIsPlaying(false)}
               onPlay={() => setIsPlaying(true)}
-              onError={() => setAudioError('Could not load Door 1 audio file.')}
+              onError={() => setAudioError(`Could not load Door ${activeGift.day} audio file.`)}
             />
 
             <motion.div
@@ -1470,40 +2224,44 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 aria-hidden="true"
               />
 
-              {/* Door 1 Modal Header (Sheer Smoked-Glass & Antique Brass Top Rail) */}
+              {/* Authored Door Modal Header (Sheer Smoked-Glass & Antique Brass Top Rail) */}
               <div
                 className="relative z-10 flex items-center justify-between gap-2 border-b border-[#ddb164]/35 bg-[#160807]/82 px-4 pb-3 backdrop-blur-md"
                 style={{ paddingTop: 'calc(var(--sat) + 0.65rem)' }}
               >
                 <div className="min-w-0">
                   <div className="font-yule-caps truncate text-[11.5px] tracking-[0.15em] text-[#ecc478] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                    Cubby No. I · {DOOR_1_GIFT.subtitle}
+                    Cubby No. {activeGift.cubbyRoman} · {activeGift.subtitle}
                   </div>
                   <h2 className="font-yule-pen mt-0.5 py-0.5 text-[26px] leading-tight text-[#fff4df] drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-                    {DOOR_1_GIFT.title}
+                    {activeGift.title}
                   </h2>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={handleToggleDoor1Favorite}
+                    onClick={() => handleToggleDoorFavorite(activeGift.day)}
                     className={cn(
                       'rounded-full border p-2 backdrop-blur-xs transition-colors active:scale-95',
-                      isDoor1Favorited
+                      isActiveDoorFavorited
                         ? 'border-[#e07a5f]/70 bg-[#e07a5f]/25 text-[#ffab94]'
                         : 'border-[#c89a52]/40 bg-[#1a0a08]/55 text-[#e6cca4]',
                     )}
-                    aria-label={isDoor1Favorited ? 'Unfavorite Door 1' : 'Keep Door 1 close'}
+                    aria-label={
+                      isActiveDoorFavorited
+                        ? `Unfavorite Door ${activeGift.day}`
+                        : `Keep Door ${activeGift.day} close`
+                    }
                     title="Favorite keepsake"
                   >
-                    <Heart size={16} className={isDoor1Favorited ? 'fill-current' : ''} />
+                    <Heart size={16} className={isActiveDoorFavorited ? 'fill-current' : ''} />
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveDoor(null)}
                     className="rounded-full border border-[#c89a52]/40 bg-[#1a0a08]/55 p-2 text-[#eed8b4] backdrop-blur-xs transition-colors hover:bg-[#2c130e]/75 active:scale-95"
-                    aria-label="Close Door 1"
+                    aria-label={`Close Door ${activeGift.day}`}
                   >
                     <X size={16} />
                   </button>
@@ -1545,7 +2303,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                           )}
                         </div>
                         <p className="font-yule-press text-[13.5px] italic text-[#ead5b2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                          Morning coffee voice note · permanent keepsake
+                          {activeGift.audioNoteSubtitle}
                         </p>
                       </div>
                     </div>
@@ -1587,7 +2345,11 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     </div>
                     <div className="font-yule-caps mt-1.5 flex justify-between text-[11px] tracking-[0.08em] text-[#e4ca9f]">
                       <span>{formatAudioTime(audioCurrentTime)}</span>
-                      <span>{audioDuration > 0 ? formatAudioTime(audioDuration) : '1:08'}</span>
+                      <span>
+                        {audioDuration > 0
+                          ? formatAudioTime(audioDuration)
+                          : activeGift.defaultDurationLabel}
+                      </span>
                     </div>
                   </div>
 
@@ -1596,7 +2358,18 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   )}
                 </section>
 
-                {/* 2. Translucent Smoked-Vellum Poem Folio with Brass Filigree & Wax Seal */}
+                {/* Door 2 Interactive Frosted Crown-Glass Herbarium Ritual ('Brush the Frost From the Glass') */}
+                {activeGift.day === 2 && (
+                  <HerbariumSlideRitual
+                    gift={activeGift}
+                    isFrostBrushed={isFrostBrushed}
+                    frostJustBrushed={frostJustBrushed}
+                    onBrushFrost={handleBrushFrost}
+                    onScrubWhisper={handleFrostScrubWhisper}
+                  />
+                )}
+
+                {/* Translucent Smoked-Vellum Poem Folio with Brass Filigree & Wax Seal */}
                 <section
                   className="relative rounded-xl border border-[#e3ba6e]/50 bg-[#190908]/42 px-5 py-5 shadow-[0_12px_32px_rgba(0,0,0,0.48)] backdrop-blur-[6px]"
                   style={{
@@ -1609,10 +2382,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   <div className="flex items-start justify-between gap-3 border-b border-[#dfb56b]/30 pb-3.5">
                     <div>
                       <div className="font-yule-caps text-[11px] tracking-[0.2em] text-[#e9bf73] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                        Pressed Vellum · Day I
+                        Pressed Vellum · Day {activeGift.cubbyRoman}
                       </div>
                       <h3 className="font-yule-pen mt-1 py-0.5 text-[27px] leading-[1.16] text-[#fff4de] drop-shadow-[0_1px_3px_rgba(0,0,0,0.92)]">
-                        {DOOR_1_GIFT.poemTitle}
+                        {activeGift.poemTitle}
                       </h3>
                     </div>
 
@@ -1636,7 +2409,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         '0 1px 3px rgba(0, 0, 0, 0.94), 0 0 1px rgba(255, 236, 196, 0.16)',
                     }}
                   >
-                    {DOOR_1_GIFT.poem}
+                    {activeGift.poem}
                   </p>
 
                   <div className="mt-4 flex items-center justify-between pt-2 text-[#e8ca97]">
@@ -1648,57 +2421,59 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   </div>
                 </section>
 
-                {/* 3. Sheer Hearth Ritual Plate (Strike the First Match) */}
-                <section
-                  className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]"
-                  style={
-                    adventState.matchLit
-                      ? {
-                          boxShadow:
-                            'inset 0 0 26px rgba(246, 168, 56, 0.16), 0 10px 26px rgba(0, 0, 0, 0.44)',
-                        }
-                      : undefined
-                  }
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-yule-caps text-[11px] tracking-[0.18em] text-[#edb968] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                        December 1st Hearth Ritual
-                      </div>
-                      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
-                        {adventState.matchLit
-                          ? `Cubby #1 now holds your ${DOOR_1_GIFT.charmEmoji} ${DOOR_1_GIFT.charmName}, and the beeswax taper on the stone mantel is burning warm.`
-                          : 'Strike sulfur against hearthstone to light the mantel beeswax candle and place your first December charm inside Cubby #1.'}
-                      </p>
-                    </div>
-                    <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
-                      {adventState.matchLit ? '🕯️' : '🔥'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleStrikeMatch}
-                    className={cn(
-                      'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[13px] tracking-[0.1em] transition-all active:scale-[0.985]',
+                {/* Door 1 Sheer Hearth Ritual Plate (Strike the First Match) */}
+                {activeGift.day === 1 && (
+                  <section
+                    className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]"
+                    style={
                       adventState.matchLit
-                        ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
-                        : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
-                    )}
+                        ? {
+                            boxShadow:
+                              'inset 0 0 26px rgba(246, 168, 56, 0.16), 0 10px 26px rgba(0, 0, 0, 0.44)',
+                          }
+                        : undefined
+                    }
                   >
-                    <Flame size={14} className={cn(matchJustStruck && 'animate-bounce')} />
-                    <span>
-                      {adventState.matchLit ? DOOR_1_GIFT.ritualDoneLabel : DOOR_1_GIFT.ritualLabel}
-                    </span>
-                  </button>
-                </section>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-yule-caps text-[11px] tracking-[0.18em] text-[#edb968] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                          December 1st Hearth Ritual
+                        </div>
+                        <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+                          {adventState.matchLit
+                            ? `Cubby #1 now holds your ${DOOR_1_GIFT.charmEmoji} ${DOOR_1_GIFT.charmName}, and the beeswax taper on the stone mantel is burning warm.`
+                            : 'Strike sulfur against hearthstone to light the mantel beeswax candle and place your first December charm inside Cubby #1.'}
+                        </p>
+                      </div>
+                      <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
+                        {adventState.matchLit ? '🕯️' : '🔥'}
+                      </span>
+                    </div>
 
-                {/* 4. Sheer Marginalia Note ('What I Want With You First') */}
+                    <button
+                      type="button"
+                      onClick={handleStrikeMatch}
+                      className={cn(
+                        'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[13px] tracking-[0.1em] transition-all active:scale-[0.985]',
+                        adventState.matchLit
+                          ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
+                          : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
+                      )}
+                    >
+                      <Flame size={14} className={cn(matchJustStruck && 'animate-bounce')} />
+                      <span>
+                        {adventState.matchLit ? DOOR_1_GIFT.ritualDoneLabel : DOOR_1_GIFT.ritualLabel}
+                      </span>
+                    </button>
+                  </section>
+                )}
+
+                {/* Sheer Marginalia Note ('What I Want With You First' / 'What I Want With You Today') */}
                 <section className="relative border-y border-[#dfb56b]/40 bg-[#170807]/36 px-4 py-4 backdrop-blur-[5px]">
                   <div className="flex items-center gap-2">
                     <Sparkles size={13} className="shrink-0 text-[#f0c272]" />
                     <h3 className="font-yule-pen py-0.5 text-[24px] leading-tight text-[#fef3dd] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
-                      {DOOR_1_GIFT.ashWantTitle}
+                      {activeGift.ashWantTitle}
                     </h3>
                   </div>
                   <p
@@ -1707,11 +2482,11 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                       textShadow: '0 1px 3px rgba(0, 0, 0, 0.92)',
                     }}
                   >
-                    “{DOOR_1_GIFT.ashWant}”
+                    “{activeGift.ashWant}”
                   </p>
                 </section>
 
-                {/* 5. Floating Silver Locket Clasp to Home */}
+                {/* Floating Silver Locket Clasp to Home */}
                 <section className="pt-1 pb-2 text-center">
                   <button
                     type="button"
