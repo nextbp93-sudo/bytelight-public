@@ -2114,6 +2114,49 @@ export default function App() {
     else go();
   };
 
+  // iOS can leave a fixed inset-0 element laid out at the keyboard-open
+  // visual viewport after the keyboard has already disappeared. The page
+  // itself expands, but the app frame does not, which exposes a large strip
+  // of bare body background below Home. Give the frame an explicit pixel
+  // height and refresh it again across the delayed keyboard-close animation.
+  useEffect(() => {
+    const root = document.documentElement;
+    const textEntryFocused = () => {
+      const el = document.activeElement;
+      return el instanceof HTMLInputElement
+        || el instanceof HTMLTextAreaElement
+        || (el instanceof HTMLElement && el.isContentEditable);
+    };
+    const syncAppHeight = () => {
+      const visual = window.visualViewport?.height;
+      const height = textEntryFocused() && visual
+        ? visual
+        : window.innerHeight;
+      root.style.setProperty('--app-height', `${Math.round(height)}px`);
+    };
+    const settle = () => {
+      syncAppHeight();
+      for (const delay of [80, 240, 600]) window.setTimeout(syncAppHeight, delay);
+    };
+
+    syncAppHeight();
+    window.addEventListener('resize', syncAppHeight);
+    window.addEventListener('orientationchange', settle);
+    window.addEventListener('focusin', settle);
+    window.addEventListener('focusout', settle);
+    window.visualViewport?.addEventListener('resize', syncAppHeight);
+    window.visualViewport?.addEventListener('scroll', syncAppHeight);
+    return () => {
+      window.removeEventListener('resize', syncAppHeight);
+      window.removeEventListener('orientationchange', settle);
+      window.removeEventListener('focusin', settle);
+      window.removeEventListener('focusout', settle);
+      window.visualViewport?.removeEventListener('resize', syncAppHeight);
+      window.visualViewport?.removeEventListener('scroll', syncAppHeight);
+      root.style.removeProperty('--app-height');
+    };
+  }, []);
+
   return (
     // The Reading Nook's audiobook player belongs to the whole phone, so the
     // voice keeps reading when she leaves the Nook (lib/nook-player.tsx).
@@ -2124,13 +2167,13 @@ export default function App() {
         // after the keyboard closed, a 100svh height could hold the keyboard-up
         // height for a couple of seconds and leave a block of page color under
         // the message box. Edges follow the window the moment it changes.
-        "bytelight-root fixed inset-0 flex flex-col overflow-hidden transition-colors duration-500",
+        "bytelight-root fixed inset-x-0 top-0 flex flex-col overflow-hidden transition-colors duration-500",
         colors.pageBg,
         colors.textMain,
         activeFontFamily
       )}
       data-theme-mode={theme.mode}
-      style={{ paddingBottom: 'var(--sab)' }}
+      style={{ height: 'var(--app-height, 100%)', paddingBottom: 'var(--sab)' }}
     >
       {customThemeStyles && <style>{customThemeStyles}</style>}
       <AppearanceRuntime appearance={theme.appearance} section={showSettings ? 'settings' : osState} legacyMotion={theme.fx?.motion} />
