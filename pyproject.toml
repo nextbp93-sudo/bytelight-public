@@ -1,0 +1,10 @@
+[tool.ruff]
+target-version = "py312"
+exclude = ["crow.py", "biochem.py", "brain.py", "collection.py", "behaviors.py", "lifecycle.py", "genetics.py", "breeding.py", "unlocks.py", "cli.py", "daemon.py", "creatures"]
+
+[tool.ruff.lint]
+ignore = ["E701", "E702"]
+
+[tool.mypy]
+follow_imports = "skip"
+ignore_missing_imports = true

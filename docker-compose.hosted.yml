@@ -1,0 +1,41 @@
+# Private always-online deployment shape. Use only after choosing a host.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: rook
+      POSTGRES_USER: rook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set this in the host secret store}
+    volumes: ["rook-postgres:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rook -d rook"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  corvid:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://rook:${POSTGRES_PASSWORD}@postgres:5432/rook
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?Set this in the host secret store}
+      SESSION_SECRET: ${SESSION_SECRET:?Set this in the host secret store}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set to your HTTPS URL}
+      PRODUCTION: "true"
+    command: ["sh", "-c", "alembic upgrade head && uvicorn corvid_service.app:app --host 0.0.0.0 --port 8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+  scheduler:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://rook:${POSTGRES_PASSWORD}@postgres:5432/rook
+      OWNER_PASSWORD: ${OWNER_PASSWORD:?Set this in the host secret store}
+      SESSION_SECRET: ${SESSION_SECRET:?Set this in the host secret store}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set to your HTTPS URL}
+      PRODUCTION: "true"
+    command: ["sh", "-c", "alembic upgrade head && python -m corvid_service.scheduler"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  rook-postgres:

@@ -1,0 +1,11 @@
+numpy
+fastapi
+uvicorn[standard]
+sqlalchemy
+pydantic-settings
+pwdlib[argon2]
+PyJWT[crypto]
+mcp==1.28.1
+alembic
+psycopg[binary]
+pywebpush
