@@ -52,6 +52,14 @@ class NestEgg(Base):
     hatch_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     creature_key: Mapped[str] = mapped_column(String(40))
     hatched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+class PetMedia(Base):
+    """Keeper-uploaded look for the pet: still face, idle loop, and call sound."""
+    __tablename__ = "pet_media"
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    mime: Mapped[str] = mapped_column(String(64))
+    data: Mapped[str] = mapped_column(Text)  # base64; keeps hosted Postgres the only store
+    size: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 class OAuthClient(Base):
     __tablename__ = "oauth_client"
     client_id: Mapped[str] = mapped_column(String(128), primary_key=True)

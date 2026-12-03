@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&amp;display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/static/den.css?v=2" />
+    <link rel="stylesheet" href="/static/den.css?v=3" />
     <style>
       body::before,
       body::after {
@@ -23,7 +23,7 @@
       }
     </style>
     <title>Corvid Den</title>
-    <script defer src="/static/app.js?v=81"></script>
+    <script defer src="/static/app.js?v=82"></script>
   </head>
   <body>
     <div id="room-veil" class="room-veil" aria-hidden="true"></div>
@@ -176,6 +176,34 @@
             <em id="room-plaque-detail">Warm branches, offerings, and the bird himself.</em>
           </span>
         </header>
+
+        <details id="look-card" class="weather-picker card look-card" data-den-room="perch">
+          <summary>
+            <span
+              ><span class="eyebrow">Their Look</span
+              ><strong>Give them their own face</strong></span
+            ><span aria-hidden="true">✦</span>
+          </summary>
+          <p class="look-help">Upload a picture, a short looping video, and a little call sound. Anything you leave empty keeps the Den's own art.</p>
+          <div class="look-slot" data-look-kind="face">
+            <label><b>Face</b> <small>picture · PNG, JPG, WebP or GIF · up to 4 MB</small>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadLook('face', this)" /></label>
+            <span class="look-state" id="look-face-state">Using the Den's art</span>
+            <button type="button" onclick="clearLook('face')">Use default</button>
+          </div>
+          <div class="look-slot" data-look-kind="idle">
+            <label><b>Moving</b> <small>short looping video · MP4 or MOV · up to 15 MB</small>
+              <input type="file" accept="video/mp4,video/webm,video/quicktime" onchange="uploadLook('idle', this)" /></label>
+            <span class="look-state" id="look-idle-state">Using the Den's art</span>
+            <button type="button" onclick="clearLook('idle')">Use default</button>
+          </div>
+          <div class="look-slot" data-look-kind="call">
+            <label><b>Call</b> <small>their little sound · MP3, M4A, OGG or WAV · up to 3 MB</small>
+              <input type="file" accept="audio/*" onchange="uploadLook('call', this)" /></label>
+            <span class="look-state" id="look-call-state">Using the Den's sound</span>
+            <button type="button" onclick="clearLook('call')">Use default</button>
+          </div>
+        </details>
 
         <details class="weather-picker card" data-den-room="perch">
           <summary>

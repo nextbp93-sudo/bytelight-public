@@ -27,7 +27,7 @@ def test_service_worker_is_served_at_root_scope():
     assert response.headers["content-type"].startswith("application/javascript")
     assert response.headers["cache-control"] == "no-cache"
     assert "showNotification" in response.text
-    assert "caches.delete" in response.text and "corvid-v84" in response.text
+    assert "caches.delete" in response.text and "corvid-v85" in response.text
     assert "skipWaiting" in response.text
 
 def test_den_home_exposes_five_room_navigation():
@@ -38,14 +38,14 @@ def test_den_home_exposes_five_room_navigation():
         assert f'data-room-target="{room}"' in response.text
         assert f"openDenRoom('{room}')" in response.text
     assert 'aria-label="Rooms in Rook\'s Den"' in response.text
-    assert 'href="/static/den.css?v=2"' in response.text
+    assert 'href="/static/den.css?v=3"' in response.text
     assert "body::before" in response.text and "display: none !important" in response.text
     stylesheet = client.get("/static/den.css").text
     assert "[data-den-room][hidden]" in stylesheet
     assert "display: none !important" in stylesheet
     assert 'body[data-den-mood="clearflame"]:after' not in stylesheet
     assert "clearflame-motes" not in stylesheet
-    assert '@import url("/static/den.css?v=2")' in client.get("/static/style.css").text
+    assert '@import url("/static/den.css?v=3")' in client.get("/static/style.css").text
     assert "#rook-response" in stylesheet and "position: fixed" in stylesheet
     assert 'id="rook-video"' in response.text
     assert "petRook()" not in response.text
@@ -513,3 +513,29 @@ def test_oauth_pkce_token_can_initialize_private_mcp():
         extend_refresh_tokens()
         renewed=client.post("/oauth/token",data={"grant_type":"refresh_token","client_id":client_id,"refresh_token":token_body["refresh_token"]})
         assert renewed.status_code == 200 and renewed.json()["expires_in"] == 86400
+
+def test_keeper_can_upload_and_clear_the_pets_own_look():
+    settings.owner_password=PasswordHash.recommended().hash("a private test passphrase")
+    settings.session_secret="testing-only-secret"
+    from corvid_service.app import app
+    client=TestClient(app)
+    assert client.get("/api/appearance").status_code == 401
+    login=client.post("/api/session/login",json={"password":"a private test passphrase"})
+    headers={"X-CSRF-Token":login.json()["csrf_token"]}
+    assert client.get("/api/appearance").json() == {"face":None,"idle":None,"call":None}
+    png=b"\x89PNG\r\n\x1a\n"+b"\x00"*64
+    # CSRF and type checks
+    assert client.put("/api/appearance/face",content=png,headers={"Content-Type":"image/png"}).status_code == 403
+    assert client.put("/api/appearance/face",content=png,headers={**headers,"Content-Type":"text/html"}).status_code == 415
+    assert client.put("/api/appearance/idle",content=png,headers={**headers,"Content-Type":"image/png"}).status_code == 415
+    assert client.put("/api/appearance/nope",content=png,headers={**headers,"Content-Type":"image/png"}).status_code == 404
+    # Upload, read back byte-for-byte, replace, clear
+    saved=client.put("/api/appearance/face",content=png,headers={**headers,"Content-Type":"image/png"})
+    assert saved.status_code == 200 and saved.json()["face"]["mime"] == "image/png"
+    served=client.get(saved.json()["face"]["url"])
+    assert served.status_code == 200 and served.content == png and served.headers["content-type"] == "image/png"
+    mp4=b"\x00\x00\x00\x18ftypmp42"+b"\x00"*32
+    assert client.put("/api/appearance/idle",content=mp4,headers={**headers,"Content-Type":"video/mp4"}).json()["idle"]["size"] == len(mp4)
+    assert client.delete("/api/appearance/face",headers=headers).json()["face"] is None
+    assert client.get("/api/appearance/face").status_code == 404
+    assert client.get("/api/appearance").json()["idle"] is not None

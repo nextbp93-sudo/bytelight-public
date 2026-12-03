@@ -2259,3 +2259,12 @@ body[data-den-mood="clearflame"] .perch:after {
     animation: none !important;
   }
 }
+
+/* Their Look: keeper-uploaded face, idle loop, and call */
+.look-card .look-help { margin: 0.6rem 0 0.8rem; font-size: 0.9rem; opacity: 0.85; }
+.look-slot { display: grid; grid-template-columns: 1fr auto; gap: 0.35rem 0.6rem; align-items: center; padding: 0.6rem 0; border-top: 1px solid rgba(255,255,255,0.08); }
+.look-slot label { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.3rem; }
+.look-slot label small { opacity: 0.7; }
+.look-slot input[type="file"] { font-size: 0.85rem; max-width: 100%; }
+.look-slot .look-state { font-size: 0.85rem; opacity: 0.8; }
+.look-slot button { font-size: 0.8rem; padding: 0.3rem 0.7rem; }

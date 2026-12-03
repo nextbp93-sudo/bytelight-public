@@ -110,6 +110,7 @@ async function load() {
     $("pet").hidden = !d.pet;
     if (!d.pet) return;
     render(d.pet);
+    loadAppearance();
     const [
       n,
       a,
@@ -1422,3 +1423,85 @@ document.addEventListener("visibilitychange", () => {
     load();
   }
 });
+
+// --- The pet's own look (keeper uploads) ---------------------------------
+const LOOK_EXT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", wav: "audio/wav" };
+let lookDefaults = null;
+function rememberLookDefaults() {
+  if (lookDefaults) return;
+  const video = $("rook-video");
+  const bird = $("rook-caw");
+  lookDefaults = {
+    videoSrc: video?.getAttribute("src") || "",
+    poster: video?.getAttribute("poster") || "",
+    birdSrc: bird?.getAttribute("src") || "",
+  };
+}
+function setLookState(kind, info, fallback) {
+  const el = $(`look-${kind}-state`);
+  if (el) el.textContent = info ? `Yours · ${(info.size / 1024 / 1024).toFixed(1)} MB` : fallback;
+}
+function applyAppearance(look) {
+  rememberLookDefaults();
+  const video = $("rook-video");
+  const bird = $("rook-caw");
+  if (video) {
+    const poster = look.face?.url || lookDefaults.poster;
+    if (poster) video.setAttribute("poster", poster);
+    const src = look.idle?.url || (look.face ? "" : lookDefaults.videoSrc);
+    if ((video.getAttribute("src") || "") !== src) {
+      if (src) video.setAttribute("src", src);
+      else video.removeAttribute("src");
+      video.load();
+      if (src) video.play().catch(() => {});
+    }
+  }
+  if (bird) {
+    if (look.call) bird.setAttribute("src", look.call.url);
+    else if (lookDefaults.birdSrc) bird.setAttribute("src", lookDefaults.birdSrc);
+    else bird.removeAttribute("src");
+    bird.load();
+  }
+  setLookState("face", look.face, "Using the Den's art");
+  setLookState("idle", look.idle, "Using the Den's art");
+  setLookState("call", look.call, "Using the Den's sound");
+}
+async function loadAppearance() {
+  try {
+    applyAppearance(await api("appearance"));
+  } catch (e) {
+    /* the Den's own art stays */
+  }
+}
+async function uploadLook(kind, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const type = file.type || LOOK_EXT_TYPES[ext] || "application/octet-stream";
+  const state = $(`look-${kind}-state`);
+  if (state) state.textContent = "Uploading…";
+  try {
+    csrf = cookie("corvid_csrf") || csrf;
+    const r = await fetch("/api/appearance/" + kind, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": type, "X-CSRF-Token": csrf },
+      body: file,
+    });
+    const d = await r.json();
+    if (!r.ok) throw Error(d.detail || "That upload did not take.");
+    applyAppearance(d);
+  } catch (e) {
+    alert(e.message);
+    loadAppearance();
+  } finally {
+    input.value = "";
+  }
+}
+async function clearLook(kind) {
+  try {
+    applyAppearance(await api("appearance/" + kind, { method: "DELETE" }));
+  } catch (e) {
+    alert(e.message);
+  }
+}

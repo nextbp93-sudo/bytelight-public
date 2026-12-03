@@ -13,7 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from .config import ROOT, settings, verify_owner_passphrase
-from .storage import init_db
+from .storage import init_db, locked_session, Session, PetMedia
+import base64
 from .service import PetNotReady, pet_service
 from .mcp_server import mcp
 from .oauth import approve, exchange, extend_refresh_tokens, register_client, verify_access_token
@@ -135,6 +136,62 @@ def setup(body:Setup, request:Request):
     identity(request); csrf(request)
     try:return pet_service.setup(body.name.strip(),body.species_id)
     except Exception as e: pet_error(e)
+# --- Keeper-uploaded appearance -------------------------------------------
+# A keeper can give the pet its own face (still image), idle loop (short
+# video), and call sound. Files travel as the raw request body with their own
+# Content-Type, and are kept base64 in the database so a hosted Den with no
+# persistent disk keeps them too. Anything not uploaded falls back to the
+# Den's built-in art.
+PET_MEDIA_RULES = {
+    "face": ({"image/png", "image/jpeg", "image/webp", "image/gif"}, 4 * 1024 * 1024),
+    "idle": ({"video/mp4", "video/webm", "video/quicktime"}, 15 * 1024 * 1024),
+    "call": ({"audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg", "audio/wav", "audio/x-wav", "audio/webm"}, 3 * 1024 * 1024),
+}
+def _media_kind(kind: str):
+    if kind not in PET_MEDIA_RULES: raise HTTPException(404, "Unknown appearance slot.")
+    return PET_MEDIA_RULES[kind]
+def _appearance_summary(session) -> dict:
+    rows = {row.kind: row for row in session.query(PetMedia).all()}
+    return {kind: ({"url": f"/api/appearance/{kind}?v={int(rows[kind].updated_at.timestamp())}", "mime": rows[kind].mime, "size": rows[kind].size} if kind in rows else None) for kind in PET_MEDIA_RULES}
+@app.get("/api/appearance")
+def appearance(request: Request):
+    identity(request)
+    session = Session()
+    try: return _appearance_summary(session)
+    finally: session.close()
+@app.get("/api/appearance/{kind}")
+def appearance_file(kind: str, request: Request):
+    identity(request); _media_kind(kind)
+    session = Session()
+    try: row = session.get(PetMedia, kind)
+    finally: session.close()
+    if not row: raise HTTPException(404, "Nothing uploaded here yet.")
+    return Response(base64.b64decode(row.data), media_type=row.mime, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+@app.put("/api/appearance/{kind}")
+async def upload_appearance(kind: str, request: Request):
+    identity(request); csrf(request)
+    allowed, limit = _media_kind(kind)
+    mime = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    if mime not in allowed: raise HTTPException(415, "That file type does not fit this slot.")
+    body = await request.body()
+    if not body: raise HTTPException(400, "The file was empty.")
+    if len(body) > limit: raise HTTPException(413, f"That file is too large (limit {limit // (1024*1024)} MB).")
+    with locked_session() as session:
+        row = session.get(PetMedia, kind) or PetMedia(kind=kind)
+        row.mime = mime; row.data = base64.b64encode(body).decode("ascii"); row.size = len(body); row.updated_at = datetime.now(timezone.utc)
+        session.merge(row)
+    session = Session()
+    try: return _appearance_summary(session)
+    finally: session.close()
+@app.delete("/api/appearance/{kind}")
+def clear_appearance(kind: str, request: Request):
+    identity(request); csrf(request); _media_kind(kind)
+    with locked_session() as session:
+        row = session.get(PetMedia, kind)
+        if row: session.delete(row)
+    session = Session()
+    try: return _appearance_summary(session)
+    finally: session.close()
 @app.get("/api/status")
 def status(request:Request): identity(request); return pet_service.status()
 @app.get("/api/nest")
