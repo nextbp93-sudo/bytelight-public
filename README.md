@@ -72,6 +72,15 @@ npm start
 
 Open `http://localhost:3002`.
 
+### Optional: bring a private pet home too
+
+This tree also carries **Rook's Den** in [`packages/rook-den`](packages/rook-den):
+a separate Python/PWA service for one shared Corvid pet. It does not run as
+part of the companion process and it never shares Bytelight's database or
+secrets. On an always-on host it can use the same VM, reverse proxy, and bill
+while keeping its own PostgreSQL database, scheduler, login, and backups. See
+[`docs/ROOK-DEN.md`](docs/ROOK-DEN.md) for the native Linux service shape.
+
 🔑 **Want voice, web search, GIFs or the Theater's subtitles?** Each needs a key from somewhere else. [docs/KEYS.md](docs/KEYS.md) lists them all: where to get each one and where to paste it.
 
 **First-time checklist:**

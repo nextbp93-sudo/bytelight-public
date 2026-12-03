@@ -81,3 +81,14 @@ packages/phone/android/app/libs/spotify-app-remote-release-0.8.0.aar,
 from https://github.com/spotify/android-sdk, used unmodified by the
 phone app's SpotifyRemotePlugin to wake Spotify on the phone.
 Copyright (c) 2015 Spotify AB. Licensed under Apache License 2.0.
+
+================================================================
+Rook's Den / Corvid engine
+================================================================
+
+packages/rook-den is Jaclyn and Ash's private shared-pet application.
+The original Corvid engine is credited to Raze NotGreg; the Den, PWA,
+private API, MCP/OAuth surface, rooms, art integration, and deployment
+work are the house's derivative build. The imported source snapshot did
+not include its own license file, so it is kept separately attributed
+here and in packages/rook-den/README.md rather than silently relicensed.

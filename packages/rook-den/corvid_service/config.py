@@ -4,10 +4,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pwdlib import PasswordHash
 
 ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
-    database_url: str = f"sqlite:///{(ROOT / 'data' / 'corvid.db').as_posix()}"
+    database_url: str = f"sqlite:///{(DATA / 'corvid.db').as_posix()}"
     owner_password: str = ""
     # OWNER_PASSWORD is a development-friendly password hash.  Hosted secret
     # stores may instead provide OWNER_PASSPHRASE as an ordinary secret.
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     oauth_refresh_days: int = 365
 
 settings = Settings()
+# The standalone checkout often already had this ignored runtime directory.
+# A fresh monorepo clone does not, so create it before SQLAlchemy opens the
+# default SQLite database used by local development and the test suite. Hosted
+# PostgreSQL deployments do not need a writable source tree.
+if settings.database_url.startswith("sqlite"):
+    DATA.mkdir(parents=True, exist_ok=True)
 _password_hash = PasswordHash.recommended()
 
 def verify_owner_passphrase(value: str) -> bool:

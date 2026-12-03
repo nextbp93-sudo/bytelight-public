@@ -1,0 +1,17 @@
+[Unit]
+Description=Back up Rook's Den PostgreSQL database
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=rook
+Group=rook
+WorkingDirectory=/opt/rook-den/current
+EnvironmentFile=/etc/rook-den/rook-den.env
+ExecStart=/opt/rook-den/current/ops/pg-backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/rook-den
