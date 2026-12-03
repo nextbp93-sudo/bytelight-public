@@ -39,6 +39,7 @@ test('every room uses its real painterly artwork path or an intentional icon fal
   for (const app of APPS) {
     const expected = app.id === 'drawer' ? '/room-icons/drawer.svg'
       : app.id === 'yulecabinet' ? '/room-icons/yulecabinet.svg'
+      : app.id === 'rook' ? '/room-icons/rook.svg'
       : app.id === 'theater' ? undefined
       : `/room-icons/${app.id}.png`;
     assert.equal(app.artIcon, expected, `${app.id} artwork path drifted`);

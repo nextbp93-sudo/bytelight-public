@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     tick_minutes: int = 5
     production: bool = False
     allowed_origins: str = ""
+    # Space- or comma-separated HTTPS origins that may frame the Den. Blank
+    # keeps the original deny-all behavior.
+    frame_ancestors: str = ""
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:rook@localhost"

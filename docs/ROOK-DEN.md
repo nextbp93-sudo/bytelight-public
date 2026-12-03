@@ -40,7 +40,9 @@ such as `/rook`.
 3. Copy only tracked source into `/opt/rook-den/current`, build the venv, and
    install `packages/rook-den/requirements.txt`.
 4. Write `/etc/rook-den/rook-den.env` with `DATABASE_URL`, `OWNER_PASSPHRASE`,
-   `SESSION_SECRET`, `PUBLIC_BASE_URL`, and `PRODUCTION=true`.
+   `SESSION_SECRET`, `PUBLIC_BASE_URL`, and `PRODUCTION=true`. Set
+   `FRAME_ANCESTORS` to the exact Bytelight HTTPS origin when the phone's
+   built-in Rook room should embed the Den; blank keeps framing denied.
 5. Restore the last verified PostgreSQL dump before starting the services.
 6. Install and enable the three units and the backup timer.
 7. Verify `/health`, sign in, inspect Rook's state, run one scheduler cycle, and

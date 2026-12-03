@@ -23,6 +23,7 @@ import { TheaterApp } from './components/TheaterApp';
 import { FieldNotesApp } from './components/FieldNotesApp';
 import { DrawerApp } from './components/DrawerApp';
 import { YuleCabinetApp } from './components/YuleCabinetApp';
+import { RookApp } from './components/RookApp';
 import { StudioApp } from './components/StudioApp';
 import { ThreadSwitcher } from './components/ThreadSwitcher';
 import { AppDrawer } from './components/AppDrawer';
@@ -373,6 +374,7 @@ export type OsScreen =
   | 'fieldnotes'
   | 'drawer'
   | 'yulecabinet'
+  | 'rook'
   | 'spotify'
   | 'treehouse'
   | 'studio'
@@ -2380,6 +2382,14 @@ export default function App() {
               setMessagesReturnTo('home');
               setOsState('messages');
             }}
+            themeConfig={activeTheme}
+            themeMode={theme.mode}
+          />
+        )}
+        {osState === 'rook' && (
+          <RookApp
+            key="rook"
+            onClose={closeApp}
             themeConfig={activeTheme}
             themeMode={theme.mode}
           />

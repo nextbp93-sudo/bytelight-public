@@ -463,6 +463,22 @@ def test_api_auth_and_mobile_changes_are_shared():
     assert client.post("/api/actions/feed",headers=headers).status_code == 200
     assert pet_service.status()["total_interactions"] == before+1
 
+def test_den_frames_only_the_configured_house():
+    from corvid_service.app import app
+    previous = settings.frame_ancestors
+    try:
+        settings.frame_ancestors = ""
+        denied = TestClient(app).get("/health")
+        assert denied.headers["x-frame-options"] == "DENY"
+        assert "content-security-policy" not in denied.headers
+
+        settings.frame_ancestors = "https://bytelight.example"
+        allowed = TestClient(app).get("/health")
+        assert "x-frame-options" not in allowed.headers
+        assert allowed.headers["content-security-policy"] == "frame-ancestors https://bytelight.example"
+    finally:
+        settings.frame_ancestors = previous
+
 def test_mcp_tools_list_and_change_shared_state():
     pet_service.setup("MCP", "corvid")
     from corvid_service.mcp_server import mcp

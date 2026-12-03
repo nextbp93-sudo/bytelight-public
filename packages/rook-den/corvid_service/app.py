@@ -51,7 +51,12 @@ async def protect_mcp(request: Request, call_next):
         except HTTPException as exc:
             return JSONResponse({"detail":exc.detail}, exc.status_code, headers={"WWW-Authenticate":f'Bearer resource_metadata="{public_base(request)}/.well-known/oauth-protected-resource/mcp"'})
     response=await call_next(request)
-    response.headers["X-Content-Type-Options"]="nosniff"; response.headers["X-Frame-Options"]="DENY"; response.headers["Referrer-Policy"]="no-referrer"
+    response.headers["X-Content-Type-Options"]="nosniff"; response.headers["Referrer-Policy"]="no-referrer"
+    frame_ancestors = [value for value in settings.frame_ancestors.replace(",", " ").split() if value]
+    if frame_ancestors:
+        response.headers["Content-Security-Policy"] = "frame-ancestors " + " ".join(frame_ancestors)
+    else:
+        response.headers["X-Frame-Options"]="DENY"
     if settings.production: response.headers["Strict-Transport-Security"]="max-age=31536000; includeSubDomains"
     return response
 class Login(BaseModel): password: str = Field(min_length=8, max_length=256)
