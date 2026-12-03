@@ -23,6 +23,7 @@
       }
     </style>
     <title>Corvid Den</title>
+    <script defer src="/static/app.js?v=81"></script>
   </head>
   <body>
     <div id="room-veil" class="room-veil" aria-hidden="true"></div>
@@ -58,7 +59,7 @@
           autocomplete="current-password"
           placeholder="Den passphrase"
         />
-        <button onclick="login()">Enter Rook's Room</button>
+        <button id="den-login-submit" type="button" disabled>Enter Rook's Room</button>
       </section>
 
       <section id="onboarding" hidden class="card emergence">
@@ -667,6 +668,5 @@
       <source src="/static/rook-caw.mp3" type="audio/mpeg" />
       <source src="/static/rook-caw.ogg" type="audio/ogg" />
     </audio>
-    <script src="/static/app.js?v=80"></script>
   </body>
 </html>

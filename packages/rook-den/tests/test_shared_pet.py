@@ -27,7 +27,7 @@ def test_service_worker_is_served_at_root_scope():
     assert response.headers["content-type"].startswith("application/javascript")
     assert response.headers["cache-control"] == "no-cache"
     assert "showNotification" in response.text
-    assert "caches.delete" in response.text and "corvid-v83" in response.text
+    assert "caches.delete" in response.text and "corvid-v84" in response.text
     assert "skipWaiting" in response.text
 
 def test_den_home_exposes_five_room_navigation():

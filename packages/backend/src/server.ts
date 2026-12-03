@@ -175,6 +175,18 @@ for (const origin of config.cors.origins) {
 }
 if (IS_DEV) connectSrc.push(`ws://localhost:${PORT}`);
 
+// Rook uses a separate HTTPS origin. Allow deployments to opt in to framing
+// that origin while keeping the existing policy for every other frame.
+const frameSrc = ["'self'"];
+const rookOrigin = process.env.ROOK_DEN_ORIGIN?.trim();
+if (rookOrigin) {
+  if (rookOrigin.startsWith('https://') && URL.canParse(rookOrigin) && new URL(rookOrigin).origin === rookOrigin) {
+    frameSrc.push(rookOrigin);
+  } else {
+    console.warn('Ignoring ROOK_DEN_ORIGIN: use an exact HTTPS origin without a trailing slash.');
+  }
+}
+
 // Security middleware
 app.use(helmet({
   contentSecurityPolicy: {
@@ -192,6 +204,7 @@ app.use(helmet({
       imgSrc: ["'self'", "data:", "blob:", "https:"],
       mediaSrc: ["'self'", "blob:"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      frameSrc,
       frameAncestors: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],

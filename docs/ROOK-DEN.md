@@ -42,7 +42,10 @@ such as `/rook`.
 4. Write `/etc/rook-den/rook-den.env` with `DATABASE_URL`, `OWNER_PASSPHRASE`,
    `SESSION_SECRET`, `PUBLIC_BASE_URL`, and `PRODUCTION=true`. Set
    `FRAME_ANCESTORS` to the exact Bytelight HTTPS origin when the phone's
-   built-in Rook room should embed the Den; blank keeps framing denied.
+   built-in Rook room should embed the Den. In Bytelight's environment, set
+   `ROOK_DEN_ORIGIN` to the Den's HTTPS origin so Bytelight can load that frame.
+   Use origins without trailing slashes, including the Den's port where
+   applicable. The phone opens the Den on port 8443 of the Bytelight host.
 5. Restore the last verified PostgreSQL dump before starting the services.
 6. Install and enable the three units and the backup timer.
 7. Verify `/health`, sign in, inspect Rook's state, run one scheduler cycle, and

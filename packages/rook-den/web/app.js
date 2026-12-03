@@ -1375,6 +1375,11 @@ if ("serviceWorker" in navigator)
     .then((registration) => registration.update())
     .catch(() => {});
 window.addEventListener("DOMContentLoaded", () => {
+  const signIn = $("den-login-submit");
+  if (signIn) {
+    signIn.addEventListener("click", login);
+    signIn.disabled = false;
+  }
   csrf = cookie("corvid_csrf");
   $("sound-toggle").setAttribute("aria-pressed", soundsOn);
   $("sound-toggle").textContent = soundsOn ? "♪" : "♩";
