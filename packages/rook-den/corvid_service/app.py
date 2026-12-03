@@ -51,7 +51,11 @@ async def protect_mcp(request: Request, call_next):
             if "mcp" not in claims.get("scope", "").split(): raise HTTPException(403, "This token cannot use MCP.")
         except HTTPException as exc:
             return JSONResponse({"detail":exc.detail}, exc.status_code, headers={"WWW-Authenticate":f'Bearer resource_metadata="{public_base(request)}/.well-known/oauth-protected-resource/mcp"'})
-    response=await call_next(request)
+    requested_profile=request.headers.get("x-pet-profile") or request.cookies.get("corvid_pet_profile") or "rook"
+    try:
+        with pet_service.use_profile(requested_profile): response=await call_next(request)
+    except ValueError as exc:
+        response=JSONResponse({"detail":str(exc)},422)
     response.headers["X-Content-Type-Options"]="nosniff"; response.headers["Referrer-Policy"]="no-referrer"
     frame_ancestors = [value for value in settings.frame_ancestors.replace(",", " ").split() if value]
     if frame_ancestors:
@@ -62,6 +66,12 @@ async def protect_mcp(request: Request, call_next):
     return response
 class Login(BaseModel): password: str = Field(min_length=8, max_length=256)
 class Setup(BaseModel): name: str = Field(min_length=1,max_length=40,pattern=r"^[^<>]{1,40}$"); species_id: str
+class ProfileCreate(Setup):
+    keeper_names: list[str] = Field(default_factory=list,max_length=4)
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=1,max_length=40,pattern=r"^[^<>]{1,40}$")
+    keeper_names: list[str] = Field(default_factory=list,max_length=4)
+    theme: dict[str,str] = Field(default_factory=dict)
 class TextAction(BaseModel): text: str = Field(min_length=1,max_length=280)
 class Play(BaseModel): play_type: str = Field(min_length=1,max_length=40)
 class DenMood(BaseModel): mood: str = Field(min_length=1,max_length=20)
@@ -130,7 +140,19 @@ def bootstrap(request: Request):
     from creatures import SPECIES_REGISTRY
     try: pet=pet_service.status()
     except PetNotReady: pet=None
-    return {"pet":pet,"species":[{"id":x.id,"name":x.display_name,"emoji":x.emoji,"description":x.description} for x in SPECIES_REGISTRY.values()]}
+    try: profile=pet_service.profile()
+    except ValueError: profile=None
+    return {"pet":pet,"profile":profile,"profiles":pet_service.profiles(),"species":[{"id":x.id,"name":x.display_name,"emoji":x.emoji,"description":x.description} for x in SPECIES_REGISTRY.values()]}
+@app.post("/api/profiles")
+def create_profile(body:ProfileCreate,request:Request):
+    identity(request); csrf(request)
+    try:return pet_service.create_profile(body.name,body.species_id,body.keeper_names)
+    except Exception as e: pet_error(e)
+@app.put("/api/profile")
+def update_profile(body:ProfileUpdate,request:Request):
+    identity(request); csrf(request)
+    try:return pet_service.update_profile(body.name,body.keeper_names,body.theme)
+    except Exception as e: pet_error(e)
 @app.post("/api/setup")
 def setup(body:Setup, request:Request):
     identity(request); csrf(request)
@@ -151,7 +173,7 @@ def _media_kind(kind: str):
     if kind not in PET_MEDIA_RULES: raise HTTPException(404, "Unknown appearance slot.")
     return PET_MEDIA_RULES[kind]
 def _appearance_summary(session) -> dict:
-    rows = {row.kind: row for row in session.query(PetMedia).all()}
+    rows = {row.kind: row for row in session.query(PetMedia).filter(PetMedia.profile_id==pet_service.profile_id).all()}
     return {kind: ({"url": f"/api/appearance/{kind}?v={int(rows[kind].updated_at.timestamp())}", "mime": rows[kind].mime, "size": rows[kind].size} if kind in rows else None) for kind in PET_MEDIA_RULES}
 @app.get("/api/appearance")
 def appearance(request: Request):
@@ -163,7 +185,7 @@ def appearance(request: Request):
 def appearance_file(kind: str, request: Request):
     identity(request); _media_kind(kind)
     session = Session()
-    try: row = session.get(PetMedia, kind)
+    try: row = session.query(PetMedia).filter(PetMedia.profile_id==pet_service.profile_id,PetMedia.kind==kind).one_or_none()
     finally: session.close()
     if not row: raise HTTPException(404, "Nothing uploaded here yet.")
     return Response(base64.b64decode(row.data), media_type=row.mime, headers={"Cache-Control": "private, max-age=31536000, immutable"})
@@ -177,9 +199,9 @@ async def upload_appearance(kind: str, request: Request):
     if not body: raise HTTPException(400, "The file was empty.")
     if len(body) > limit: raise HTTPException(413, f"That file is too large (limit {limit // (1024*1024)} MB).")
     with locked_session() as session:
-        row = session.get(PetMedia, kind) or PetMedia(kind=kind)
+        row = session.query(PetMedia).filter(PetMedia.profile_id==pet_service.profile_id,PetMedia.kind==kind).one_or_none() or PetMedia(profile_id=pet_service.profile_id,kind=kind)
         row.mime = mime; row.data = base64.b64encode(body).decode("ascii"); row.size = len(body); row.updated_at = datetime.now(timezone.utc)
-        session.merge(row)
+        session.add(row)
     session = Session()
     try: return _appearance_summary(session)
     finally: session.close()
@@ -187,7 +209,7 @@ async def upload_appearance(kind: str, request: Request):
 def clear_appearance(kind: str, request: Request):
     identity(request); csrf(request); _media_kind(kind)
     with locked_session() as session:
-        row = session.get(PetMedia, kind)
+        row = session.query(PetMedia).filter(PetMedia.profile_id==pet_service.profile_id,PetMedia.kind==kind).one_or_none()
         if row: session.delete(row)
     session = Session()
     try: return _appearance_summary(session)

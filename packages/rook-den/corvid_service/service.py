@@ -3,12 +3,15 @@ import json
 import hashlib
 import secrets
 import time
+import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, timedelta
 from pathlib import Path
 from sqlalchemy import select
 from crow import Crow
 from creatures import SPECIES_REGISTRY
-from .storage import Activity, PetRecord, PushSubscription, SchemeRecord, OutsideOffering, NestEgg, locked_session, utcnow
+from .storage import Activity, PetProfile, PetRecord, PushSubscription, SchemeRecord, OutsideOffering, NestEgg, locked_session, utcnow
 from .config import settings
 from .voice import contextual_line
 from .nesting import HATCHLINGS, choose_hatchling, egg_view, validate_egg_image
@@ -131,9 +134,73 @@ MILESTONE_LABELS = {
 }
 
 class PetService:
+    def __init__(self):
+        self._active_profile = ContextVar("active_pet_profile", default="rook")
+
+    @property
+    def profile_id(self):
+        return self._active_profile.get()
+
+    @contextmanager
+    def use_profile(self, profile_id: str):
+        clean=(profile_id or "rook").strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}",clean):
+            raise ValueError("That monster profile name is not valid.")
+        token=self._active_profile.set(clean)
+        try: yield self
+        finally: self._active_profile.reset(token)
+
+    def profiles(self):
+        with locked_session() as s:
+            rows=list(s.scalars(select(PetProfile).order_by(PetProfile.created_at)))
+            return [{"id":p.id,"name":p.name,"keeper_names":p.keeper_names,"theme":p.theme} for p in rows]
+
+    def create_profile(self, name: str, species_id: str, keeper_names: list[str] | None=None, theme: dict | None=None):
+        if species_id not in SPECIES_REGISTRY: raise ValueError("That species is not available.")
+        name=" ".join(name.strip().split())
+        base=re.sub(r"[^a-z0-9]+","-",name.casefold()).strip("-")[:32] or "monster"
+        with locked_session() as s:
+            slug=base; suffix=2
+            while s.get(PetProfile,slug): slug=f"{base[:35]}-{suffix}"; suffix+=1
+            now=utcnow(); keepers=[str(x).strip()[:40] for x in (keeper_names or []) if str(x).strip()][:4]
+            profile=PetProfile(id=slug,name=name,keeper_names=keepers,theme=theme or {},created_at=now,updated_at=now)
+            crow=Crow(name=name,species_id=species_id)
+            s.add(profile); s.add(PetRecord(profile_id=slug,state=crow.to_state(),version=0,last_tick_at=now,updated_at=now)); s.flush()
+            s.add(Activity(profile_id=slug,occurred_at=now,source="keeper",action="hatch",summary=f"{name} hatched as a {SPECIES_REGISTRY[species_id].display_name}.",details={}))
+            return {"id":slug,"name":name,"keeper_names":keepers,"theme":profile.theme,"pet":self.summary(crow)}
+
+    def update_profile(self, name: str, keeper_names: list[str], theme: dict):
+        with locked_session() as s:
+            profile=s.get(PetProfile,self.profile_id)
+            if not profile: raise ValueError("That monster profile does not exist.")
+            profile.name=" ".join(name.strip().split())[:40] or profile.name
+            profile.keeper_names=[str(x).strip()[:40] for x in keeper_names if str(x).strip()][:4]
+            allowed={"ink","paper","accent","secondary","glow"}
+            colors={key:value for key,value in theme.items() if key in allowed and isinstance(value,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value)}
+            profile.theme=colors; profile.updated_at=utcnow()
+            crow,record=self._load(s); crow.name=profile.name; record.state=crow.to_state(); record.version+=1; record.updated_at=utcnow()
+            return {"id":profile.id,"name":profile.name,"keeper_names":profile.keeper_names,"theme":profile.theme,"pet":self.summary(crow)}
+
+    def profile(self):
+        with locked_session() as s:
+            profile=s.get(PetProfile,self.profile_id)
+            if not profile: raise ValueError("That monster profile does not exist.")
+            return {"id":profile.id,"name":profile.name,"keeper_names":profile.keeper_names,"theme":profile.theme}
+
+    def _scheme_record(self, s, kind: str, initial: dict):
+        record=s.scalar(select(SchemeRecord).where(SchemeRecord.profile_id==self.profile_id,SchemeRecord.scheme_kind==kind).with_for_update())
+        if not record:
+            record=SchemeRecord(profile_id=self.profile_id,scheme_kind=kind,state=initial,updated_at=utcnow())
+            s.add(record); s.flush()
+        return record
+
+    def _offering(self, s, offering_id: int):
+        item=s.get(OutsideOffering,offering_id)
+        return item if item and item.profile_id==self.profile_id else None
+
     def nesting(self, include_images=True):
         with locked_session() as s:
-            eggs=list(s.scalars(select(NestEgg).order_by(NestEgg.id.desc())))
+            eggs=list(s.scalars(select(NestEgg).where(NestEgg.profile_id==self.profile_id).order_by(NestEgg.id.desc())))
             views=[egg_view(egg) for egg in eggs]
             if not include_images:
                 for view in views: view.pop("image_data")
@@ -147,11 +214,11 @@ class PetService:
         validate_egg_image(image_data)
         with locked_session() as s:
             self._load(s)
-            active=sum(1 for egg in s.scalars(select(NestEgg).where(NestEgg.hatched_at.is_(None))))
+            active=sum(1 for egg in s.scalars(select(NestEgg).where(NestEgg.profile_id==self.profile_id,NestEgg.hatched_at.is_(None))))
             if active >= 3: raise ValueError("Rook can warm three eggs at once. Welcome a hatchling before adding another.")
             days,creature_key=choose_hatchling()
             now=utcnow()
-            egg=NestEgg(gift_from=gift_from,note=note,image_data=image_data,placed_at=now,hatch_at=now+timedelta(days=days),creature_key=creature_key)
+            egg=NestEgg(profile_id=self.profile_id,gift_from=gift_from,note=note,image_data=image_data,placed_at=now,hatch_at=now+timedelta(days=days),creature_key=creature_key)
             s.add(egg); s.flush()
             message=f"Rook tucked the egg from {gift_from} into the warmest part of the nest. He refuses to guess what's inside."
             self._activity(s,source,"egg_placed",message,{"egg_id":egg.id,"gift_from":gift_from})
@@ -161,7 +228,7 @@ class PetService:
         if source not in {"jaclyn","ash"}: raise ValueError("Only the keepers may welcome a hatchling.")
         with locked_session() as s:
             egg=s.get(NestEgg,egg_id,with_for_update=True)
-            if not egg: raise ValueError("Rook cannot find that egg in the nest.")
+            if not egg or egg.profile_id != self.profile_id: raise ValueError("This creature cannot find that egg in their nest.")
             if egg.hatched_at:
                 view=egg_view(egg); view.pop("image_data")
                 return {"message":"This hatchling has already been welcomed.","egg":view}
@@ -176,10 +243,7 @@ class PetService:
             return {"message":message,"egg":view}
 
     def _odds_record(self, s):
-        record=s.get(SchemeRecord,7)
-        if not record:
-            record=SchemeRecord(id=7,state={"round":1,"status":"idle","history":[],"jaclyn_wins":0,"ash_wins":0,"pushes":0},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"odds",{"round":1,"status":"idle","history":[],"jaclyn_wins":0,"ash_wins":0,"pushes":0})
     def _odds_view(self, state):
         status=state.get("status","idle"); next_round=int(state.get("round",1)); shown_round=max(1,next_round-1) if status=="resolved" else next_round
         return {"title":"Rook's Crooked Dice","line":7,"round":shown_round,"status":status,"opener":state.get("opener"),"opener_side":state.get("opener_side"),"other_player":"ash" if state.get("opener")=="jaclyn" else "jaclyn" if state.get("opener")=="ash" else None,"stake":state.get("stake",""),"dice":state.get("dice"),"total":state.get("total"),"winner":state.get("winner"),"message":state.get("message"),"jaclyn_wins":int(state.get("jaclyn_wins",0)),"ash_wins":int(state.get("ash_wins",0)),"pushes":int(state.get("pushes",0)),"history":state.get("history",[])}
@@ -230,10 +294,7 @@ class PetService:
         if isinstance(value,dict): return {key:self._display_name(item,name) for key,item in value.items()}
         return value
     def _thread_record(self, s):
-        record=s.get(SchemeRecord,6)
-        if not record:
-            record=SchemeRecord(id=6,state={"current_id":"missing_button","stage":0,"completed":False,"updated_by":None,"history":[]},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"thread",{"current_id":"missing_button","stage":0,"completed":False,"updated_by":None,"history":[]})
     def _thread_view(self, state):
         thread_id=str(state.get("current_id","missing_button")); stages=ROOK_THREADS.get(thread_id,ROOK_THREADS["missing_button"])
         stage=max(0,min(int(state.get("stage",0)),len(stages)-1)); scene=stages[stage]; completed=stage==len(stages)-1
@@ -286,14 +347,11 @@ class PetService:
         self._activity(s,source,"thread_advanced",message,{"thread":view["id"],"stage":state["stage"]})
         return message
     def _photo_case_record(self, s):
-        record=s.get(SchemeRecord,5)
-        if not record:
-            record=SchemeRecord(id=5,state={"cases":{}},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"photo_cases",{"cases":{}})
     def photo_cases(self):
         theories=("Rook believes it is treasure and is building the legal argument backward from that conclusion.","The object may be evidence. Evidence of what remains classified.","Rook has detected an aura of possible contraband and definite importance.","One bright eye suggests the object has not told us everything.")
         with locked_session() as s:
-            state=dict(self._photo_case_record(s).state); cases=state.get("cases",{}); rows=s.scalars(select(OutsideOffering).order_by(OutsideOffering.id.desc()))
+            state=dict(self._photo_case_record(s).state); cases=state.get("cases",{}); rows=s.scalars(select(OutsideOffering).where(OutsideOffering.profile_id==self.profile_id).order_by(OutsideOffering.id.desc()))
             result=[]
             for item in rows:
                 case=cases.get(str(item.id),{}); questions=int(case.get("questions",0)); ruling=case.get("ruling")
@@ -302,7 +360,7 @@ class PetService:
     def question_photo_case(self, source: str, offering_id: int):
         replies=("Rook taps the photograph twice. He considers this testimony.","The locket declines to comment, which Rook enters into evidence.","Rook requests a closer inspection and legal ownership in the same breath.")
         with locked_session() as s:
-            if not s.get(OutsideOffering,offering_id): raise ValueError("That photograph is not in the Cabinet.")
+            if not self._offering(s,offering_id): raise ValueError("That photograph is not in this Cabinet.")
             record=self._photo_case_record(s); state=dict(record.state); cases=dict(state.get("cases",{})); case=dict(cases.get(str(offering_id),{}))
             if case.get("ruling"): raise ValueError("That case already has a ruling.")
             case["questions"]=int(case.get("questions",0))+1; cases[str(offering_id)]=case; state["cases"]=cases; record.state=state; record.updated_at=utcnow(); message=replies[(case["questions"]-1)%len(replies)]
@@ -312,7 +370,7 @@ class PetService:
         allowed={"treasure","contraband","evidence","haunted","possibly alive","return it immediately"}
         if ruling not in allowed: raise ValueError("That ruling is not before the Den.")
         with locked_session() as s:
-            item=s.get(OutsideOffering,offering_id)
+            item=self._offering(s,offering_id)
             if not item: raise ValueError("That photograph is not in the Cabinet.")
             record=self._photo_case_record(s); state=dict(record.state); cases=dict(state.get("cases",{})); case=dict(cases.get(str(offering_id),{}))
             if case.get("ruling"): raise ValueError("That case already has a ruling.")
@@ -320,10 +378,7 @@ class PetService:
             self._activity(s,source,"photo_case_ruling",message,{"offering_id":offering_id,"ruling":ruling})
         return {"message":message,"cases":self.photo_cases()}
     def _flight_record(self, s):
-        record=s.get(SchemeRecord,4)
-        if not record:
-            record=SchemeRecord(id=4,state={"high_score":0,"lifetime_coins":0,"flights":0},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"flight",{"high_score":0,"lifetime_coins":0,"flights":0})
     def shiny_flight(self):
         with locked_session() as s:
             state=dict(self._flight_record(s).state); state.setdefault("coin_balance",int(state.get("lifetime_coins",0))); state.setdefault("purchases",[]); state.setdefault("purchase_records",[]); state.setdefault("coveted_relic",None); return state
@@ -383,15 +438,12 @@ class PetService:
             self._activity(s,source,"market_purchase",message,{"item_id":item_id,"price":item["price"]})
         return {"message":message,"market":self.market()}
     def _case_record(self, s):
-        record=s.get(SchemeRecord,3)
-        if not record:
-            record=SchemeRecord(id=3,state={"id":"fox_carving_moved","evidence_ids":[],"questions":0,"ruling":None},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"evidence",{"id":"fox_carving_moved","evidence_ids":[],"questions":0,"ruling":None})
     def _case_view(self, s, state):
         ids=[int(value) for value in state.get("evidence_ids",[])]
         evidence=[]
         for offering_id in ids:
-            item=s.get(OutsideOffering,offering_id)
+            item=self._offering(s,offering_id)
             if item: evidence.append({"id":item.id,"name":item.name,"rook_name":item.rook_name,"image_data":item.image_data})
         questions=int(state.get("questions",0)); ruling=state.get("ruling")
         if ruling: theory=f"The Den has ruled: the fox is {ruling}. Rook considers the case closed but not forgotten."
@@ -404,7 +456,7 @@ class PetService:
         with locked_session() as s: return self._case_view(s,self._case_record(s).state)
     def present_evidence(self, source: str, offering_id: int):
         with locked_session() as s:
-            if not s.get(OutsideOffering,offering_id): raise ValueError("That Cabinet relic does not exist.")
+            if not self._offering(s,offering_id): raise ValueError("That Cabinet relic does not exist here.")
             record=self._case_record(s); state=dict(record.state)
             if state.get("ruling"): raise ValueError("The fox case has already received its ruling.")
             ids=list(state.get("evidence_ids",[]))
@@ -431,10 +483,7 @@ class PetService:
             self._activity(s,source,"case_ruling",message,{"case":"fox_carving_moved","ruling":ruling}); self._push_event(s,"A ruling has been entered",message)
             return {"message":message,"case":self._case_view(s,state)}
     def _tug_record(self, s):
-        record=s.get(SchemeRecord,2)
-        if not record:
-            record=SchemeRecord(id=2,state={"position":0,"jaclyn_wins":0,"ash_wins":0,"round":1},updated_at=utcnow()); s.add(record); s.flush()
-        return record
+        return self._scheme_record(s,"tug",{"position":0,"jaclyn_wins":0,"ash_wins":0,"round":1})
     def _tug_view(self, state):
         return {"position":int(state.get("position",0)),"jaclyn_wins":int(state.get("jaclyn_wins",0)),"ash_wins":int(state.get("ash_wins",0)),"round":int(state.get("round",1)),"goal":5}
     def tug_of_war(self):
@@ -455,7 +504,7 @@ class PetService:
             return {"message":message,"winner":winner,"tug":self._tug_view(state)}
     def outside_offerings(self, limit=24):
         with locked_session() as s:
-            rows=s.scalars(select(OutsideOffering).order_by(OutsideOffering.id.desc()).limit(limit))
+            rows=s.scalars(select(OutsideOffering).where(OutsideOffering.profile_id==self.profile_id).order_by(OutsideOffering.id.desc()).limit(limit))
             return [{"id":row.id,"name":row.name,"note":row.note,"image_data":row.image_data,"rook_name":row.rook_name,"verdict":row.verdict,"created_at":row.created_at.isoformat()} for row in rows]
     def add_outside_offering(self, source: str, name: str, note: str, image_data: str):
         name=name.strip(); note=note.strip()
@@ -468,25 +517,27 @@ class PetService:
         seed=sum(map(ord,name+note)); rook_name=f"{titles[seed % len(titles)]}: {name}"
         verdict=verdicts[(seed//3) % len(verdicts)]
         with locked_session() as s:
-            row=OutsideOffering(name=name,note=note,image_data=image_data,rook_name=rook_name,verdict=verdict,created_at=utcnow()); s.add(row); s.flush()
+            row=OutsideOffering(profile_id=self.profile_id,name=name,note=note,image_data=image_data,rook_name=rook_name,verdict=verdict,created_at=utcnow()); s.add(row); s.flush()
             self._activity(s,source,"outside_offering",f'Rook accepted "{name}" from the outside world.',{"offering_id":row.id,"rook_name":rook_name})
             thread_message=self._advance_thread(s,source,"outside_offering",f"{name} {note}")
             return {"message":f"{verdict} {thread_message or ''}".strip(),"offering":{"id":row.id,"name":name,"note":note,"image_data":image_data,"rook_name":rook_name,"verdict":verdict,"created_at":row.created_at.isoformat()}}
     def _load(self, session):
-        record = session.scalar(select(PetRecord).where(PetRecord.id == 1).with_for_update())
+        record = session.scalar(select(PetRecord).where(PetRecord.profile_id == self.profile_id).with_for_update())
         if not record: raise PetNotReady("Your pet has not hatched yet. Complete setup first.")
         crow = Crow(); crow.load_state(record.state)
         return crow, record
     def setup(self, name: str, species_id: str):
         if species_id not in SPECIES_REGISTRY: raise ValueError("That species is not available.")
         with locked_session() as s:
-            if s.get(PetRecord, 1): raise ValueError("Your pet is already set up.")
+            if s.scalar(select(PetRecord).where(PetRecord.profile_id==self.profile_id)): raise ValueError("Your pet is already set up.")
             crow = Crow(name=name, species_id=species_id); now=utcnow()
-            s.add(PetRecord(id=1, state=crow.to_state(), last_tick_at=now, updated_at=now))
+
+            if not s.get(PetProfile,self.profile_id): s.add(PetProfile(id=self.profile_id,name=name,keeper_names=["Jaclyn","Ash"],theme={},created_at=now,updated_at=now))
+            s.add(PetRecord(profile_id=self.profile_id, state=crow.to_state(), last_tick_at=now, updated_at=now))
             self._activity(s, "jaclyn", "hatch", f"{name} hatched as a {SPECIES_REGISTRY[species_id].display_name}.", {})
             return self.summary(crow)
     def _activity(self, s, source, action, summary, details):
-        s.add(Activity(occurred_at=utcnow(), source=source, action=action, summary=summary[:500], details=details))
+        s.add(Activity(profile_id=self.profile_id, occurred_at=utcnow(), source=source, action=action, summary=summary[:500], details=details))
     def _save(self, s, crow, record, source, action, event):
         record.state=crow.to_state(); record.version += 1; record.updated_at=utcnow()
         self._activity(s, source, action, event.get("message", action), event)
@@ -500,7 +551,7 @@ class PetService:
         item=max(gifts,key=lambda t:t.times_shown)
         return {"content":item.content,"source":item.source,"times_offered":item.times_shown}
     def _relationship_view(self, s, crow):
-        rows=list(s.scalars(select(Activity).where(Activity.source.in_(["jaclyn","ash"])).order_by(Activity.id.desc()).limit(200)))
+        rows=list(s.scalars(select(Activity).where(Activity.profile_id==self.profile_id,Activity.source.in_(["jaclyn","ash"])).order_by(Activity.id.desc()).limit(200)))
         people={}
         for person in ("jaclyn","ash"):
             own=[row for row in rows if row.source==person]
@@ -519,7 +570,7 @@ class PetService:
         with locked_session() as s:
             crow,_=self._load(s); status=self.summary(crow); drives=status.get("drives",{})
             needs={key:float(drives.get(key,0)) for key in ("hunger","boredom","loneliness","fatigue","cortisol")}
-            need=max(needs,key=needs.get); latest=s.scalar(select(Activity).where(Activity.action.not_in(["lifecycle_tick"])).order_by(Activity.id.desc()))
+            need=max(needs,key=needs.get); latest=s.scalar(select(Activity).where(Activity.profile_id==self.profile_id,Activity.action.not_in(["lifecycle_tick"])).order_by(Activity.id.desc()))
             thread=self._thread_view(self._normalize_thread_state(self._thread_record(s))); pending=self._pending_gift(crow)
             return {"name":crow.name,"mood":status["mood"],"strongest_need":{"name":need,"level":round(needs[need],2)},"behavior":status["behavior"],"latest_meaningful_event":{"source":latest.source,"action":latest.action,"summary":latest.summary,"at":latest.occurred_at.isoformat()} if latest else None,"pending_gift":pending,"current_request":{"title":thread["title"],"request":thread["request"],"completed":thread["completed"],"updated_by":thread["updated_by"]},"relationship_with_ash":self._relationship_view(s,crow)["ash"]}
     def status(self):
@@ -560,7 +611,7 @@ class PetService:
         with locked_session() as s:
             query=(
                 select(Activity)
-                .where(Activity.action != "lifecycle_tick")
+                .where(Activity.profile_id==self.profile_id,Activity.action != "lifecycle_tick")
                 .order_by(Activity.id.desc())
                 .limit(limit)
             )
@@ -577,7 +628,7 @@ class PetService:
         }
     def caretaker_notes(self, limit=50):
         with locked_session() as s:
-            notes=s.scalars(select(Activity).where(Activity.action=="caretaker_note").order_by(Activity.id.desc()).limit(limit))
+            notes=s.scalars(select(Activity).where(Activity.profile_id==self.profile_id,Activity.action=="caretaker_note").order_by(Activity.id.desc()).limit(limit))
             return [self._caretaker_note_view(note) for note in notes]
     def leave_caretaker_note(self, source: str, text: str):
         source={"mobile":"jaclyn","chatgpt":"ash"}.get(source.lower(),source.lower())
@@ -598,6 +649,7 @@ class PetService:
         recipient_name="Ash" if recipient=="ash" else "Jaclyn"
         with locked_session() as s:
             note=Activity(
+                profile_id=self.profile_id,
                 occurred_at=utcnow(),
                 source=source,
                 action="caretaker_note",
@@ -715,9 +767,9 @@ class PetService:
         state=backup.get("state",backup)
         test=Crow(); test.load_state(state)
         with locked_session() as s:
-            record=s.get(PetRecord,1)
+            record=s.scalar(select(PetRecord).where(PetRecord.profile_id==self.profile_id))
             if record: record.state=state; record.version+=1; record.updated_at=utcnow(); record.last_tick_at=utcnow()
-            else: s.add(PetRecord(id=1,state=state,last_tick_at=utcnow(),updated_at=utcnow()))
+            else: s.add(PetRecord(profile_id=self.profile_id,state=state,last_tick_at=utcnow(),updated_at=utcnow()))
             self._activity(s,"system","restore","A private backup was restored.",{})
         return self.status()
     def migrate_json(self, path):

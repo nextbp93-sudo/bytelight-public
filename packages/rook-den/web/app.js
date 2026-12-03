@@ -1,5 +1,6 @@
 let csrf = "",
   selected = "corvid",
+  activeProfile = localStorage.getItem("monster-profile") || "rook",
   soundsOn = localStorage.getItem("rook-sounds") === "on",
   audioContext = null,
   lastBirdSound = 0,
@@ -11,6 +12,7 @@ let flight = null;
 let outsideOfferingsCache = null;
 let photoCasesCache = null;
 let latestPet = null;
+let petName = "Rook";
 let currentRoom = null;
 let schemeGroup = localStorage.getItem("rook-scheme-group") || "preoccupation";
 let flightMode = localStorage.getItem("rook-flight-mode") || "featherlight";
@@ -57,13 +59,21 @@ async function api(path, opts = {}) {
     headers: {
       "Content-Type": "application/json",
       "X-CSRF-Token": csrf,
+      "X-Pet-Profile": activeProfile,
       ...opts.headers,
     },
     ...opts,
   });
   const d = await r.json();
   if (!r.ok) throw Error(d.detail || "Something went wrong.");
-  return d;
+  if (path === "bootstrap" && d.pet?.name) petName=d.pet.name;
+  return personalizePayload(d);
+}
+function personalizePayload(value) {
+  if (typeof value === "string" && petName !== "Rook") return value.replaceAll("Rook's", `${petName}'s`).replaceAll("Rook",petName);
+  if (Array.isArray(value)) return value.map(personalizePayload);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,personalizePayload(item)]));
+  return value;
 }
 async function login() {
   try {
@@ -85,6 +95,8 @@ function species(list) {
         `<button class="${s.id === selected ? "selected" : ""}" onclick="choose('${s.id}')">${s.emoji} <b>${s.name}</b><br><small>${s.description}</small></button>`,
     )
     .join("");
+  const creator=$("new-monster-species");
+  if (creator) creator.innerHTML=list.map((s)=>`<option value="${escapeHTML(s.id)}">${s.emoji} ${escapeHTML(s.name)}</option>`).join("");
 }
 function choose(id) {
   selected = id;
@@ -106,6 +118,7 @@ async function load() {
     const d = await api("bootstrap");
     $("login").hidden = true;
     species(d.species);
+    renderProfiles(d.profiles || [], d.profile);
     $("onboarding").hidden = !!d.pet;
     $("pet").hidden = !d.pet;
     if (!d.pet) return;
@@ -165,6 +178,67 @@ async function load() {
   } catch (e) {
     $("login").hidden = false;
   }
+}
+function renderProfiles(profiles, profile) {
+  const bar = $("monster-profiles");
+  if (!bar) return;
+  bar.innerHTML = profiles.map((item) => `<button type="button" class="monster-chip ${item.id === activeProfile ? "selected" : ""}" onclick="switchProfile('${escapeHTML(item.id)}')">${escapeHTML(item.name)}</button>`).join("") + `<button type="button" class="monster-chip monster-add" onclick="openMonsterCreator()" aria-label="Add another monster">＋</button>`;
+  if (!profile && profiles.length && !profiles.some((item) => item.id === activeProfile)) {
+    activeProfile = profiles[0].id;
+    localStorage.setItem("monster-profile", activeProfile);
+    return load();
+  }
+  if (!profile) return;
+  petName=profile.name;
+  personalizeStaticCopy(profile.name);
+  $("profile-name").value = profile.name || "";
+  $("profile-keepers").value = (profile.keeper_names || []).join(", ");
+  const defaults = { ink: "#181719", paper: "#ead9bd", accent: "#c49a4e", secondary: "#427f7d", glow: "#a94b38" };
+  Object.entries(defaults).forEach(([key,value]) => { const input=$("theme-"+key); if (input) input.value=(profile.theme || {})[key] || value; });
+  applyProfileTheme(profile.theme || {});
+  document.querySelector(".den-mark .eyebrow").textContent = `Kept by ${(profile.keeper_names || []).join(" & ") || "their people"}`;
+  document.querySelector(".den-mark h1").textContent = `${profile.name}'s Den`;
+  document.querySelector(".perch .kept").childNodes[0].nodeValue = `Kept by ${(profile.keeper_names || []).join(" & ") || "their people"} `;
+}
+function personalizeStaticCopy(name) {
+  document.querySelectorAll("[data-rook-copy]").forEach((node)=>{ node.textContent=node.dataset.rookCopy.replaceAll("Rook's",`${name}'s`).replaceAll("Rook",name); });
+  const walker=document.createTreeWalker(document.querySelector("main"),NodeFilter.SHOW_TEXT);
+  const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((node)=>{
+    if (node.parentElement?.closest("script,style") || node.parentElement?.matches("input,textarea")) return;
+    if (node._rookCopy === undefined && node.nodeValue.includes("Rook")) node._rookCopy=node.nodeValue;
+    if (node._rookCopy !== undefined) node.nodeValue=node._rookCopy.replaceAll("Rook's",`${name}'s`).replaceAll("Rook",name);
+  });
+  document.querySelectorAll("[aria-label],[title],[placeholder]").forEach((node)=>["aria-label","title","placeholder"].forEach((attr)=>{
+    if (!node.hasAttribute(attr)) return; node._rookAttrs ||= {};
+    if (node._rookAttrs[attr] === undefined && node.getAttribute(attr).includes("Rook")) node._rookAttrs[attr]=node.getAttribute(attr);
+    if (node._rookAttrs[attr] !== undefined) node.setAttribute(attr,node._rookAttrs[attr].replaceAll("Rook's",`${name}'s`).replaceAll("Rook",name));
+  }));
+}
+function applyProfileTheme(theme) {
+  const root=document.documentElement;
+  const map={ink:"--ink",paper:"--paper",accent:"--gold",secondary:"--teal",glow:"--ember"};
+  Object.entries(map).forEach(([key,variable]) => theme[key] ? root.style.setProperty(variable,theme[key]) : root.style.removeProperty(variable));
+  if (theme.ink) document.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme.ink);
+}
+function switchProfile(id) {
+  activeProfile=id; localStorage.setItem("monster-profile",id); document.cookie=`corvid_pet_profile=${encodeURIComponent(id)}; path=/; SameSite=Strict`;
+  outsideOfferingsCache=null; photoCasesCache=null; dismissReply(); load();
+}
+function openMonsterCreator() { $("monster-creator").showModal(); }
+function closeMonsterCreator() { $("monster-creator").close(); }
+async function createMonster() {
+  try {
+    const result=await api("profiles",{method:"POST",body:JSON.stringify({name:$("new-monster-name").value, species_id:$("new-monster-species").value, keeper_names:$("new-monster-keepers").value.split(",").map(x=>x.trim()).filter(Boolean)})});
+    activeProfile=result.id; localStorage.setItem("monster-profile",activeProfile); document.cookie=`corvid_pet_profile=${encodeURIComponent(activeProfile)}; path=/; SameSite=Strict`; closeMonsterCreator(); outsideOfferingsCache=null; photoCasesCache=null; load();
+  } catch(error) { alert(error.message); }
+}
+async function saveMonsterProfile() {
+  const theme={}; ["ink","paper","accent","secondary","glow"].forEach(key=>theme[key]=$("theme-"+key).value);
+  try {
+    await api("profile",{method:"PUT",body:JSON.stringify({name:$("profile-name").value,keeper_names:$("profile-keepers").value.split(",").map(x=>x.trim()).filter(Boolean),theme})});
+    showReply("This monster's name, people, and colors are theirs now."); load();
+  } catch(error) { alert(error.message); }
 }
 function treasureMark(item) {
   if (item.treasured) return "♛";
@@ -1376,6 +1450,7 @@ if ("serviceWorker" in navigator)
     .then((registration) => registration.update())
     .catch(() => {});
 window.addEventListener("DOMContentLoaded", () => {
+  document.cookie=`corvid_pet_profile=${encodeURIComponent(activeProfile)}; path=/; SameSite=Strict`;
   const signIn = $("den-login-submit");
   if (signIn) {
     signIn.addEventListener("click", login);
@@ -1485,7 +1560,7 @@ async function uploadLook(kind, input) {
     const r = await fetch("/api/appearance/" + kind, {
       method: "PUT",
       credentials: "same-origin",
-      headers: { "Content-Type": type, "X-CSRF-Token": csrf },
+      headers: { "Content-Type": type, "X-CSRF-Token": csrf, "X-Pet-Profile": activeProfile },
       body: file,
     });
     const d = await r.json();

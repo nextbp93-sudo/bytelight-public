@@ -57,6 +57,49 @@ main {
   margin: auto;
   padding: clamp(18px, 5vw, 42px) clamp(14px, 4vw, 28px) 110px;
 }
+.monster-profiles {
+  display: flex;
+  gap: 8px;
+  margin: -8px 0 16px;
+  padding: 4px 1px 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.monster-profiles:empty { display: none; }
+.monster-profiles::-webkit-scrollbar { display: none; }
+.monster-chip {
+  flex: 0 0 auto;
+  min-width: auto;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, var(--gold) 48%, transparent);
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  box-shadow: 0 5px 16px #0005;
+  backdrop-filter: blur(8px);
+}
+.monster-chip.selected {
+  color: var(--ink);
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.monster-chip.monster-add { font-size: 1.05rem; padding-inline: 11px; }
+.profile-field { display: grid; gap: 5px; margin: 12px 0; }
+.profile-field small { color: var(--muted); }
+.profile-field input, .profile-field select { width: 100%; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(48px, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  border-radius: 12px;
+}
+.theme-grid legend { color: var(--gold); padding: 0 6px; }
+.theme-grid label { display: grid; gap: 5px; color: var(--muted); font-size: .72rem; text-align: center; }
+.theme-grid input[type="color"] { width: 100%; min-width: 0; height: 42px; padding: 2px; border-radius: 9px; }
+.monster-creator { width: min(92vw, 430px); }
 .room-veil {
   position: fixed;
   z-index: 80;

@@ -3,14 +3,24 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from sqlalchemy import Boolean, DateTime, Integer, JSON, String, Text, create_engine
+from sqlalchemy import Boolean, DateTime, Integer, JSON, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from .config import settings, sqlalchemy_database_url
 
 class Base(DeclarativeBase): pass
+class PetProfile(Base):
+    """One independently-lived creature in a shared monster household."""
+    __tablename__ = "pet_profile"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    keeper_names: Mapped[list] = mapped_column(JSON, default=list)
+    theme: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 class PetRecord(Base):
     __tablename__ = "pet_state"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), unique=True, index=True, default="rook")
     state: Mapped[dict] = mapped_column(JSON)
     version: Mapped[int] = mapped_column(Integer, default=0)
     last_tick_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -18,6 +28,7 @@ class PetRecord(Base):
 class Activity(Base):
     __tablename__ = "activity"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), index=True, default="rook")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     source: Mapped[str] = mapped_column(String(16))
     action: Mapped[str] = mapped_column(String(64))
@@ -30,12 +41,16 @@ class PushSubscription(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 class SchemeRecord(Base):
     __tablename__ = "scheme_state"
+    __table_args__ = (UniqueConstraint("profile_id", "scheme_kind", name="uq_scheme_state_profile_kind"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), index=True, default="rook")
+    scheme_kind: Mapped[str] = mapped_column(String(32), index=True, default="legacy")
     state: Mapped[dict] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 class OutsideOffering(Base):
     __tablename__ = "outside_offering"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), index=True, default="rook")
     name: Mapped[str] = mapped_column(String(80))
     note: Mapped[str] = mapped_column(String(280), default="")
     image_data: Mapped[str] = mapped_column(Text)
@@ -45,6 +60,7 @@ class OutsideOffering(Base):
 class NestEgg(Base):
     __tablename__ = "nest_egg"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), index=True, default="rook")
     gift_from: Mapped[str] = mapped_column(String(80))
     note: Mapped[str] = mapped_column(String(280), default="")
     image_data: Mapped[str] = mapped_column(Text)
@@ -55,7 +71,10 @@ class NestEgg(Base):
 class PetMedia(Base):
     """Keeper-uploaded look for the pet: still face, idle loop, and call sound."""
     __tablename__ = "pet_media"
-    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    __table_args__ = (UniqueConstraint("profile_id", "kind", name="uq_pet_media_profile_kind"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    profile_id: Mapped[str] = mapped_column(String(40), index=True, default="rook")
+    kind: Mapped[str] = mapped_column(String(16))
     mime: Mapped[str] = mapped_column(String(64))
     data: Mapped[str] = mapped_column(Text)  # base64; keeps hosted Postgres the only store
     size: Mapped[int] = mapped_column(Integer)

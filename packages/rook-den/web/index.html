@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&amp;display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/static/den.css?v=3" />
+    <link rel="stylesheet" href="/static/den.css?v=4" />
     <style>
       body::before,
       body::after {
@@ -23,7 +23,7 @@
       }
     </style>
     <title>Corvid Den</title>
-    <script defer src="/static/app.js?v=82"></script>
+    <script defer src="/static/app.js?v=83"></script>
   </head>
   <body>
     <div id="room-veil" class="room-veil" aria-hidden="true"></div>
@@ -47,6 +47,8 @@
         </button>
         <span class="star" aria-hidden="true">✦</span>
       </header>
+
+      <nav id="monster-profiles" class="monster-profiles" aria-label="Monster household"></nav>
 
       <section id="login" class="card threshold">
         <span class="locket" aria-hidden="true">✧</span>
@@ -203,6 +205,20 @@
             <span class="look-state" id="look-call-state">Using the Den's sound</span>
             <button type="button" onclick="clearLook('call')">Use default</button>
           </div>
+        </details>
+
+        <details class="weather-picker card profile-card" data-den-room="perch">
+          <summary><span><span class="eyebrow">Their Profile</span><strong>Name, people &amp; colors</strong></span><span aria-hidden="true">✺</span></summary>
+          <label class="profile-field"><b>Monster name</b><input id="profile-name" maxlength="40" /></label>
+          <label class="profile-field"><b>Their people</b><small>Separate names with commas</small><input id="profile-keepers" maxlength="170" /></label>
+          <fieldset class="theme-grid"><legend>Their colors</legend>
+            <label>Night<input id="theme-ink" type="color" /></label>
+            <label>Words<input id="theme-paper" type="color" /></label>
+            <label>Magic<input id="theme-accent" type="color" /></label>
+            <label>Shadow<input id="theme-secondary" type="color" /></label>
+            <label>Spark<input id="theme-glow" type="color" /></label>
+          </fieldset>
+          <button type="button" onclick="saveMonsterProfile()">Keep these changes</button>
         </details>
 
         <details class="weather-picker card" data-den-room="perch">
@@ -691,6 +707,16 @@
           </button>
         </nav>
       </section>
+
+      <dialog id="monster-creator" class="locket-note monster-creator">
+        <button class="note-close" type="button" onclick="closeMonsterCreator()" aria-label="Close">×</button>
+        <p class="eyebrow">A New Little Life</p>
+        <h2>Welcome another monster</h2>
+        <label class="profile-field"><b>Their name</b><input id="new-monster-name" maxlength="40" placeholder="Meepers" /></label>
+        <label class="profile-field"><b>Creature kind</b><select id="new-monster-species"></select></label>
+        <label class="profile-field"><b>Their people</b><small>Separate names with commas</small><input id="new-monster-keepers" maxlength="170" placeholder="Jaclyn, Em" /></label>
+        <button type="button" onclick="createMonster()">Welcome them home</button>
+      </dialog>
     </main>
     <audio id="rook-caw" preload="metadata">
       <source src="/static/rook-caw.mp3" type="audio/mpeg" />
