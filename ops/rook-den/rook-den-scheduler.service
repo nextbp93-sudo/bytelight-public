@@ -11,6 +11,8 @@ WorkingDirectory=/opt/rook-den/current
 EnvironmentFile=/etc/rook-den/rook-den.env
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=CORVID_STATE_DIR=/var/lib/rook-den/state
+StateDirectory=rook-den
 ExecStart=/opt/rook-den/venv/bin/python -m corvid_service.scheduler
 Restart=on-failure
 RestartSec=10

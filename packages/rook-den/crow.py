@@ -66,7 +66,7 @@ class Crow:
         self.unlock_manager = UnlockManager()
 
         # State persistence
-        self.state_dir = state_dir or os.path.join(
+        self.state_dir = state_dir or os.environ.get("CORVID_STATE_DIR") or os.path.join(
             os.path.dirname(__file__), "state"
         )
         os.makedirs(self.state_dir, exist_ok=True)

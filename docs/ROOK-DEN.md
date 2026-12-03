@@ -11,7 +11,7 @@ failure modes.
 - `/opt/rook-den/current` — Rook's checked release.
 - `/opt/rook-den/venv` — Rook's Python environment.
 - `/etc/rook-den/rook-den.env` — owner passphrase and database/session secrets;
-  mode `0600`, never committed.
+  mode `0640` with owner `root` and group `rook`, never committed.
 - local PostgreSQL database `rook` — listens only on the host.
 - `rook-den.service` — web/PWA/API/MCP on loopback port 8000.
 - `rook-den-scheduler.service` — the single five-minute lifecycle scheduler.
