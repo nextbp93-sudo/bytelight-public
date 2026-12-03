@@ -6,14 +6,12 @@ repo=/home/bytelight/workspace/bytelight
 package="$repo/packages/rook-den"
 root=/opt/rook-den
 releases="$root/releases"
-env_file=/etc/rook-den/rook-den.env
 health=http://127.0.0.1:8000/health
 
 die() { printf 'Rook deploy refused: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run through the authorized sudo door"
 [ -d "$repo/.git" ] || die "writable checkout is missing"
 [ -f "$package/alembic.ini" ] || die "Rook package is missing"
-[ -r "$env_file" ] || die "Rook environment is unreadable"
 
 cd "$repo"
 git diff --quiet && git diff --cached --quiet || die "commit or discard repository changes first"
@@ -33,15 +31,18 @@ if [ ! -d "$release" ]; then
   trap - EXIT
 fi
 
-# The private environment is root:rook and never copied into a release.
-set -a
-# shellcheck disable=SC1090
-. "$env_file"
-set +a
-[ -n "${DATABASE_URL:-}" ] || die "DATABASE_URL is missing"
-
 printf 'Backing up Rook before %s...\n' "$short"
-env DATABASE_URL="$DATABASE_URL" /bin/sh "$repo/ops/rook-den/pg-backup.sh"
+backup_marker=$(mktemp)
+touch "$backup_marker"
+if ! systemctl start rook-den-backup.service; then
+  rm -f "$backup_marker"
+  die "the protected Rook backup service failed"
+fi
+if ! find /var/backups/rook-den -maxdepth 1 -type f -name 'rook-*.dump' -newer "$backup_marker" -print -quit | grep -q .; then
+  rm -f "$backup_marker"
+  die "the backup service returned without producing a fresh dump"
+fi
+rm -f "$backup_marker"
 
 if [ -n "$previous" ] && ! cmp -s "$previous/requirements.txt" "$release/requirements.txt"; then
   die "dependencies changed; owner review is required before altering the protected virtual environment"
