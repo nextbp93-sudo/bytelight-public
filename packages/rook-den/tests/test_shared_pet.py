@@ -34,6 +34,8 @@ def test_den_home_exposes_five_room_navigation():
     client = TestClient(__import__("corvid_service.app", fromlist=["app"]).app)
     response = client.get("/")
     assert response.status_code == 200
+    assert 'id="monster-profiles"' not in response.text
+    assert 'id="monster-creator"' not in response.text
     for room in ("perch", "schemes", "cabinet", "nest", "chronicle"):
         assert f'data-room-target="{room}"' in response.text
         assert f"openDenRoom('{room}')" in response.text
@@ -51,6 +53,8 @@ def test_den_home_exposes_five_room_navigation():
     assert "petRook()" not in response.text
     assert "animateRook" not in client.get("/static/app.js").text
     app_js = client.get("/static/app.js").text
+    assert 'activeProfile = "rook"' in app_js
+    assert "openMonsterCreator" not in app_js
     assert "setInterval(refreshCrookedDice" not in app_js
     assert 'entry.action !== "lifecycle_tick"' in app_js
     assert "handleFlightPointer(event)" in response.text
