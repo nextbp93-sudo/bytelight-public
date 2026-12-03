@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 
 revision = "0009_repair_sequences"
-down_revision = "0008_remove_failed_meepers_profiles"
+down_revision = "0008_clear_meepers"
 branch_labels = None
 depends_on = None
 

@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0008_remove_failed_meepers_profiles"
+revision = "0008_clear_meepers"
 down_revision = "0007_monster_household"
 branch_labels = None
 depends_on = None
