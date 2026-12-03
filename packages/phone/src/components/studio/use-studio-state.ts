@@ -1,18 +1,21 @@
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
 import { useState, useRef, useEffect, useCallback, type ChangeEvent, type MouseEvent, type TouchEvent } from 'react';
 import { apiFetch } from '../../bytelight';
-import { DRAW_CANVAS_BACKGROUND_BY_THEME, ANTIGRAVITY_DEFAULT_MODEL, clampDimension } from './constants';
+import { DRAW_CANVAS_BACKGROUND_BY_THEME, ANTIGRAVITY_DEFAULT_MODEL, OPENART_MODELS, clampDimension } from './constants';
 import { galleryItemToImage } from './gallery-utils';
 import { saveHref } from '../../lib/download';
 import type { ViewMode, Backend, AspectRatioValue, DrawTool, GeneratedImage, StudioFolder, RefDrawer, UseStudioStateParams } from './types';
 import { MAX_ONE_OFF_REFS, oneOffUploadError, parseOneOffRef, type OneOffRef } from './one-off-refs';
+import { openartKey, parseOpenArtKey } from './openart';
+import { MAX_SETTINGS, cycleRefPick, removeRefPick } from './ref-picks';
+/** A gallery picture Create was opened with by "Animate this". */
+export interface AnimateStart { filename: string; src: string }
 
 export function useStudioState({
   themeMode,
   codexModels,
   antigravityModels,
   openartModels,
-  promptStyles,
   sizePresets,
 }: UseStudioStateParams) {
   const [drawers, setDrawers] = useState<RefDrawer[]>([]);
@@ -26,7 +29,8 @@ export function useStudioState({
 
   // Codex (GPT) model state — persist selection across sessions
   const [codexModel, setCodexModel] = useState(() => {
-    try { return localStorage.getItem('bytelight-studio-codex-model') || codexModels[1]?.id || 'gpt-image-2'; } catch { return codexModels[1]?.id || 'gpt-image-2'; }
+    // A saved pick of a retired model falls back to the first live one instead of 400ing every render.
+    try { const saved = localStorage.getItem('bytelight-studio-codex-model'); return (saved && codexModels.some((m) => m.id === saved)) ? saved : codexModels[0]?.id || 'gpt-6.1-sol'; } catch { return codexModels[0]?.id || 'gpt-6.1-sol'; }
   });
   // Antigravity (Gemini) model state
   const [agyModel, setAgyModel] = useState(() => {
@@ -38,10 +42,21 @@ export function useStudioState({
       return saved && antigravityModels.some(m => m.id === saved) ? saved : fallback;
     } catch { return fallback; }
   });
-  // OpenArt model state — holds the picker key (kling appears once per media)
+  // OpenArt model state — "media:id" (kling-3-omni makes both). A key saved
+  // by the old hand-typed picker is read through parseOpenArtKey.
   const [openartModel, setOpenartModel] = useState(() => {
-    try { return localStorage.getItem('bytelight-studio-openart-model') || openartModels[0].key; } catch { return openartModels[0].key; }
+    const fallback = openartKey(openartModels[0].media, openartModels[0].id);
+    try {
+      const parsed = parseOpenArtKey(localStorage.getItem('bytelight-studio-openart-model'));
+      return parsed ? openartKey(parsed.media, parsed.id) : fallback;
+    } catch { return fallback; }
   });
+  // Settings / props: drawers sent as the place or things in the scene, never
+  // as people (picked on the same chips as people), plus one uploaded picture.
+  const [selectedSettings, setSelectedSettings] = useState<string[]>([]);
+  const [settingUpload, setSettingUpload] = useState<OneOffRef | null>(null);
+  const [animateStart, setAnimateStart] = useState<AnimateStart | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // Backend state persistence
   const [backend, setBackendState] = useState<Backend>(() => {
     try { return (localStorage.getItem('bytelight-studio-backend') as Backend) || 'codex'; } catch { return 'codex'; }
@@ -106,7 +121,7 @@ export function useStudioState({
   const [creatingDrawer, setCreatingDrawer] = useState(false);
   const refInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  const currentOpenartModel = openartModels.find(m => m.key === openartModel);
+  const currentOpenartModel = parseOpenArtKey(openartModel);
 
   const reloadRecent = useCallback(async () => {
     const response = await apiFetch('/api/studio/gallery');
@@ -179,6 +194,7 @@ export function useStudioState({
               aspectRatio: job.aspectRatio || undefined,
               mediaType: job.mediaType || 'image',
             };
+            if (Array.isArray(job.notes) && job.notes.length) setNotice(job.notes.join(' '));
             setHistory(prev => {
               // Don't add if already in history (by id/filename)
               if (prev.some(img => img.id === newImage.id)) return prev;
@@ -264,6 +280,22 @@ export function useStudioState({
     );
   };
 
+  // One tap on a drawer chip: off -> person -> setting/prop -> off.
+  const cycleReference = (slug: string) => {
+    const drawer = drawers.find((d) => d.slug === slug);
+    const next = cycleRefPick({ people: selectedSubjects, settings: selectedSettings }, slug, {
+      canBeSetting: (drawer?.refs.length ?? 0) > 0,
+      settingsTaken: settingUpload ? 1 : 0,
+    });
+    setSelectedSubjects(next.people);
+    setSelectedSettings(next.settings);
+  };
+  const removeReference = (slug: string) => {
+    const next = removeRefPick({ people: selectedSubjects, settings: selectedSettings }, slug);
+    setSelectedSubjects(next.people);
+    setSelectedSettings(next.settings);
+  };
+
   // Each file uploads on its own: one the server refuses is reported and the
   // rest of the batch still goes, as the desktop Studio does it.
   const addOneOffRefs = (files: File[]) => {
@@ -291,6 +323,27 @@ export function useStudioState({
       if (failures.length) setError(failures.join(' · '));
     });
   };
+  // A setting picture can be a one-off upload: same staging route as the
+  // one-off references, held in its own slot.
+  const uploadSettingPicture = async (file: File) => {
+    if (selectedSettings.length >= MAX_SETTINGS) {
+      setError(`Up to ${MAX_SETTINGS} settings: take one out first.`);
+      return;
+    }
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const response = await apiFetch('/api/studio/one-off-refs', { method: 'POST', body: form });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(oneOffUploadError(data));
+      const reference = parseOneOffRef(file.name, data);
+      if (!reference) throw new Error('Upload returned no token');
+      setSettingUpload(reference);
+    } catch (cause) {
+      setError(`${file.name}: ${cause instanceof Error ? cause.message : 'Setting picture upload failed.'}`);
+    }
+  };
+
   const replaceOneOffRefs = (refs: OneOffRef[]) => {
     oneOffRefsRef.current = refs.slice(0, MAX_ONE_OFF_REFS);
     setOneOffRefs(oneOffRefsRef.current);
@@ -306,6 +359,7 @@ export function useStudioState({
           setDrawers(data.drawers);
           const live = new Set<string>(data.drawers.map((drawer: RefDrawer) => drawer.slug));
           setSelectedSubjects((current) => current.filter((slug) => live.has(slug)));
+          setSelectedSettings((current) => current.filter((slug) => live.has(slug)));
         }
       } else {
         const data = await r.json().catch(() => ({}));
@@ -416,6 +470,7 @@ export function useStudioState({
       });
       if (r.ok) {
         setSelectedSubjects((current) => current.filter((subject) => subject !== slug));
+        setSelectedSettings((current) => current.filter((subject) => subject !== slug));
         await loadDrawers();
       } else {
         const data = await r.json().catch(() => ({}));
@@ -435,16 +490,9 @@ export function useStudioState({
     e.target.value = '';
   };
 
-  const buildFullPrompt = () => {
-    let fullPrompt = prompt.trim();
-    if (selectedStyle) {
-      const style = promptStyles.find(s => s.name === selectedStyle);
-      if (style && style.style) {
-        fullPrompt = `${fullPrompt}, ${style.style}`;
-      }
-    }
-    return fullPrompt;
-  };
+  // The picked look (selectedStyle is its id) is laid on by the house, which
+  // adds its recipe and, when it has pictures, its style references.
+  const buildFullPrompt = () => prompt.trim();
 
   const getImageDimensions = (): { width: number; height: number } => {
     // Clamped here as well as in the field: the field holds what she typed
@@ -497,6 +545,8 @@ export function useStudioState({
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
     setError(null);
+    setNotice(null);
+    const animating = backend === 'openart' && animateStart && currentOpenartModel?.media === 'video';
 
     try {
       // Every backend runs through our async job pipeline. Submit and return
@@ -508,6 +558,7 @@ export function useStudioState({
           prompt: buildFullPrompt(),
           sourcePrompt: prompt.trim(),
           styleId: selectedStyle || undefined,
+          lookId: selectedStyle || undefined,
           subjects: selectedSubjects.length > 0 ? selectedSubjects : undefined,
           oneOffRefs: oneOffRefs.map((reference) => reference.token),
           size,
@@ -516,6 +567,13 @@ export function useStudioState({
           ...(backend === 'antigravity' ? { agyModel } : {}),
           ...(backend === 'openart' && currentOpenartModel
             ? { openartModel: currentOpenartModel.id, openartMedia: currentOpenartModel.media }
+            : {}),
+          ...(animating ? { galleryRefs: [animateStart.filename], openartMode: 'image2video' } : {}),
+          ...(selectedSettings.length || settingUpload
+            ? { settings: [
+                ...selectedSettings.map((slug) => ({ drawer: slug })),
+                ...(settingUpload ? [{ oneOffRef: settingUpload.token }] : []),
+              ] }
             : {}),
           ...(size === 'custom' ? { customWidth: clampDimension(customWidth), customHeight: clampDimension(customHeight) } : {}),
         }),
@@ -585,9 +643,14 @@ export function useStudioState({
       if (img.backend === 'codex') setCodexModel(img.model);
       else if (img.backend === 'antigravity') setAgyModel(img.model);
       else if (img.backend === 'openart') {
-        // Meta stores the OpenArt model id; the picker keys on id + media
-        const match = openartModels.find(m => m.id === img.model && (!img.mediaType || m.media === img.mediaType));
-        if (match) setOpenartModel(match.key);
+        // Meta stores the OpenArt model id; the picker keys on media + id.
+        // Any catalog id is fine now, not only the July list.
+        // Old records may lack mediaType: fall back to what the July list knew
+        // about that id (pixverseV6 is video-only), else pictures.
+        const media = img.mediaType === 'video' || img.mediaType === 'image'
+          ? img.mediaType
+          : (OPENART_MODELS.find((m) => m.id === img.model)?.media ?? 'image');
+        setOpenartModel(openartKey(media, img.model));
       }
     }
     const replayDrawers = img.referenceDrawers ?? img.references ?? [];
@@ -778,6 +841,7 @@ export function useStudioState({
       }
       await loadDrawers();
       setSelectedSubjects((current) => current.includes(target.slug) ? current : [...current, target.slug]);
+      setSelectedSettings((current) => current.filter((slug) => slug !== target.slug));
       setViewMode('generate');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Sketch could not be added as a reference');
@@ -850,6 +914,9 @@ export function useStudioState({
     codexModel, setCodexModel,
     agyModel, setAgyModel,
     openartModel, setOpenartModel,
+    selectedSettings, setSelectedSettings, settingUpload, setSettingUpload, uploadSettingPicture,
+    animateStart, setAnimateStart,
+    notice, setNotice,
     size, setSize,
     customWidth, setCustomWidth,
     customHeight, setCustomHeight,
@@ -894,6 +961,8 @@ export function useStudioState({
     creatingDrawer, setCreatingDrawer,
     refInputRefs,
     toggleSubject,
+    cycleReference,
+    removeReference,
     loadDrawers,
     uploadRefImage,
     deleteRefImage,

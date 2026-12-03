@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Published Anthropic API pricing — $ per million tokens.
 // Cache writes are priced at 1.25× input; cache reads at 0.1× input.
 // Update this table when pricing changes.
@@ -8,6 +9,7 @@ interface ModelPricing {
 }
 
 const PRICING: Record<string, ModelPricing> = {
+  'claude-fable-5-2': { input: 8, output: 40 },
   'claude-fable-5-1': { input: 10, output: 50 },
   'claude-opus-5-5': { input: 4, output: 20 },
   'claude-sonnet-5-5': { input: 2, output: 10 },

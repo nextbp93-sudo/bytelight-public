@@ -1,3 +1,4 @@
+<!-- Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file. -->
 <script lang="ts">
   /**
    * Chat-header model pill — Step 4B.
@@ -23,6 +24,7 @@
   import { getActiveThreadId } from '$lib/stores/websocket.svelte';
   import { MODEL_VARIANTS, getVariant, type ProviderId, type ThinkingEffort } from '@bytelight/shared';
   import { getProfile } from '$lib/stores/profiles.svelte';
+  import { localBrainId, residentCompanions } from '$lib/stores/companions.svelte';
 
   // The shared brain the two residents run on (migrations/014_companions.sql).
   // A pick can be for the brain as a whole or for one companion alone; a
@@ -39,7 +41,7 @@
 
   const memberName = (id: string) => getProfile(id).name || id.charAt(0).toUpperCase() + id.slice(1);
   let brainName = $derived(MEMBERS.map(memberName).join(' & '));
-  let target = $state<string>(COMPANION_ID);
+  let target = $state<string>(localBrainId());
   let targetIsMember = $derived(target !== COMPANION_ID);
 
   // ---------- Effort options ----------

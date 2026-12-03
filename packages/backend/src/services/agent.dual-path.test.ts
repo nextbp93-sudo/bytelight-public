@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Slice 3b cut-3 pin: dual-path dispatch.
  *
@@ -26,6 +27,7 @@ process.env.RESONANT_HOME = tmpRoot;
 // host makes getCodexAuthPath() resolve to a REAL data/codex-auth.json and
 // this "logged out" scenario false-reds).
 process.env.CODEX_AUTH_PATH = join(tmpRoot, 'no-codex-auth.json');
+process.env.CODEX_CLI_AUTH_PATH = join(tmpRoot, 'no-codex-cli-auth.json');
 
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,6 +35,7 @@ import { MODEL_VARIANTS } from '@bytelight/shared';
 import {
   initDb,
   createThread,
+  getDb,
   setConfig as setDbConfig,
   getMessages,
   getProviderSession,
@@ -46,11 +49,13 @@ before(() => {
   // Nonexistent path → pure DEFAULTS (no live bytelight.yaml pickup).
   loadConfig(join(tmpRoot, 'bytelight.yaml'));
   initDb(join(tmpRoot, 'dual-path.db'));
+  getDb().prepare("INSERT INTO companions (id, display_name, brain) VALUES ('test-resident', 'Test resident', 'test-brain')").run();
   createThread({
     id: THREAD_ID,
     name: 'dual-path',
     type: 'named',
     createdAt: new Date().toISOString(),
+    companionIds: ['test-resident'],
   });
 });
 

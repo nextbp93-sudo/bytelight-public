@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Multi-provider runtime interface — the contract every provider runtime
  * (Claude SDK, Codex OAuth, OpenRouter, Ollama) implements.
@@ -133,6 +134,12 @@ export interface AgentTurnInput {
   /** Pre-assembled orientation context block (thread, time, gap, status,
    *  vault). Runtime prepends or includes as appropriate. */
   orientation: string;
+  /** The same orientation minus the per-session manual (tool docs, skills,
+   *  brain protocol, digest, sticker catalog). A warm lane that already holds
+   *  the manual in its session uses this on ordinary turns; it falls back to
+   *  `orientation` after a (re)launch or a compaction. Absent → use
+   *  `orientation`. */
+  orientationLean?: string;
   systemPrompt: RuntimeSystemPrompt;
   /** Last-N conversation history in normalized form. Most runtimes
    *  with native session resume ignore this when `sessionId` is set;
@@ -264,8 +271,10 @@ export type AgentRuntimeEvent =
       dejavu: boolean;
     }
   /** Turn complete. `finishReason` mirrors OpenAI's vocabulary
-   *  because every provider can map to it. */
-  | { type: 'done'; finishReason: 'stop' | 'length' | 'tool_calls' | 'aborted' | 'error' }
+   *  because every provider can map to it. `silent` marks a turn the
+   *  companion chose to pass on outright (the heartbeat lane's
+   *  {"silent":true} sentinel): it leaves no bubble, tools or not. */
+  | { type: 'done'; finishReason: 'stop' | 'length' | 'tool_calls' | 'aborted' | 'error'; silent?: true }
   /** Unrecoverable runtime error. `recoverable: true` indicates the
    *  user can fix and retry (e.g. config error); `false` indicates
    *  a provider/network failure to surface as-is. */

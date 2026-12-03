@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
@@ -6,6 +7,12 @@ import { getDb } from './db/init.js';
 import { addFcmSubscription, listFcmSubscriptions } from './db/push.js';
 import { setSecret, deleteSecret } from './secrets.js';
 import { PushService } from './push.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Values are sealed at rest; keep the key file in a throwaway folder.
+process.env.BYTELIGHT_SECRETS_KEY_FILE = join(mkdtempSync(join(tmpdir(), 'push-fcm-key-')), 'secrets.key');
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const account = {

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // The Library — authenticated routes for the phone's reading room.
 // Mounted under /api/library after authMiddleware (routes/api.ts).
 
@@ -322,12 +323,14 @@ router.get('/books/:id/notebook', (req, res) => {
   res.json(card);
 });
 
-// Move a book between shelves (reading / tbr / finished / dnf) and/or star it.
+// Move a book between shelves (reading / tbr / finished / dnf), star it, and/or
+// flip "Let the companions read ahead" (openToCompanions). The owner's door
+// only: the companions have no way to open a book to themselves.
 router.put('/books/:id/shelf', (req, res) => {
   const id = bookId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Bad book id' });
   try {
-    const entry = setShelf(id, { shelf: req.body?.shelf, favorite: req.body?.favorite });
+    const entry = setShelf(id, { shelf: req.body?.shelf, favorite: req.body?.favorite, openToCompanions: req.body?.openToCompanions });
     if (!entry) return res.status(404).json({ error: 'Not on the shelf' });
     res.json({ book: entry });
   } catch (err) {

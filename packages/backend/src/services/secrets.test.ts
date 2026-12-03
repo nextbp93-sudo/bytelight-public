@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -8,6 +9,8 @@ import { join } from 'node:path';
 // getDb()) have a live `config` table to read/write.
 const tmpRoot = mkdtempSync(join(tmpdir(), 'secrets-test-'));
 const dbPath = join(tmpRoot, 'test.db');
+// Values are sealed at rest; keep the key file in the test's own folder.
+process.env.BYTELIGHT_SECRETS_KEY_FILE = join(tmpRoot, 'secrets.key');
 
 const { initDb, getDb } = await import('./db.js');
 const { getSecret, setSecret, deleteSecret, listSecrets } = await import('./secrets.js');

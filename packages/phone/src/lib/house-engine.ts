@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Engine picking, shared by the chat-header model pill and the house default
 // engine in Preferences.
 //
@@ -20,9 +21,22 @@ import {
   type ThinkingEffort,
 } from '@bytelight/shared';
 
-/** The shared default brain (migrations/014_companions.sql). The resolver keys
- *  companion defaults on this id; any other id would silently not match. */
+/** The backend's default local brain id (local-brain.ts). The house's real
+ *  brain arrives with GET /api/companions (localBrainId) and is kept by
+ *  setHouseBrain; until then this default stands, which is what a house with
+ *  no brain configured answers anyway. */
 export const DEFAULT_BRAIN = 'companion-a-b';
+
+let currentHouseBrain = DEFAULT_BRAIN;
+
+/** The brain this house runs turns for (Phase 1.4). */
+export function houseBrain(): string {
+  return currentHouseBrain;
+}
+
+export function setHouseBrain(id: string): void {
+  if (id) currentHouseBrain = id;
+}
 
 export interface ProviderRow {
   id: ProviderId;
@@ -107,6 +121,9 @@ export const LEGACY_CLAUDE_OPTIONS: ModelOption[] = [
 // Codex CLI shelf used only when discovery for that lane comes back empty or
 // fails, so the lane stays pickable through a brief outage.
 export const CODEX_CLI_FALLBACK: ModelOption[] = [
+  { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+  { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+  { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
   { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
   { id: 'gpt-6-astra', name: 'GPT-6 Astra' },
   { id: 'gpt-6-sol', name: 'GPT-6 Sol' },
@@ -114,7 +131,6 @@ export const CODEX_CLI_FALLBACK: ModelOption[] = [
   { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' },
   { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra' },
   { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna' },
-  { id: 'gpt-5.5', name: 'GPT-5.5' },
 ];
 
 export type Catalogs = Partial<Record<ProviderId, ModelOption[] | 'error'>>;
@@ -217,7 +233,7 @@ export interface DefaultEngineBody {
   thinkingEffort: ThinkingEffort;
 }
 
-export function defaultEngineBodies(chat: TierEngine, auto: TierEngine, split: boolean, companionId = DEFAULT_BRAIN): DefaultEngineBody[] {
+export function defaultEngineBodies(chat: TierEngine, auto: TierEngine, split: boolean, companionId = houseBrain()): DefaultEngineBody[] {
   const engines = savedEngines(chat, auto, split);
   return (['interactive', 'autonomous'] as const).map((tier) => ({
     companionId,

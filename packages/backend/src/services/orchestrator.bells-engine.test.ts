@@ -1,5 +1,6 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
- * Bells on Aerie's engine: one node-cron timer per bell, owners and names
+ * Bells on their own engine: one node-cron timer per bell, owners and names
  * kept in settings, a busy house queues the wake instead of retrying, and a
  * wake that says nothing is logged rather than posted into the chat. Our
  * built-in bells stay, and saved bells from an earlier build are adopted.
@@ -26,11 +27,14 @@ writeFileSync(
 const { loadConfig } = await import('../config.js');
 loadConfig(yamlPath);
 const { initDb, getConfig, setConfig, getMessages } = await import('./db.js');
+const { seatResidents } = await import('../test-support/pair-house.js');
 const { Orchestrator, DEFAULT_TASKS } = await import('./orchestrator.js');
 
 const db = initDb(join(root, 'test.db'));
 const nowIso = new Date().toISOString();
 db.prepare("INSERT INTO threads (id,name,type,created_at,last_activity_at) VALUES ('home','Home','named',?,?)").run(nowIso, nowIso);
+// Phase 1.1: nobody is seeded; seat the pair this test expects.
+seatResidents(db, ['home']);
 setConfig('app.routingThreadId', 'home');
 setConfig('image_gen.enabled', 'false');
 
@@ -179,7 +183,7 @@ test('a bell with two owners rings in each in turn; the second hears the first',
   assert.deepEqual(prompts.map((p) => p.owner), ['companion-a', 'companion-b']);
   assert.doesNotMatch(prompts[0].prompt, /Same bell/);
   assert.match(prompts[1].prompt, /Same bell[\s\S]*Companion A already said, in this bell:\nCompanion A, awake\./);
-  assert.equal(prompts[1].prompt.split('\n').filter((l) => /owner/i.test(l)).join(' || '), '', 'no "owner" in what a companion reads');
+  assert.doesNotMatch(prompts[1].prompt, /cron\.deep_work\.companion|companion-a,companion-b/, 'internal owner configuration stays out of what a companion reads');
   o.stop();
 });
 

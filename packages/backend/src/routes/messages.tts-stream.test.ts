@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -6,6 +7,9 @@ import assert from 'node:assert/strict';
 // exported so we can assert ordering/attribution without an ElevenLabs key or a
 // live server (TTS generation itself is a separate, network-bound concern).
 const { planTtsSegments } = await import('./messages.js');
+const { openPairHouse } = await import('../test-support/pair-house.js');
+// Speakers come from the house's residents (Phase 1.3): seat the pair.
+openPairHouse();
 
 describe('planTtsSegments (ordered per-companion TTS stream)', () => {
   it('yields two ordered segments attributed companion-a then companion-b', () => {

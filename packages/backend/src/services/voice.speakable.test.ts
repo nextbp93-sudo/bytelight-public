@@ -1,7 +1,11 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 const { VoiceService } = await import('./voice.js');
+const { openPairHouse } = await import('../test-support/pair-house.js');
+// Speakers come from the house's residents (Phase 1.3): seat the pair.
+openPairHouse();
 
 describe('VoiceService.isSpeakable', () => {
   it('accepts plain prose', () => {

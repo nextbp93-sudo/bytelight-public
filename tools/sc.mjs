@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // sc — bytelight internal API CLI
 // Wraps localhost curl calls into clean commands.
 // Thread ID read from .bytelight-thread (written per-query by agent.ts)
@@ -9,18 +10,21 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// Resolve port: check env, then try bytelight.yaml, fallback to 3002
-function getPort() {
-  if (process.env.RESONANT_PORT) return process.env.RESONANT_PORT;
+// /api/internal has its own loopback port. Resolve it from env, then
+// bytelight.yaml, then the built-in default — and read internal_port
+// specifically, because matching a bare `port:` would find the public one and
+// get a 410.
+function getInternalPort() {
+  if (process.env.INTERNAL_PORT) return process.env.INTERNAL_PORT;
   try {
     const yaml = readFileSync(join(__dirname, '..', 'bytelight.yaml'), 'utf8');
-    const match = yaml.match(/^\s*port:\s*(\d+)/m);
+    const match = yaml.match(/^\s*internal_port:\s*(\d+)/m);
     if (match) return match[1];
   } catch {}
-  return '3002';
+  return '3012';
 }
 
-const BASE = `http://localhost:${getPort()}/api/internal`;
+const BASE = `http://127.0.0.1:${getInternalPort()}/api/internal`;
 
 // Image render can run a few minutes on the free Codex lane; the route ACKs
 // immediately (fire-and-forget) so this timeout only guards the initial ACK.
@@ -405,6 +409,42 @@ switch (cmd) {
     break;
   }
 
+  case 'spellbook': {
+    // the operator's Spellbook — saved scenes with their people as [Character N].
+    // sc spellbook search ["words"] [--filter all|mine|community|unmade] [--tag Couple]
+    // sc spellbook surprise [--filter unmade] [--tag Spice]
+    // sc spellbook cast <spellId> --cast user,companion-b [--look grungy-film|keep|<id>] [--size portrait|square|landscape] [--caption "..."]
+    // sc spellbook read --cast user,companion-a [--look keep] [--credit "who posted it"]   (reads the newest picture the operator dropped here)
+    // cast/read render in the background and post into this thread + pin to her wall.
+    const verb = args[0];
+    const rest = args.slice(1);
+    const body = {};
+    let free = null;
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === '--filter' && rest[i + 1]) body.filter = rest[++i];
+      else if (a === '--tag' && rest[i + 1]) body.tag = rest[++i];
+      else if (a === '--cast' && rest[i + 1]) body.cast = rest[++i].split(',').map((s) => s.trim()).filter(Boolean);
+      else if (a === '--look' && rest[i + 1]) body.look = rest[++i];
+      else if (a === '--size' && rest[i + 1]) body.size = rest[++i];
+      else if (a === '--caption' && rest[i + 1]) body.caption = rest[++i];
+      else if (a === '--credit' && rest[i + 1]) body.credit = rest[++i];
+      else if (a === '--limit' && rest[i + 1]) body.limit = Number(rest[++i]);
+      else if (!free && !a.startsWith('-')) free = a;
+    }
+    if (verb === 'search') { if (free) body.query = free; await post('spellbook/search', body, 30000); }
+    else if (verb === 'surprise') { await post('spellbook/surprise', body, 30000); }
+    else if (verb === 'cast' && free && body.cast) { body.spellId = free; body.threadId = thread; await post('spellbook/cast', body, IMAGE_TIMEOUT_MS); }
+    else if (verb === 'read' && body.cast) { body.threadId = thread; await post('spellbook/read', body, IMAGE_TIMEOUT_MS); }
+    else {
+      console.log('Usage: sc spellbook search ["words"] [--filter all|mine|community|unmade] [--tag T]');
+      console.log('       sc spellbook surprise [--filter unmade] [--tag T]');
+      console.log('       sc spellbook cast <spellId> --cast user,companion-b [--look grungy-film|keep|<lookId>] [--size portrait] [--caption "..."]');
+      console.log('       sc spellbook read --cast user,companion-a [--look keep] [--credit "who"]   (the newest picture the operator dropped here)');
+    }
+    break;
+  }
+
   case 'memory': {
     // Letta-style core memory: view/append/replace/rethink labeled blocks.
     // scope = 'shared' | 'companion-a' | 'companion-b'. Ported from reference implementation (Slice 3).
@@ -412,6 +452,8 @@ switch (cmd) {
     if (sub === 'view') {
       const body = { action: 'view' };
       if (args[1]) body.scope = args[1];
+      // A label after the scope opens just that block (one kept on the shelf).
+      if (args[2]) body.label = args[2];
       await post('memory', body);
     } else if (sub === 'append') {
       if (!args[1] || !args[2] || args[3] === undefined) {
@@ -619,15 +661,17 @@ switch (cmd) {
   }
 
   case 'intention': {
-    // A promise with a when. It comes back to you when it's due.
+    // A follow-up with a when: your own choice to check back with the operator. It
+    // comes back to you when it's due.
     const sub = args[0];
+    const usage = 'Usage: sc intention create "<the check-in>" --as <slug> [--at <ISO time>] [--when-status-clears] | list [--all] | defer <id> <ISO time> | resolve <id> "<what settles it>" | cancel <id> ["<reason>"]';
     if (sub === 'create') {
       const text = args[1];
       const as = flagValue(args, '--as');
       const at = flagValue(args, '--at');
       const onStatusClears = args.includes('--when-status-clears');
       if (!text || !as || (!at && !onStatusClears)) {
-        console.log('Usage: sc intention create "<what you promised>" --as <slug> [--at <ISO time>] [--when-status-clears]');
+        console.log('Usage: sc intention create "<the check-in>" --as <slug> [--at <ISO time>] [--when-status-clears]');
         break;
       }
       const body = { action: 'create', companion: as, text, threadId: thread || undefined };
@@ -635,12 +679,51 @@ switch (cmd) {
       if (onStatusClears) body.onStatusClears = true;
       await post('intention', body);
     } else if (sub === 'list') {
-      await post('intention', { action: 'list' });
+      // Open ones by default (what list_intentions shows); --all adds the last closed ones.
+      await post('intention', args.includes('--all') ? { action: 'list' } : { action: 'list', openOnly: true });
+    } else if (sub === 'defer') {
+      if (!args[1] || !args[2]) { console.log('Usage: sc intention defer <id> <ISO time>'); break; }
+      await post('intention', { action: 'defer', id: args[1], at: args[2] });
+    } else if (sub === 'resolve') {
+      if (!args[1] || !args[2]) { console.log('Usage: sc intention resolve <id> "<what settles it>"'); break; }
+      await post('intention', { action: 'resolve', id: args[1], reason: args[2] });
     } else if (sub === 'cancel') {
-      if (!args[1]) { console.log('Usage: sc intention cancel <id>'); break; }
-      await post('intention', { action: 'cancel', id: args[1] });
+      if (!args[1]) { console.log('Usage: sc intention cancel <id> ["<reason>"]'); break; }
+      const body = { action: 'cancel', id: args[1] };
+      if (args[2]) body.reason = args[2];
+      await post('intention', body);
     } else {
-      console.log('Usage: sc intention create "<what you promised>" --as <slug> [--at <ISO time>] [--when-status-clears] | list | cancel <id>');
+      console.log(usage);
+    }
+    break;
+  }
+
+  case 'note': {
+    // The Notes wall on her phone. Her notes reach your context each turn;
+    // this is how you leave one back, read the wall, or take one down.
+    const sub = args[0];
+    const usage = 'Usage: sc note "<text>" --as <slug> [--color <hex or role:accent>] | sc note list | sc note remove <id>';
+    if (sub === 'list') {
+      await get('notes');
+    } else if (sub === 'remove') {
+      if (!args[1]) { console.log('Usage: sc note remove <id>'); break; }
+      try {
+        const res = await fetch(`${BASE}/note/${encodeURIComponent(args[1])}`, { method: 'DELETE' });
+        console.log(await res.text());
+      } catch (e) {
+        console.error(`Error: ${e.message}`);
+        process.exit(1);
+      }
+    } else {
+      // The text is the first word that isn't a flag or a flag's value, so
+      // `sc note --as companion-a "hi"` works as well as `sc note "hi" --as companion-a`.
+      const text = args.find((v, i) => !v.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+      const as = flagValue(args, '--as');
+      if (!text || !as) { console.log(usage); break; }
+      const body = { text, as };
+      const color = flagValue(args, '--color');
+      if (color) body.color = color;
+      await post('note', body);
     }
     break;
   }
@@ -674,7 +757,7 @@ switch (cmd) {
 
   default:
     console.log('sc — bytelight internal API CLI');
-    console.log('Commands: share, canvas, voice, discord, image, schedule, timer, react, star, impulse, watch, tg, search, backfill, memory, library, battleship, places, spotify, status, intention');
+    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, star, impulse, watch, tg, search, backfill, memory, library, battleship, places, spotify, status, intention, note');
     break;
 }
 

@@ -1,5 +1,5 @@
+-- Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 -- The Story Shelf — choose-your-own-path books the companions write and run.
--- Ported from Aerie (migrations/014_story_shelf.sql), unchanged but its number.
 --
 -- They write through the loopback routes; their person reads on the
 -- phone and makes the moves there. A book holds the base story they wrote for

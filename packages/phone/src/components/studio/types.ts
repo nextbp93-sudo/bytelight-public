@@ -2,10 +2,12 @@
 import type { ChangeEvent, MouseEvent, MutableRefObject, RefObject, TouchEvent } from 'react';
 import type { ThemeColors, ThemeConfig } from '../../lib/theme';
 import type { OneOffRef } from './one-off-refs';
+import type { OpenArtCatalog } from './openart';
+import type { AnimateStart } from './use-studio-state';
 
 export type ThemeMode = 'light' | 'dark';
 export type ViewMode = 'generate' | 'edit' | 'draw' | 'refs' | 'settings';
-export type StudioSection = 'create' | 'gif' | 'cutout' | 'gallery';
+export type StudioSection = 'create' | 'spellbook' | 'gif' | 'cutout' | 'gallery';
 export type Backend = 'codex' | 'antigravity' | 'openart';
 export type DrawTool = 'brush' | 'eraser';
 export type AspectRatioValue =
@@ -87,7 +89,12 @@ export interface GenerationControlsProps extends StudioPanelProps {
   setCustomHeight: (h: number) => void;
   drawers: RefDrawer[];
   selectedSubjects: string[];
-  toggleSubject: (slug: string) => void;
+  /** Drawers picked as the setting or props (not people). */
+  selectedSettings: string[];
+  /** One tap on a drawer chip: off -> person -> setting/prop -> off. */
+  cycleReference: (slug: string) => void;
+  /** Take a drawer out of either role. */
+  removeReference: (slug: string) => void;
   oneOffRefs: OneOffRef[];
   setOneOffRefs: (refs: OneOffRef[]) => void;
   addOneOffRefs: (files: File[]) => void;
@@ -95,8 +102,11 @@ export interface GenerationControlsProps extends StudioPanelProps {
   setShowSubjects: (v: boolean) => void;
   prompt: string;
   setPrompt: (p: string) => void;
+  /** The picked Spellbook look's id ('' for none). */
   selectedStyle: string;
   setSelectedStyle: (s: string) => void;
+  /** Open the Spellbook's Looks editor on a new look. */
+  onNewLook?: () => void;
   showStylePicker: boolean;
   setShowStylePicker: (v: boolean) => void;
   generating: boolean;
@@ -104,6 +114,22 @@ export interface GenerationControlsProps extends StudioPanelProps {
   enhancing: boolean;
   handleEnhance: () => void;
   error: string | null;
+  /** OpenArt's live catalog and the owner's starred models. */
+  openart: {
+    catalog: OpenArtCatalog | null;
+    loading: boolean;
+    reload: (refresh?: boolean) => Promise<OpenArtCatalog | null>;
+    favorites: string[];
+    toggleFavorite: (id: string) => void;
+  };
+  /** One setting picture uploaded just for this render. */
+  settingUpload: OneOffRef | null;
+  setSettingUpload: (r: OneOffRef | null) => void;
+  uploadSettingPicture: (file: File) => Promise<void>;
+  animateStart: AnimateStart | null;
+  setAnimateStart: (a: AnimateStart | null) => void;
+  /** A plain note from the last finished render (e.g. pictures left out). */
+  notice: string | null;
 }
 
 export interface GenerationResultsProps extends StudioPanelProps {
@@ -209,6 +235,5 @@ export interface UseStudioStateParams {
   codexModels: Array<{ id: string }>;
   antigravityModels: Array<{ id: string }>;
   openartModels: Array<{ key: string; id: string; media: 'image' | 'video' }>;
-  promptStyles: Array<{ name: string; style: string }>;
   sizePresets: Array<{ value: AspectRatioValue; dims?: string }>;
 }

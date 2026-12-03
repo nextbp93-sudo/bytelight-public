@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // In-process MCP server exposing Letta-style core-memory editing to companion agents.
 // Blocks are scoped: 'shared' (every companion sees it) or a companion slug
 // ('companion-a', 'companion-b') for that companion's own continuity. The scope param
@@ -13,6 +14,8 @@ import { createSdkMcpServer, tool, type McpSdkServerConfigWithInstance } from '@
 import { z } from 'zod';
 import {
   getAllBlocks,
+  getBlock,
+  isCarried,
   appendToBlock,
   replaceInBlock,
   rethinkBlock,
@@ -31,7 +34,7 @@ function fail(message: string) {
 
 const scopeParam = z
   .string()
-  .describe("Memory scope: your own companion slug (e.g. 'companion-a', 'companion-b') for blocks that are yours alone, or 'shared' for blocks every companion sees.");
+  .describe("Memory scope: your own companion id for blocks that are yours alone, or 'shared' for blocks every companion sees.");
 
 // Every write from this lane is receipted as actor 'mcp'. The lane is what we
 // can actually verify: the MCP server is shared by every companion and carries
@@ -49,9 +52,10 @@ function requireScope(raw: string): string {
 
 const coreMemoryView = tool(
   'core_memory_view',
-  'View all core memory blocks across every scope, with current content and last-updated timestamps. Use to check state after edits or before reorganizing.',
+  'View core memory blocks with current content and last-updated timestamps. Give scope and label to open one block in full: that is how you read a block kept on the shelf (listed under "On the shelf" in your core memory). Omit both to see everything, e.g. before reorganizing.',
   {
     scope: z.string().optional().describe('Filter to one scope. Omit to see everything.'),
+    label: z.string().optional().describe('With scope: open just this block.'),
   },
   async (args) => {
     try {
@@ -59,6 +63,13 @@ const coreMemoryView = tool(
       if (args.scope) {
         const scope = requireScope(args.scope);
         blocks = blocks.filter((b) => b.scope === scope);
+        if (args.label && args.label.trim()) {
+          const one = getBlock(scope, args.label);
+          if (!one) return fail(`Block '${args.label}' not found in scope '${scope}'`);
+          blocks = [one];
+        }
+      } else if (args.label && args.label.trim()) {
+        return fail('scope is required with label');
       }
       return ok({
         count: blocks.length,
@@ -68,6 +79,7 @@ const coreMemoryView = tool(
           description: b.description ?? undefined,
           content: b.content,
           updatedAt: b.updated_at,
+          ...(isCarried(b) ? {} : { onTheShelf: true }),
         })),
       });
     } catch (e) {

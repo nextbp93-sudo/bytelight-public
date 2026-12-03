@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit Aerie in your NOTICE file for this and anything ported before.
 // Discord configuration — DB-backed with config.yaml fallback defaults
 // Reads from config table (key-value store) with sensible defaults
@@ -14,9 +15,9 @@ export interface DiscordConfigValues {
   ownerActiveThresholdMin: number;
   deferPollIntervalMs: number;
   deferMaxAgeMs: number;
-  /** How long a message said to the room waits before we decide (judge.ts). (Aerie.) */
+  /** How long a message said to the room waits before we decide (judge.ts). */
   judgeBeatMs: number;
-  /** The longest a beat waits on somebody else's typing. (Aerie.) */
+  /** The longest a beat waits on somebody else's typing. */
   judgeMaxWaitMs: number;
   /** The operator's mentions reach her phone (owner-mention.ts). */
   ownerMentions: boolean;
@@ -31,7 +32,7 @@ const DEFAULTS = {
   deferMaxAgeMs: 600000,
   judgeBeatMs: 60000,
   judgeMaxWaitMs: 180000,
-  // On by default here: the operator asked for it (Aerie ships it off).
+  // On by default here: the operator asked for it.
   ownerMentions: true,
 };
 
@@ -62,8 +63,8 @@ export interface OwnerMentionSettings {
  * and which names count. Read live on every message, like everything above,
  * so flipping the row takes effect without a restart.
  *
- * On unless switched off (the operator asked for it; Aerie ships it off). Names left
- * empty fall back to identity.user_name. (Aerie.)
+ * On unless switched off (the operator asked for it). Names left
+ * empty fall back to identity.user_name.
  */
 export function getOwnerMentionSettings(): OwnerMentionSettings {
   return {

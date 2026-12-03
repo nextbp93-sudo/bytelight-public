@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import rateLimit from 'express-rate-limit';
 import type { Request, Response, NextFunction } from 'express';
 export const rateLimiter = rateLimit({
@@ -21,7 +22,7 @@ export const loginRateLimiter = rateLimit({
 export function securityHeaders(req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  // geolocation=(self): Thresholds, Weather and Radar ask for her position;
+  // geolocation=(self): Thresholds and Weather ask for her position;
   // an empty list refused them before Chrome could ever prompt.
   res.setHeader('Permissions-Policy', 'geolocation=(self), microphone=(self), camera=()');
   next();

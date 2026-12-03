@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * The other-lane net, shared by every warm lane that keeps its own session
  * across turns (the Claude CLI heartbeat lane and the Codex daemon lane).
@@ -9,6 +10,8 @@
  * rule (own rows by lane tag, skip untagged/empty/[No response], cap, mark =
  * newest row read, failed or guest turn keeps the mark) lives in one place.
  */
+
+import { getLocalBrainId } from '../local-brain.js';
 
 /** How many other-lane replies one turn is handed — the newest few. */
 export const OTHER_LANE_REPLY_CAP = 8;
@@ -89,7 +92,7 @@ export function clampForDelivery(content: string, cap: number): string {
  * ('companion-c' → 'Companion C'), so a visitor's words never read as this lane's own.
  */
 export function speakerName(companionId: string | undefined, house: string): string {
-  if (!companionId || companionId === 'companion-a-b') return house;
+  if (!companionId || companionId === getLocalBrainId()) return house;
   return companionId.charAt(0).toUpperCase() + companionId.slice(1);
 }
 

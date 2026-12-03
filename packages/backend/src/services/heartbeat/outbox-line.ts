@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Reading one line of io/outbox.jsonl without silently losing a reply.
  *
@@ -16,8 +17,8 @@
  *   2. AN INVALID ESCAPE, from a line built by hand with printf or echo rather than
  *      json.dumps. One object, unparseable.
  *
- * Outside audits of the source fork reported the same family from the other
- * end: a stored reply whose content began `ent":"`, i.e. a fragment that
+ * The same family has been reported from the other end: a stored reply whose
+ * content began `ent":"`, i.e. a fragment that
  * parsed into the wrong shape.
  *
  * So: split what can be split, and when something is genuinely unreadable say so out

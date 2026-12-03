@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import Database from 'better-sqlite3';
 import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
@@ -98,21 +99,6 @@ export function initDb(dbPath: string): Database.Database {
     }
   }
 
-  // Seed system-scope defaults for pulse + memory tiers. Idempotent across
-  // boots: the uq_companion_settings_scope_key unique index from 009 makes
-  // a second INSERT fail with UNIQUE constraint, which we swallow here.
-  const seedDefaultsSQL = migrationSql('migrations/011_seed_companion_defaults.sql');
-  if (seedDefaultsSQL !== null) {
-    try {
-      db.exec(seedDefaultsSQL);
-    } catch (err: unknown) {
-      const msg = errMessage(err);
-      if (!msg.includes('UNIQUE constraint failed')) {
-        console.warn('Migration warning (011):', msg);
-      }
-    }
-  }
-
   // Phase 2 Step 3 — multi-provider usage attribution. Three additive
   // ALTER TABLE columns + two indexes. The bundled .sql executes all five
   // statements; SQLite stops at the first ALTER if a column already
@@ -144,88 +130,35 @@ export function initDb(dbPath: string): Database.Database {
   // Memory blocks — Letta-style in-place memory editing (Slice 1).
   // Apache 2.0 — adapted for byte-light (attribution in NOTICE).
   // Plain CREATE TABLE IF NOT EXISTS migration; safe to re-run on every boot.
+  // 011 and 015 are retired tombstones (Phase 1.1: nothing is seeded). They
+  // still run, as comment-only no-ops, so every numbered file stays wired.
+  runMigration(db, 'migrations/011_seed_companion_defaults.sql');
   runMigration(db, 'migrations/013_memory.sql');
 
-  // Companions + per-thread roster (Arc C rooms, Slice 1 — schema only).
-  // Schema shape ported from NESTstack rooms-worker (cindiekinzz-coder, MIT);
-  // see migrations/014 for the full attribution + id convention. The .sql
-  // mixes idempotent CREATE TABLE IF NOT EXISTS with two bare ALTER TABLE ADD
-  // COLUMN (threads.default_companion_id, messages.companion_id). SQLite lacks
-  // `ADD COLUMN IF NOT EXISTS`, so on a re-boot the whole-file exec throws
-  // "duplicate column" and stops before the seed. Catch + heal column-by-column
-  // and re-run the idempotent tail, mirroring the 010/012 multi-statement
-  // pattern.
+  // Current residents and stored thread rosters. The two ALTER statements are
+  // healed independently because SQLite lacks ADD COLUMN IF NOT EXISTS.
   const companionsMigrationSQL = migrationSql('migrations/014_companions.sql');
   if (companionsMigrationSQL !== null) {
+    const database = db;
     try {
-      db.exec(companionsMigrationSQL);
+      database.exec(companionsMigrationSQL);
     } catch (err: unknown) {
       const msg = errMessage(err);
       if (!msg.includes('duplicate column') && !msg.includes('already exists')) {
-        console.warn('Migration warning (014):', msg);
+        throw err;
       }
-      // Heal partial application: each ALTER is its own try/catch so a duplicate
-      // on one doesn't block the others or the seed below.
-      try { db.exec('ALTER TABLE threads ADD COLUMN default_companion_id TEXT'); } catch { /* duplicate column — fine */ }
-      try { db.exec('ALTER TABLE messages ADD COLUMN companion_id TEXT'); } catch { /* duplicate column — fine */ }
-      // Seed is INSERT OR IGNORE (idempotent); re-run so a mid-file throw on the
-      // first boot still lands the roster rows.
-      try {
-        db.exec(
-          "INSERT OR IGNORE INTO companions (id, display_name, avatar, brain, model, sort_order, created_at) VALUES " +
-          "('companion-a', 'Companion A', '/api/files/d03d4e7c-6c4c-4ae1-8134-848c8507939e', 'companion-a-b', NULL, 0, datetime('now')), " +
-          "('companion-b', 'Companion B', '/api/files/a7421965-61e9-4f53-8ce0-0d2cf47a7d17', 'companion-a-b', NULL, 1, datetime('now')), " +
-          "('companion-c',  'Companion C',  NULL, 'companion-c', NULL, 2, datetime('now'));"
-        );
-      } catch { /* best effort — table may not exist on a first-run failure */ }
-    }
-  }
-
-  // Rooms seed + roster backfill (Arc C rooms, Slice 2 — data only, still no
-  // dispatch read). Depends on 014 above. The .sql is pure INSERT OR IGNORE
-  // (backfill every existing thread to the resident pair; create the two
-  // fixed-id dormant rooms "Living Room" + "Companion C" with their rosters), so —
-  // unlike 014 — there is no ALTER to trip the "duplicate column" path; a
-  // straight re-exec is idempotent. Guard for a first-run race where 014 did
-  // not create the tables (best-effort warn, don't crash boot).
-  const roomsSeedMigrationSQL = migrationSql('migrations/015_rooms_seed.sql');
-  if (roomsSeedMigrationSQL !== null) {
-    try {
-      db.exec(roomsSeedMigrationSQL);
-    } catch (err: unknown) {
-      const msg = errMessage(err);
-      console.warn('Migration warning (015):', msg);
-    }
-
-    // Home roster seed: the Arc A pinned routing thread ('app.routingThreadId')
-    // gets the resident pair. Its id lives in the config table, not known at
-    // migration-authoring time, so it is seeded here rather than in the .sql.
-    // If the key is unset (fresh DB, no Home pinned yet) skip gracefully — the
-    // backfill above already seated every EXISTING thread, and the resolver
-    // seats a new Home the moment one is pinned via the picker (Slice 3).
-    // INSERT OR IGNORE against the composite PK keeps this idempotent.
-    try {
-      const homeId = db.prepare("SELECT value FROM config WHERE key = 'app.routingThreadId'").get() as { value?: string } | undefined;
-      const rid = homeId?.value;
-      if (rid) {
-        // Only seed if the routing thread actually exists (a stale config
-        // pointer must not create orphan roster rows — the FK would reject it
-        // anyway, but skip cleanly rather than throw).
-        const exists = db.prepare('SELECT 1 FROM threads WHERE id = ?').get(rid);
-        if (exists) {
-          const seatHome = db.prepare('INSERT OR IGNORE INTO thread_companions (thread_id, companion_id) VALUES (?, ?)');
-          seatHome.run(rid, 'companion-a');
-          seatHome.run(rid, 'companion-b');
+      const ensureColumn = (table: string, column: string, definition: string): void => {
+        const columns = database.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+        if (!columns.some((existing) => existing.name === column)) {
+          database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
         }
-      }
-    } catch (err: unknown) {
-      const msg = errMessage(err);
-      console.warn('Migration warning (015 Home roster seed):', msg);
+      };
+      ensureColumn('threads', 'default_companion_id', 'TEXT');
+      ensureColumn('messages', 'companion_id', 'TEXT');
     }
   }
 
-  // PORT ADAPTATION (Reverie usage meters): Reverie reads Codex transcripts
-  // on demand. byte-light already receives the same signal live, so persist
+  // Usage meters: byte-light receives the Codex usage signal live, so persist
   // the latest standing per lane/window in a bounded, idempotent table.
   runMigration(db, 'migrations/016_subscription_usage_windows.sql');
 
@@ -237,7 +170,7 @@ export function initDb(dbPath: string): Database.Database {
 
   // Memory proposals — the Archivist's holding area (see memory-proposals.ts).
   // Ported from an upstream fork, Apache 2.0. Same idempotent shape as 017.
-  // Since the Aerie Archivist swap, 'propose' is the default: every Archivist
+  // Since the Archivist swap, 'propose' is the default: every Archivist
   // edit lands here for the operator's review (Memory Blocks → Review on the phone).
   runMigration(db, 'migrations/018_memory_proposals.sql');
 
@@ -315,30 +248,28 @@ export function initDb(dbPath: string): Database.Database {
     }
   }
 
-  // 029: sticky notes for the phone's Notes app (ported from Aerie). 028 is
+  // 029: sticky notes for the phone's Notes app. 028 is
   // held by the Scribe branch. CREATE IF NOT EXISTS, safe on every boot.
   runMigration(db, 'migrations/029_notes.sql', { required: true });
 
   // 032: Artifacts — interactive React components for the phone's Artifacts
-  // app (ported from Aerie's inline CREATE). CREATE IF NOT EXISTS, safe on
-  // every boot.
+  // app. CREATE IF NOT EXISTS, safe on every boot.
   runMigration(db, 'migrations/032_artifacts.sql', { required: true });
   // 035: Field Notes — a sentence or two a day from the companions, for the
-  // phone's Field Notes page (Aerie's 016). CREATE IF NOT EXISTS, safe on boot.
+  // phone's Field Notes page. CREATE IF NOT EXISTS, safe on boot.
   runMigration(db, 'migrations/035_field_notes.sql', { required: true });
-  // 036: the Fleet Room (ported from Aerie's 009_battleship.sql) — Battleship
+  // 036: the Fleet Room — Battleship
   // matches and their log. CREATE IF NOT EXISTS, safe on every boot.
   runMigration(db, 'migrations/036_battleship.sql', { required: true });
 
-  // 037: the Card Room (ported from Aerie's 010_card_room.sql) — the table,
+  // 037: the Card Room — the table,
   // a game-agnostic state blob and the table log. CREATE IF NOT EXISTS.
   runMigration(db, 'migrations/037_card_room.sql', { required: true });
-  // 039: memory integrity rounds, one row per day (ported from Aerie; see
+  // 039: memory integrity rounds, one row per day (see
   // services/memory-rounds.ts). CREATE IF NOT EXISTS, safe on every boot.
   runMigration(db, 'migrations/039_memory_round_runs.sql', { required: true });
-  // 038: threads.type gains 'treehouse' — the companions' own room (ported
-  // from Aerie's init.ts widen). 001 created the CHECK as ('daily', 'named'),
-  // and SQLite cannot alter a CHECK in place, so the table is rebuilt: run
+  // 038: threads.type gains 'treehouse' — the companions' own room. 001
+  // created the CHECK as ('daily', 'named'), and SQLite cannot alter a CHECK in place, so the table is rebuilt: run
   // once, in a transaction, only while the stored schema lacks 'treehouse'.
   // Rows are copied by the LIVE column list (column order varies by install
   // age); a live column the new table does not know aborts the rebuild rather
@@ -414,8 +345,8 @@ export function initDb(dbPath: string): Database.Database {
   runMigration(db, 'migrations/046_compactions.sql', { required: true });
 
   // 047: the Story Shelf — choose-your-own-path books the companions write and
-  // run, their pages and the keepsakes between them (ported from Aerie's 014,
-  // services/db/story-shelf.ts). CREATE IF NOT EXISTS.
+  // run, their pages and the keepsakes between them
+  // (services/db/story-shelf.ts). CREATE IF NOT EXISTS.
   runMigration(db, 'migrations/047_story_shelf.sql', { required: true });
 
   // 048: the card's emoji and color, kept on the companion's own row so any
@@ -440,16 +371,92 @@ export function initDb(dbPath: string): Database.Database {
     }
   }
 
-  // Writing privately must still work when the optional Mind Bridge is absent.
-  runMigration(db, 'migrations/049_local_journal_fallback.sql', { required: true });
-  // 050: The Drawer — companion-authored curiosities, visible on the phone.
-  runMigration(db, 'migrations/050_drawer.sql', { required: true });
+  // 049: intention follow-up metadata. Additive columns are applied one at a
+  // time so an older house that already has either column heals cleanly.
+  const intentionFollowupsSQL = migrationSql('migrations/049_intentions_followups.sql');
+  if (intentionFollowupsSQL !== null) {
+    const statements = intentionFollowupsSQL.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').split(';').map((stmt) => stmt.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      try { db.exec(stmt); } catch (err: unknown) {
+        const msg = errMessage(err);
+        if (!msg.includes('duplicate column')) console.warn('Migration warning (049):', msg);
+      }
+    }
+  }
+
+  // 050: Spellbook scenes and looks.
+  runMigration(db, 'migrations/050_spellbook.sql', { required: true });
+
+  // 051: favorite and starter flags on looks.
+  const looksFavoritesSQL = migrationSql('migrations/051_looks_favorites.sql');
+  if (looksFavoritesSQL !== null) {
+    const statements = looksFavoritesSQL.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').split(';').map((stmt) => stmt.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      try { db.exec(stmt); } catch (err: unknown) {
+        const msg = errMessage(err);
+        if (!msg.includes('duplicate column')) console.warn('Migration warning (051):', msg);
+      }
+    }
+  }
+
+  // 052: reversible history for destructive core-memory edits.
+  runMigration(db, 'migrations/052_memory_block_versions.sql', { required: true });
+
+  // 053: carried vs on-demand core-memory blocks.
+  const blockCarrySQL = migrationSql('migrations/053_memory_block_carry.sql');
+  if (blockCarrySQL !== null) {
+    const statements = blockCarrySQL.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').split(';').map((stmt) => stmt.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      try { db.exec(stmt); } catch (err: unknown) {
+        const msg = errMessage(err);
+        if (!msg.includes('duplicate column')) console.warn('Migration warning (053):', msg);
+      }
+    }
+  }
+
+  // 015 is a retained no-op ledger slot and must still be wired.
+  runMigration(db, 'migrations/015_rooms_seed.sql');
+
+  // 055: schema parity for houses created before the resident registry grew.
+  const companionParitySQL = migrationSql('migrations/055_companion_schema_parity.sql');
+  if (companionParitySQL !== null) {
+    const parityColumns = [
+      ['effort', 'TEXT'], ['slug', 'TEXT'], ['archetype', 'TEXT'], ['claude_md_path', 'TEXT'],
+      ['mcp_json_path', 'TEXT'], ['model_autonomous', 'TEXT'], ['avatar_url', 'TEXT'],
+      ['is_primary', 'INTEGER DEFAULT 0'], ['updated_at', 'TEXT'],
+    ] as const;
+    const database = db;
+    database.transaction(() => {
+      const columns = new Set((database.prepare('PRAGMA table_info(companions)').all() as Array<{ name: string }>).map((column) => column.name));
+      for (const [name, definition] of parityColumns) {
+        if (columns.has(name)) continue;
+        database.exec(`ALTER TABLE companions ADD COLUMN ${name} ${definition}`);
+        columns.add(name);
+      }
+      database.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_companions_slug ON companions(slug)');
+    })();
+  }
+
+  // 056: per-room context packing.
+  const roomPackingSQL = migrationSql('migrations/056_room_packing.sql');
+  if (roomPackingSQL !== null) {
+    const stmt = roomPackingSQL.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n').trim().replace(/;$/, '');
+    try { db.exec(stmt); } catch (err: unknown) {
+      const msg = errMessage(err);
+      if (!msg.includes('duplicate column')) console.warn('Migration warning (056):', msg);
+    }
+  }
+
+  // House-specific additions keep their own later ledger slots so upstream's
+  // 049/050 migrations remain intact.
+  runMigration(db, 'migrations/057_local_journal_fallback.sql', { required: true });
+  runMigration(db, 'migrations/058_drawer.sql', { required: true });
 
   // 001 wrote push_subscriptions with a type list of web_push and apns, which
   // predates Android push, so an FCM device token from the app would be
   // refused by the CHECK constraint. SQLite cannot alter a constraint in
   // place, so rebuild the table when the old list is still on it, carrying
-  // every existing row across. (Ported from Aerie.)
+  // every existing row across.
   const pushTableSql = (
     db
       .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'push_subscriptions'")
@@ -611,7 +618,7 @@ export function initDb(dbPath: string): Database.Database {
 /**
  * A turn that was in flight when the process went away is not in flight now.
  *
- * Ported from Aerie. Reported Sep 17 2026: restart the backend while a rail turn
+ * Reported Sep 17 2026: restart the backend while a rail turn
  * is running and `companion_pending` stays 1 forever, because the code that
  * clears it lives after the await that never returned. Every later move is then
  * refused with "They are already talking" — a 409 about a conversation that

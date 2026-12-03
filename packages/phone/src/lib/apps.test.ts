@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { migrateAppIds, APPS } from './apps';
@@ -34,9 +35,12 @@ test('X-Ray stays its own Apps-drawer tile and keeps its saved place', () => {
   assert.deepEqual(migrateAppIds(['messages', 'xray', 'agent']), ['messages', 'xray', 'agent'], 'a saved xray slot is not rewritten');
 });
 
-test('every launchable room has its painterly artwork path', () => {
+test('every room uses its real painterly artwork path or an intentional icon fallback', () => {
   for (const app of APPS) {
-    const expected = app.id === 'drawer' ? '/room-icons/drawer.svg' : `/room-icons/${app.id}.png`;
+    const expected = app.id === 'drawer' ? '/room-icons/drawer.svg'
+      : app.id === 'yulecabinet' ? '/room-icons/yulecabinet.svg'
+      : app.id === 'theater' ? undefined
+      : `/room-icons/${app.id}.png`;
     assert.equal(app.artIcon, expected, `${app.id} artwork path drifted`);
   }
 });

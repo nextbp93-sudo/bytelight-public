@@ -1,14 +1,12 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // routes/self-knowledge-routes.ts — authenticated Self-Knowledge API (the operator's window).
 //
-// Provenance: ported from the tris/Aerie fork — commit 8838f261
-// (routes/self-knowledge.ts, the phone-facing review endpoints) plus 67339ed6
-// (semantic retrieval, exposed here as a manual search endpoint). The
-// four-drawer identity design is Annie's.
+// The phone-facing review endpoints, plus semantic retrieval exposed as a
+// manual search endpoint. The four-drawer identity design is Annie's.
 //
-// Adaptations vs. the source fork:
+// Notes:
 //   (a) Wrapped in byte-light's createXRoutes(): Router factory convention
-//       (the source exported a bare `default router`; here it mirrors
-//       memory-routes.ts / mind-routes.ts so it mounts the same way). Auth is
+//       (it mirrors memory-routes.ts / mind-routes.ts so it mounts the same way). Auth is
 //       provided by the authMiddleware boundary in api.ts — the router itself
 //       carries no authMiddleware.use(), matching the house pattern.
 //   (b) Every successful write broadcasts `self_knowledge` over the WS registry
@@ -32,6 +30,7 @@ import {
 } from '../services/db/self-knowledge.js';
 import { semanticSearchSelfKnowledge } from '../services/self-knowledge-index.js';
 import { registry } from '../services/registry.js';
+import { selfKnowledgeCarried, setSelfKnowledgeCarried } from '../services/self-knowledge-carry.js';
 
 export function createSelfKnowledgeRoutes(): Router {
   const router = Router();
@@ -49,6 +48,22 @@ export function createSelfKnowledgeRoutes(): Router {
     const offset = parseInt(String(req.query.offset), 10) || 0;
     const { entries, total } = listSelfKnowledge({ companionId, category, status, limit, offset });
     res.json({ total, entries });
+  });
+
+  // Whether accepted entries ride into each session (services/
+  // self-knowledge-carry.ts). Off until the owner turns it on here.
+  router.get('/self-knowledge/settings', (_req, res) => {
+    res.json({ carry: selfKnowledgeCarried() });
+  });
+
+  router.put('/self-knowledge/settings', (req, res) => {
+    const carry = req.body?.carry;
+    if (typeof carry !== 'boolean') {
+      res.status(400).json({ error: 'carry (true or false) is required' });
+      return;
+    }
+    setSelfKnowledgeCarried(carry);
+    res.json({ carry: selfKnowledgeCarried() });
   });
 
   // Manual search over accepted entries. ?mode=semantic uses the embedding

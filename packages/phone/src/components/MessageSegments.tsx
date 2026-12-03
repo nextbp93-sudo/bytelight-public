@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useState, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -10,7 +11,7 @@ import type { MessageSegment } from '../bytelight';
 import { resolveStickerRef } from '../bytelight';
 import { coalesceThinkingSegments, isAuthoredThinking, plainThinkingText, thinkingTitle } from '../lib/thinking';
 import { CodeBlock } from './CodeBlock';
-import { prepareChatText } from '../lib/chat-text';
+import { discordEmoteName, prepareChatText, stickerSizeClass, stickerSrc } from '../lib/chat-text';
 import { groupToolRuns, isHiddenTool } from '../lib/tool-runs';
 import { ToolRun } from './ToolRun';
 
@@ -72,7 +73,7 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
         const i = item.index;
         if (seg.type === 'text') {
           if (!seg.content.trim()) return null;
-          const { markdown, stickerSharesText, emoteOnly } = prepareChatText({ text: seg.content, resolveSticker: resolveStickerRef, customEmojis });
+          const { markdown, emoteOnly } = prepareChatText({ text: seg.content, resolveSticker: resolveStickerRef, customEmojis });
           const emoteSizeClass = emoteOnly ? '!h-12' : '!h-[1.75em]';
           return (
             <div
@@ -96,14 +97,25 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
                     if (alt?.startsWith('sticker:') && src) {
                       return (
                         <img
-                          src={src}
+                          src={stickerSrc(src)}
                           alt={alt.slice('sticker:'.length)}
                           className={cn(
                             '!inline-block !w-auto object-contain',
-                            stickerSharesText
-                              ? '!h-[1.75em] !max-h-[1.75em] !my-0 mx-0.5 align-text-bottom'
-                              : 'max-h-32 align-bottom',
+                            stickerSizeClass(src),
                           )}
+                          referrerPolicy="no-referrer"
+                        />
+                      );
+                    }
+                    // A Discord emote (lib/chat-text discordEmotesToMarkdown), emoji-sized.
+                    const emote = discordEmoteName(alt);
+                    if (emote && src) {
+                      return (
+                        <img
+                          src={src}
+                          alt={`:${emote}:`}
+                          title={`:${emote}:`}
+                          className={cn('!inline-block !w-auto !my-0 mx-0.5 align-text-bottom rounded-sm object-contain', emoteSizeClass)}
                           referrerPolicy="no-referrer"
                         />
                       );
@@ -138,8 +150,7 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
             return (
               <div
                 key={`recycle-${i}`}
-                className={cn('my-0.5 flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px] opacity-75', colors.panelBorder)}
-                style={{ background: 'rgba(127,127,127,0.08)' }}
+                className={cn('bytelight-glass-chip bytelight-chip-ink-75 my-0.5 flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px]', colors.panelBorder)}
               >
                 <RefreshCw size={11} className="shrink-0" />
                 <span>Session recycled — re-primed with recent history</span>
@@ -151,8 +162,7 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
             return (
               <div
                 key={`timeout-${i}`}
-                className={cn('my-0.5 flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px] opacity-75', colors.panelBorder)}
-                style={{ background: 'rgba(127,127,127,0.08)' }}
+                className={cn('bytelight-glass-chip bytelight-chip-ink-75 my-0.5 flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px]', colors.panelBorder)}
               >
                 <RefreshCw size={11} className="shrink-0" />
                 <span>Reply window closed before my final line — it arrived with the next turn</span>
@@ -168,8 +178,7 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
           return (
             <div
               key={`think-${i}`}
-              className={cn('my-0.5 rounded-lg border', colors.panelBorder)}
-              style={{ background: 'rgba(127,127,127,0.06)' }}
+              className={cn('bytelight-glass-chip my-0.5 rounded-lg border', colors.panelBorder)}
             >
               <button
                 onClick={(e) => { e.stopPropagation(); toggleThinking(i); }}

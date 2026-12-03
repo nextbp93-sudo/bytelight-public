@@ -745,8 +745,8 @@ function parseCssColor(color: string): Rgba | null {
 /**
  * Lay a possibly see-through color over a backdrop and hand back the solid
  * result, so a surface shows its color and none of the wallpaper behind it.
- * Anything it cannot parse comes back unchanged. (Ported from Aerie's
- * lib/theme.ts; Copyright 2026 Aerie Systems, Apache License 2.0.)
+ * Anything it cannot parse comes back unchanged.
+ * Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
  */
 export function flattenOver(color: string, backdrop: string): string {
   const top = parseCssColor(color);
@@ -852,6 +852,34 @@ export function withAccentOverride(config: ThemeConfig, accent?: string | null, 
     light: { ...config.light, accent: r.light ?? config.light.accent },
     dark: { ...config.dark, accent: r.dark ?? config.dark.accent },
   };
+}
+
+/** Her Text color pick (same behavior as classic's Appearance → Text):
+ *  one hex sets the main text, the muted shade is derived from it so the
+ *  hierarchy stays readable. Screens consume class strings, so the classes
+ *  point at root vars that App sets from the hex (textOverrideVars). */
+export function withTextOverride(config: ThemeConfig, text?: string | null): ThemeConfig {
+  if (!text) return config;
+  const textMain = 'text-[var(--bl-text-override)]';
+  const textMuted = 'text-[var(--bl-text-override-muted)]';
+  return {
+    ...config,
+    light: { ...config.light, textMain, textMuted },
+    dark: { ...config.dark, textMain, textMuted },
+  };
+}
+
+/** The real colors behind withTextOverride's vars (muted = 60%, as classic). */
+export function textOverrideColors(text: string): { main: string; muted: string } {
+  return { main: text, muted: applyOpacity(text, '60') };
+}
+
+/** Accent + text overrides together — the one way every screen builds its theme. */
+export function activeThemeFor(theme: { id: ThemeId; accentOverride?: string | null; accentPalette?: string | null; textOverride?: string | null }): ThemeConfig {
+  return withTextOverride(
+    withAccentOverride(THEMES[theme.id] || THEMES['monochrome'], theme.accentOverride, theme.accentPalette),
+    theme.textOverride,
+  );
 }
 
 

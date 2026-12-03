@@ -1,11 +1,13 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useEffect, useState } from 'react';
 import { Bot, RefreshCw, Loader2, ChevronRight } from 'lucide-react';
 import { AppShell } from './AppShell';
 import { Toggle } from './Toggle';
 import { ThemeConfig } from '../lib/theme';
 import { cn } from '../lib/utils';
-import { apiFetch } from '../bytelight';
+import { apiFetch, useThreads } from '../bytelight';
 import { DiscordRules } from './DiscordRules';
+import { NamePicker, useDiscordDirectory, guildOptions, channelOptions, userOptions } from './DiscordPickers';
 
 interface DiscordAppProps {
   onClose: () => void;
@@ -52,7 +54,22 @@ interface DiscordSettings {
   ownerMentions: boolean;
   allowedUsers: string[];
   allowedGuilds: string[];
-  activeChannels: string[];
+  // discord.activeChannels is still stored and returned, but nothing in the
+  // house has ever read it: the room gates do that job. Not shown.
+  activeChannels?: string[];
+  /** Where Discord talk lands: Home, one Discord thread, or each room its own. */
+  routing?: 'home' | 'one' | 'per-room';
+  /** Rooms that keep their own thread whatever the routing says. */
+  ownThreadChannels?: string[];
+  /** With routing 'home': a thread picked to stand in for Home (null = Home itself). */
+  homeThreadId?: string | null;
+}
+
+/** The one "Where Discord talk lands" choice: a mode, or a picked thread. */
+function landsValue(s: DiscordSettings): string {
+  const mode = s.routing ?? 'home';
+  if (mode === 'home' && s.homeThreadId) return `thread:${s.homeThreadId}`;
+  return mode;
 }
 
 export function DiscordApp({ onClose, themeConfig, themeMode, embedded }: DiscordAppProps) {
@@ -66,11 +83,23 @@ export function DiscordApp({ onClose, themeConfig, themeMode, embedded }: Discor
   const [error, setError] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<DiscordSettings | null>(null);
+  const threads = useThreads();
   const [showSettings, setShowSettings] = useState(false);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [replacingToken, setReplacingToken] = useState(false);
+
+  // Names for the id lists below: servers and rooms from Discord, people from the Users list.
+  const directory = useDiscordDirectory();
+  const [people, setPeople] = useState<Record<string, any>>({});
+  useEffect(() => {
+    if (!showSettings) return;
+    apiFetch('/api/discord/rules')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j?.users) setPeople(j.users); })
+      .catch(() => undefined);
+  }, [showSettings]);
 
   const enabled = status?.enabled ?? false;
 
@@ -231,20 +260,6 @@ export function DiscordApp({ onClose, themeConfig, themeMode, embedded }: Discor
           className={cn('rounded-md border px-2 py-1 text-xs bg-transparent', colors.panelBorder, colors.textMain)}
         />
         {hint && <span className={cn('text-[10px] italic', colors.textMuted)}>{hint}</span>}
-      </label>
-    );
-  }
-
-  function listField(label: string, value: string[], onChange: (v: string[]) => void) {
-    return (
-      <label className="flex flex-col gap-1">
-        <span className={cn('text-[11px]', colors.textMuted)}>{label}</span>
-        <input
-          type="text"
-          defaultValue={value.join(', ')}
-          onBlur={(e) => onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean))}
-          className={cn('rounded-md border px-2 py-1 text-xs bg-transparent', colors.panelBorder, colors.textMain)}
-        />
       </label>
     );
   }
@@ -451,6 +466,50 @@ export function DiscordApp({ onClose, themeConfig, themeMode, embedded }: Discor
             </button>
             {showSettings && settings && (
               <div className="mt-3 flex flex-col gap-2.5">
+                <label className="flex flex-col gap-1">
+                  <span className={cn('text-[11px]', colors.textMuted)}>Where Discord talk lands</span>
+                  <select
+                    value={landsValue(settings)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v.startsWith('thread:')) patchSettings({ routing: 'home', homeThreadId: v.slice(7) });
+                      else patchSettings({ routing: v as DiscordSettings['routing'], homeThreadId: null });
+                    }}
+                    className={cn('rounded-md border px-2 py-1.5 text-xs bg-transparent', colors.panelBorder, colors.textMain)}
+                  >
+                    <option value="home">Home</option>
+                    <option value="one">One Discord thread</option>
+                    <option value="per-room">Each room its own thread</option>
+                    <optgroup label="A room I pick">
+                      {settings.homeThreadId && !threads.some((t) => t.id === settings.homeThreadId) && (
+                        <option value={`thread:${settings.homeThreadId}`}>A thread that's gone</option>
+                      )}
+                      {threads.map((t) => (
+                        <option key={t.id} value={`thread:${t.id}`}>{t.name}</option>
+                      ))}
+                    </optgroup>
+                  </select>
+                  <span className={cn('text-[10px] italic', colors.textMuted)}>
+                    {landsValue(settings) === 'home'
+                      ? 'Discord talk lands in Home with everything else.'
+                      : landsValue(settings) === 'one'
+                        ? 'Every room lands in one thread called Discord, made the first time it is needed.'
+                        : landsValue(settings) === 'per-room'
+                          ? 'Each room gets its own thread, named for its server and room. Direct messages get their own too.'
+                          : `All Discord talk lands in ${threads.find((t) => t.id === settings.homeThreadId)?.name ?? 'the thread you picked'}.`}
+                  </span>
+                </label>
+                {(settings.routing ?? 'home') !== 'per-room' && (
+                  <NamePicker
+                    label="Rooms that keep their own thread"
+                    value={settings.ownThreadChannels ?? []}
+                    options={channelOptions(directory)}
+                    onChange={(v) => patchSettings({ ownThreadChannels: v })}
+                    colors={colors}
+                    empty="None"
+                    noOptions="Turn the gateway on to see your channels."
+                  />
+                )}
                 {numField('Debounce window (ms)', settings.debounceMs, (n) => patchSettings({ debounceMs: n }))}
                 <div className="flex items-center justify-between">
                   <span className={cn('text-[11px]', colors.textMuted)}>Require @mention in guilds</span>
@@ -488,9 +547,22 @@ export function DiscordApp({ onClose, themeConfig, themeMode, embedded }: Discor
                 {numField('Defer max age (min)', settings.deferMaxAgeMs / 60_000, (n) =>
                   patchSettings({ deferMaxAgeMs: n * 60_000 }),
                 )}
-                {listField('Allowed guilds (IDs)', settings.allowedGuilds, (v) => patchSettings({ allowedGuilds: v }))}
-                {listField('Active channels', settings.activeChannels, (v) => patchSettings({ activeChannels: v }))}
-                {listField('Allowed users (IDs)', settings.allowedUsers, (v) => patchSettings({ allowedUsers: v }))}
+                <NamePicker
+                  label="Servers we listen in"
+                  value={settings.allowedGuilds}
+                  options={guildOptions(directory)}
+                  onChange={(v) => patchSettings({ allowedGuilds: v })}
+                  colors={colors}
+                  noOptions="Turn the gateway on to see your servers."
+                />
+                <NamePicker
+                  label="People we answer anywhere"
+                  value={settings.allowedUsers}
+                  options={userOptions(people)}
+                  onChange={(v) => patchSettings({ allowedUsers: v })}
+                  colors={colors}
+                  noOptions="People show up in Rules › Users once they talk near us."
+                />
                 {settingsDirty && (
                   <button
                     onClick={saveSettings}

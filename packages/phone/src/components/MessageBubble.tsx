@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
@@ -22,7 +23,7 @@ import { STANDARD_EMOJIS as EXTRA_EMOJIS } from '../lib/emoji';
 import type { VoiceCompanion } from '../lib/voices';
 import { saveToDevice } from '../lib/download';
 import { thumbSrc } from '../lib/thumb';
-import { prepareChatText, stickerSizeClass, stickerSrc } from '../lib/chat-text';
+import { discordEmotesToMarkdown, prepareChatText, stickerSizeClass, stickerSrc } from '../lib/chat-text';
 import { BubblePaintLayers } from './AppearanceRuntime';
 
 /**
@@ -294,10 +295,12 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
   // inline images straight off the Discord CDN (gif when animated, png
   // otherwise; the demoji: branch of the img renderer sizes them like
   // emotes). New ingests also resolve mentions server-side via cleanContent.
-  if (message.via && textContent.includes('<')) {
-    textContent = textContent
-      .replace(/<(a?):(\w+):(\d+)>/g, (_m, anim, name, id) =>
-        `![demoji:${name}](https://cdn.discordapp.com/emojis/${id}.${anim ? 'gif' : 'png'}?size=48)`)
+  // Our own replies in a Discord room are tidied server-side into the same
+  // <a:name:id> tokens (discord tidyStoredReplies), so draw those too. The
+  // emote step is the shared one in lib/chat-text, which the split bubbles
+  // and segments also run.
+  if ((message.via || /<a?:\w+:\d{17,20}>/.test(textContent)) && textContent.includes('<')) {
+    textContent = discordEmotesToMarkdown(textContent)
       // Bridged Discord stickers — the gateway appends <dsticker:name:id.ext>
       // tokens (stickers aren't message content on Discord's side); unfold
       // them into the same sticker: img form house stickers use.
@@ -590,7 +593,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
   const splitEligible = !isUser && !isPrivateTab && !isSystem && !isGuest && !isVoice && !isGif && !isImage;
   // A reply from one companion's own lane is stamped with him: draw it whole
   // as his bubble. The shared lane ('companion-a-b') splits by its headers.
-  const wholeSpeaker = wholeSpeakerFor(message.companionId);
+  const wholeSpeaker = wholeSpeakerFor(message.companionId, voiceRoster);
   const speakerRows =
     splitEligible && !hasSegments && textContent
       ? (wholeSpeaker ? [{ speaker: wholeSpeaker, text: textContent }] : splitBySpeaker(textContent))
@@ -1263,7 +1266,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
                     disabled={isLoadingAudio}
                     className={cn("p-1 transition-colors opacity-60 hover:opacity-100 disabled:opacity-40", colors.textMuted)}
                     style={isPlaying ? { color: colors.accent } : undefined}
-                    title={apiKey ? (isPlaying ? 'Stop' : 'Read aloud') : 'Set ElevenLabs key in Settings → Data'}
+                    title={apiKey ? (isPlaying ? 'Stop' : 'Read aloud') : 'Talking needs an ElevenLabs API key and voice ID: Integrations → Secrets'}
                   >
                     {isLoadingAudio ? <Loader2 size={16} className="animate-spin" /> : isPlaying ? <Square size={14} fill="currentColor" /> : <Volume2 size={16} />}
                   </button>
@@ -1559,9 +1562,9 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
               aria-label={isDejavuOnly ? 'Déjà vu — something felt familiar' : 'Show surfaced memory'}
               aria-expanded={shimmerOpen}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] leading-none tracking-wide transition-opacity',
-                isDejavuOnly ? 'border-dashed italic opacity-50' : 'opacity-70',
-                shimmerOpen && 'opacity-100',
+                'bytelight-glass-chip inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[9px] leading-none tracking-wide transition-colors',
+                isDejavuOnly ? 'border-dashed italic bytelight-chip-ink-50' : 'bytelight-chip-ink-70',
+                shimmerOpen && 'bytelight-chip-ink-100',
               )}
               style={{ borderColor: isDejavuOnly ? 'currentColor' : colors.accent }}
             >
@@ -1582,13 +1585,12 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
         {hasShimmer && shimmerOpen && (
           <div
             className={cn(
-              'mt-1.5 rounded-md border border-l-2 px-2.5 py-2 text-[11px]',
-              isDejavuOnly && 'italic opacity-85',
+              'bytelight-glass-chip mt-1.5 rounded-md border border-l-2 px-2.5 py-2 text-[11px]',
+              isDejavuOnly && 'italic bytelight-chip-ink-85',
             )}
             style={{
               borderLeftColor: isDejavuOnly ? 'currentColor' : colors.accent,
               borderColor: `color-mix(in srgb, currentColor 15%, transparent)`,
-              background: `color-mix(in srgb, ${colors.accent} 6%, transparent)`,
             }}
           >
             {isDejavuOnly ? (

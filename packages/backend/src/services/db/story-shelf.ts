@@ -21,9 +21,8 @@
  * This module is the only writer to the three tables and validates every
  * status and kind itself; the migration deliberately has no CHECK lists (047).
  *
- * byte-light adaptations (ported from Aerie): companions are byte-light's
- * registry rows (services/db/rooms.ts), where the row id IS the slug, so
- * Aerie's getCompanionBySlug / `.slug` read listCompanions() / `.id` here; and
+ * Companions are byte-light's registry rows (services/db/rooms.ts), where the
+ * row id IS the slug, so they are read with listCompanions() / `.id`; and
  * the shelf's thread is seated at creation (createThread companionIds), since
  * byte-light has no primary/participant split (assignCompanionToThread).
  * Both the same way the Card Room port reads them (services/db/cards.ts).
@@ -48,7 +47,7 @@ import {
 } from '@bytelight/shared';
 import { getDb } from './state.js';
 import { getConfig, setConfig } from './config.js';
-import { createThread, getThread } from './threads.js';
+import { createThread, getThread, requireThreadRoster } from './threads.js';
 import { createMessage } from './messages.js';
 import { listCompanions, type Companion } from './rooms.js';
 
@@ -710,7 +709,7 @@ export function ensureStoryShelfThread(): string {
   // every companion is simply seated, which is the 'nobody leads' shape below.
   createThread({
     id, name: 'The Story Shelf', type: 'named', createdAt: at, sessionType: 'v2',
-    companionIds: listCompanions().map((companion) => companion.id),
+    companionIds: requireThreadRoster(listCompanions().map((companion) => companion.id)),
   });
 
   // Everyone participates and nobody is primary — the same shape as their person's

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router } from 'express';
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, resolve } from 'path';
@@ -195,6 +196,8 @@ export function createXrayRoutes(options: { identityPath?: string } = {}): Route
         platform,
         toolInsertions: [],
         getTextLength: () => 0,
+        // A look at the context must not use anything up (new notes come once).
+        preview: true,
       };
 
       // includeStatic=true mirrors a first-message turn (skills + chat-tools blocks);

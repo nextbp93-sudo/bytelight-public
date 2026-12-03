@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * InteractiveCodexRuntime — warm ChatGPT/Codex lane on the Codex app-server
  * daemon. The subscription-billed counterpart to the claude-cli lane.
@@ -51,7 +52,7 @@ import {
   mergeAuthoredCodexThoughts,
 } from './codex-thought-card.js';
 import { claimUnsentCodexSpeech, isInterimCodexSpeech } from './codex-interim-speech.js';
-import { CODEX_OPERATING_CONTRACT } from './codex-operating-contract.js';
+import { codexOperatingContract } from './codex-operating-contract.js';
 import { splitCoreMemoryFromOrientation } from '../memory-blocks.js';
 import { BYTELIGHT_CODEX_SOCKET } from '../codex-app-server-config.js';
 import { errMessage } from '../../util/errors.js';
@@ -786,9 +787,9 @@ function normalizeDaemonNotification(
     const isExhausted = typeof utilization === 'number' && utilization >= 100;
     const hasLimitStatus =
       statusRaw === 'rejected' || statusRaw === 'limited' || statusRaw === 'blocked';
-    // The Codex brake (codex-breaker.ts, Aerie): a genuine limit holds every
-    // Codex request until the reset Codex named. Aerie reads
-    // `rateLimitReachedType`; byte-light also takes its own exhausted /
+    // The Codex brake (codex-breaker.ts): a genuine limit holds every
+    // Codex request until the reset Codex named. It reads
+    // `rateLimitReachedType`, and also takes its own exhausted /
     // limit-status signals above, never the routine `resetsAt` telemetry alone.
     const reachedType = typeof rl.rateLimitReachedType === 'string' ? rl.rateLimitReachedType : '';
     if (reachedType || isExhausted || hasLimitStatus) {
@@ -960,7 +961,7 @@ export class InteractiveCodexRuntime implements AgentRuntime {
     // claude-cli lane (heartbeat/runtime.ts:291).
     yield { type: 'start', runtimeId: this.id, modelRef: input.modelRef };
 
-    // Nothing leaves while Codex has asked us to wait (codex-breaker.ts, Aerie).
+    // Nothing leaves while Codex has asked us to wait (codex-breaker.ts).
     const held = await passCodexBrake(houseTimezone());
     if (held) {
       yield { type: 'error', message: held, recoverable: true };
@@ -1212,7 +1213,7 @@ export class InteractiveCodexRuntime implements AgentRuntime {
     // thread is warm across turns; thread/start refreshes base instructions
     // when a thread is (re)created, so every codex-daemon turn's thread was
     // created with this contract in place.
-    const laneContracts = `${CODEX_OPERATING_CONTRACT}\n\n${CODEX_THOUGHT_CARD_INSTRUCTIONS}`;
+    const laneContracts = `${codexOperatingContract()}\n\n${CODEX_THOUGHT_CARD_INSTRUCTIONS}`;
     const baseInstructionsFromInput = rawBaseInstructions
       ? `${rawBaseInstructions}\n\n${laneContracts}`
       : laneContracts;
@@ -1717,7 +1718,7 @@ export class InteractiveCodexRuntime implements AgentRuntime {
   }
 }
 
-/** The owner's timezone, for reading a reset time said as a clock time. (Aerie.) */
+/** The owner's timezone, for reading a reset time said as a clock time. */
 function houseTimezone(): string {
   try { return getBytelightConfig().identity.timezone || 'UTC'; } catch { return 'UTC'; }
 }

@@ -1,7 +1,10 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router, type Response } from 'express';
 import { requireLocalhost } from '../middleware/localhost.js';
 import { staleBlockText } from '../services/heartbeat/stale-walls.js';
+import { markLaneManualDue } from '../services/heartbeat/runtime.js';
 import { normalizeNoteColor } from '@bytelight/shared';
+import { noteSenderFor } from '../services/db/notes.js';
 import crypto from 'crypto';
 import { readFileSync, existsSync } from 'fs';
 import { basename } from 'path';
@@ -37,6 +40,8 @@ import {
 import type { TriggerCondition } from '../services/db.js';
 import {
   getAllBlocks,
+  getBlock,
+  isCarried,
   appendToBlock,
   replaceInBlock,
   rethinkBlock,
@@ -65,7 +70,15 @@ import { listCompanions } from '../services/db/rooms.js';
 import { sealLetter, listLetters, openLetter, unopenedLettersFor, LetterError } from '../services/db/letters.js';
 import { addFieldNote, listFieldNotes, fieldNotesLimit, FieldNoteError } from '../services/db/field-notes.js';
 import { getStatusSnapshot, setCompanionStatus, StatusError } from '../services/db/statuses.js';
-import { cancelIntention, createIntention, IntentionError, listIntentions } from '../services/db/intentions.js';
+import {
+  cancelIntention,
+  createIntention,
+  deferIntention,
+  IntentionError,
+  listIntentions,
+  openIntentionsSummary,
+  resolveIntention,
+} from '../services/db/intentions.js';
 import { postToTreehouse, getTreehouseInfo, getTreehouseMessages, treehouseMembers } from '../services/treehouse.js';
 import { keepDrawerItem, listDrawerItems, removeDrawerItem, DrawerError } from '../services/db/drawer.js';
 
@@ -90,7 +103,10 @@ import { searchVectors, getCacheStats, type SearchFilter } from '../services/vec
 import { getMemorySnapshot } from '../services/memory-profiler.js';
 import { saveFileInternal, saveFile, getFile } from '../services/files.js';
 import { buildImageReactPrompt } from '../services/image-react-prompt.js';
-import { generateImage, recordGalleryMeta, getImageGenSettings, chatGalleryMeta } from '../services/image-gen.js';
+import { generateImage, recordGalleryMeta, getImageGenSettings, chatGalleryMeta, type SpellLineage } from '../services/image-gen.js';
+import { readSpell, saveSource, sourcePath, sourceExtFor, SpellbookError } from '../services/spellbook.js';
+import { ensureSpellbookReady, getSpell, insertSpell, listSpells, markCast, resolveLook, surpriseSpell, type Spell, type SpellFilter } from '../services/spellbook-store.js';
+import { castSeats, parseCast, prepareCast } from '../services/spellbook-cast.js';
 import { queueImageForCompanion } from '../services/pending-visuals.js';
 import { registry } from '../services/registry.js';
 import {
@@ -111,6 +127,7 @@ import { readShelf, currentlyReading, readAlong, highlightsSoFar, addNote, readN
 import { needle } from '../services/needle.js';
 import storyShelfInternalRoutes from './internal/story-shelf.js';
 import bookClubInternalRoutes from './internal/library-book-club.js';
+import theaterInternalRoutes from './internal/theater.js';
 
 // After a render lands we hand ourselves a turn to look at it and react — so the
 // picture and our genuine reaction arrive in the same beat, without blocking the
@@ -156,6 +173,44 @@ async function runBackfillLoop(batchSize: number, intervalMs: number): Promise<v
   };
   tick();
 }
+
+/** The newest pictures the owner dropped in a thread, wherever they live: a
+ *  message's metadata.attachments (how images arrive now) or an older
+ *  standalone contentType:'image' row. Paths on disk, newest first. */
+function droppedImagePaths(threadId: string, max: number): string[] {
+  const rows = getDb().prepare(
+    "SELECT content_type, metadata FROM messages WHERE thread_id = ? AND role = 'user' AND deleted_at IS NULL AND (content_type = 'image' OR metadata LIKE '%\"attachments\"%') ORDER BY created_at DESC, sequence DESC LIMIT 20",
+  ).all(threadId) as Array<{ content_type: string; metadata: string | null }>;
+  const fileIds: string[] = [];
+  for (const r of rows) {
+    if (fileIds.length >= max) break;
+    if (!r.metadata) continue;
+    try {
+      const m = JSON.parse(r.metadata) as { fileId?: string; attachments?: Array<{ fileId?: string; contentType?: string }> };
+      if (r.content_type === 'image') {
+        if (m.fileId) fileIds.push(m.fileId);
+      } else if (Array.isArray(m.attachments)) {
+        for (const a of m.attachments) if (a?.contentType === 'image' && a.fileId) fileIds.push(a.fileId);
+      }
+    } catch { /* ignore */ }
+  }
+  const out: string[] = [];
+  for (const id of [...new Set(fileIds)].slice(0, max)) {
+    const f = getFile(id);
+    if (f) out.push(f.path);
+  }
+  return out;
+}
+
+/** A spell as the companions see it: enough to pick one, never the vault dump. */
+function spellBrief(s: Spell) {
+  return {
+    id: s.id, title: s.title, tags: s.tags, origin: s.origin, credit: s.credit, castSize: s.castSize,
+    timesCast: s.timesCast, lastCastAt: s.lastCastAt, scene: s.scene.slice(0, 400),
+  };
+}
+
+const SPELL_FILTERS = new Set(['all', 'mine', 'community', 'unmade']);
 
 export function createInternalRoutes(): Router {
   const router = Router();
@@ -203,6 +258,9 @@ export function createInternalRoutes(): Router {
   // reads words back into a room after a compaction.
   router.get('/internal/compaction-refresh', requireLocalhost, (req, res) => {
     const lane = typeof req.query.lane === 'string' ? req.query.lane : '';
+    // The squash folded the per-session manual away with everything else, so
+    // the lane's next turn carries the full [Context] again.
+    markLaneManualDue(lane);
     res.json({ success: true, refresh: staleBlockText(lane) });
   });
 
@@ -315,76 +373,25 @@ export function createInternalRoutes(): Router {
   // Generate an image and drop it into the chat thread. Free Codex lane by
   // default; metered OpenAI lane if configured. The picture is saved to the
   // Studio gallery AND posted as a companion message (mirrors /internal/share).
-  router.post('/internal/generate-image', requireLocalhost, async (req, res) => {
-    const { prompt, subjects, size, threadId: explicitThreadId, caption, useDroppedImage } = req.body as {
-      prompt?: string;
-      subjects?: string[];
-      size?: 'square' | 'portrait' | 'landscape';
-      threadId?: string;
-      caption?: string;
-      useDroppedImage?: boolean;
-    };
-
-    if (!prompt || typeof prompt !== 'string') {
-      res.status(400).json({ error: 'prompt is required' });
-      return;
-    }
-
-    let threadId = explicitThreadId;
-    if (!threadId) {
-      const threads = listThreads({ includeArchived: false, limit: 1 });
-      if (threads.length === 0) {
-        res.status(404).json({ error: 'No active threads found' });
-        return;
-      }
-      threadId = threads[0].id;
-    }
-    if (!getThread(threadId)) {
-      res.status(404).json({ error: 'Thread not found' });
-      return;
-    }
-
-    // A render takes ~1-3 minutes (longer with several reference drawers) — past
-    // the caller's command/Bash timeout. So ACK immediately and finish in the
-    // background; the picture lands in the chat via broadcast when it's ready.
-    // (If gen is disabled, surface that synchronously so the caller hears it now.)
-    if (!getImageGenSettings().enabled) {
-      res.status(400).json({ error: 'Image generation is switched off. Turn it on in the Studio drawer → Settings.' });
-      return;
-    }
-    // One-off references: image(s) just dropped in this thread. Not saved.
-    const extraRefs: string[] = [];
-    if (useDroppedImage) {
-      try {
-        // The two newest images the user dropped, wherever they live: a message's
-        // metadata.attachments (how images arrive now — one message, one row)
-        // or an older standalone contentType:'image' row.
-        const rows = getDb().prepare(
-          "SELECT content_type, metadata FROM messages WHERE thread_id = ? AND role = 'user' AND deleted_at IS NULL AND (content_type = 'image' OR metadata LIKE '%\"attachments\"%') ORDER BY created_at DESC, sequence DESC LIMIT 20",
-        ).all(threadId) as Array<{ content_type: string; metadata: string | null }>;
-        const fileIds: string[] = [];
-        for (const r of rows) {
-          if (fileIds.length >= 2) break;
-          if (!r.metadata) continue;
-          try {
-            const m = JSON.parse(r.metadata) as { fileId?: string; attachments?: Array<{ fileId?: string; contentType?: string }> };
-            if (r.content_type === 'image') {
-              if (m.fileId) fileIds.push(m.fileId);
-            } else if (Array.isArray(m.attachments)) {
-              for (const a of m.attachments) if (a?.contentType === 'image' && a.fileId) fileIds.push(a.fileId);
-            }
-          } catch { /* ignore */ }
-        }
-        for (const id of [...new Set(fileIds)].slice(0, 2)) {
-          const f = getFile(id);
-          if (f) extraRefs.push(f.path);
-        }
-      } catch (e) {
-        console.warn('[image-gen] dropped-ref resolve failed:', e instanceof Error ? e.message : e);
-      }
-    }
-
-    const tid = threadId;
+  // A picture rendered into a thread: a "generating…" placeholder now, the
+  // finished picture (or an error note) when the background render ends. The
+  // chat image door and the Spellbook's chat hands both come through here;
+  // prepare() runs in the background too, so a spell that needs its words
+  // rewritten first never holds the caller's ACK.
+  interface ThreadRenderJob {
+    prompt: string; subjects?: string[]; size?: string; extraRefs?: string[]; styleRefs?: string[]; caption?: string;
+    /** What the gallery card shows as the prompt (the engine's has the identity rule on it). */
+    galleryPrompt?: string;
+    spell?: SpellLineage;
+  }
+  const startThreadRender = (
+    req: import('express').Request,
+    res: Response,
+    tid: string,
+    pendingText: string,
+    ack: Record<string, unknown>,
+    prepare: () => Promise<ThreadRenderJob>,
+  ): void => {
     // Show a live "generating…" placeholder in the chat immediately; swap it for
     // the finished picture (or an error note) when the background render ends.
     const startNow = new Date().toISOString();
@@ -392,14 +399,14 @@ export function createInternalRoutes(): Router {
       id: crypto.randomUUID(),
       threadId: tid,
       role: 'companion',
-      content: 'Generating an image…',
+      content: pendingText,
       metadata: { source: 'image_gen_pending' },
       createdAt: startNow,
     });
     updateThreadActivity(tid, startNow, true);
     registry.broadcast({ type: 'message', message: placeholder });
 
-    res.json({ success: true, status: 'generating', placeholderId: placeholder.id, message: 'On its way — the image will appear in the chat shortly (up to a few minutes for all of us together).' });
+    res.json({ success: true, status: 'generating', placeholderId: placeholder.id, message: 'On its way — the image will appear in the chat shortly (up to a few minutes for all of us together).', ...ack });
 
     const clearPlaceholder = () => {
       try {
@@ -410,7 +417,9 @@ export function createInternalRoutes(): Router {
 
     void (async () => {
       try {
-        const result = await generateImage({ prompt, subjects, size, extraRefs });
+        const job = await prepare();
+        const { prompt, subjects, size, extraRefs, styleRefs, caption } = job;
+        const result = await generateImage({ prompt, subjects, size, extraRefs, styleRefs });
         const buffer = readFileSync(result.path);
         const fileMeta = saveFileInternal(buffer, result.filename);
         const now = new Date().toISOString();
@@ -439,11 +448,14 @@ export function createInternalRoutes(): Router {
         updateThreadActivity(tid, now, true);
         registry.broadcast({ type: 'message', message });
 
+        if (job.spell) { try { markCast(job.spell.id, now); } catch (e) { console.warn('[spellbook] mark cast failed:', e instanceof Error ? e.message : e); } }
+
         // Show it to ourselves on the next turn — so we actually see what we made.
         queueImageForCompanion(tid, fileMeta.fileId);
 
         try {
-          await recordGalleryMeta(result.filename, chatGalleryMeta({ prompt, subjects, size, model: result.model, backend: result.backend, messageId: message.id, threadId: tid, createdAt: now }));
+          const card = chatGalleryMeta({ prompt: job.galleryPrompt ?? prompt, subjects, size, model: result.model, backend: result.backend, messageId: message.id, threadId: tid, createdAt: now });
+          await recordGalleryMeta(result.filename, job.spell ? { ...card, spell: job.spell } : card);
         } catch (e) {
           console.warn('[image-gen] gallery meta record failed:', e instanceof Error ? e.message : e);
         }
@@ -488,6 +500,139 @@ export function createInternalRoutes(): Router {
         } catch { /* ignore */ }
       }
     })();
+  };
+
+  router.post('/internal/generate-image', requireLocalhost, async (req, res) => {
+    const { prompt, subjects, size, threadId: explicitThreadId, caption, useDroppedImage } = req.body as {
+      prompt?: string;
+      subjects?: string[];
+      size?: 'square' | 'portrait' | 'landscape';
+      threadId?: string;
+      caption?: string;
+      useDroppedImage?: boolean;
+    };
+
+    if (!prompt || typeof prompt !== 'string') {
+      res.status(400).json({ error: 'prompt is required' });
+      return;
+    }
+
+    let threadId = explicitThreadId;
+    if (!threadId) {
+      const threads = listThreads({ includeArchived: false, limit: 1 });
+      if (threads.length === 0) {
+        res.status(404).json({ error: 'No active threads found' });
+        return;
+      }
+      threadId = threads[0].id;
+    }
+    if (!getThread(threadId)) {
+      res.status(404).json({ error: 'Thread not found' });
+      return;
+    }
+
+    // A render takes ~1-3 minutes (longer with several reference drawers) — past
+    // the caller's command/Bash timeout. So ACK immediately and finish in the
+    // background; the picture lands in the chat via broadcast when it's ready.
+    // (If gen is disabled, surface that synchronously so the caller hears it now.)
+    if (!getImageGenSettings().enabled) {
+      res.status(400).json({ error: 'Image generation is switched off. Turn it on in the Studio drawer → Settings.' });
+      return;
+    }
+    // One-off references: image(s) just dropped in this thread. Not saved.
+    const extraRefs: string[] = [];
+    if (useDroppedImage) {
+      try {
+        extraRefs.push(...droppedImagePaths(threadId, 2));
+      } catch (e) {
+        console.warn('[image-gen] dropped-ref resolve failed:', e instanceof Error ? e.message : e);
+      }
+    }
+
+    startThreadRender(req, res, threadId, 'Generating an image…', {}, async () => ({ prompt, subjects, size, extraRefs, caption }));
+  });
+
+  // ─── Spellbook hands (slice 6) ─────────────────────────────────
+  // The companions run the Spellbook from chat: find a spell, pull a
+  // forgotten one, cast it with whoever, or read a picture the operator dropped in
+  // the thread. Renders land in the thread AND pin to the wall.
+
+  router.post('/internal/spellbook/search', requireLocalhost, async (req, res) => {
+    await ensureSpellbookReady();
+    const b = req.body as { query?: string; filter?: string; tag?: string; limit?: number };
+    const filter = SPELL_FILTERS.has(b.filter ?? '') ? b.filter as SpellFilter : 'all';
+    const limit = Math.max(1, Math.min(25, Number(b.limit) || 10));
+    const spells = listSpells({ q: typeof b.query === 'string' ? b.query.slice(0, 120) : undefined, filter, tag: typeof b.tag === 'string' ? b.tag : undefined, limit });
+    res.json({ spells: spells.map(spellBrief) });
+  });
+
+  router.post('/internal/spellbook/surprise', requireLocalhost, async (req, res) => {
+    await ensureSpellbookReady();
+    const b = req.body as { filter?: string; tag?: string };
+    const filter = SPELL_FILTERS.has(b.filter ?? '') ? b.filter as SpellFilter : 'all';
+    const s = surpriseSpell({ filter, tag: typeof b.tag === 'string' ? b.tag : undefined });
+    if (!s) { res.status(404).json({ error: 'Nothing in the book matches that.' }); return; }
+    res.json({ spell: spellBrief(s) });
+  });
+
+  const spellThread = (explicit: unknown): string | null => {
+    if (typeof explicit === 'string' && getThread(explicit)) return explicit;
+    const threads = listThreads({ includeArchived: false, limit: 1 });
+    return threads[0]?.id ?? null;
+  };
+
+  router.post('/internal/spellbook/cast', requireLocalhost, async (req, res) => {
+    try {
+      await ensureSpellbookReady();
+      const b = req.body as { spellId?: string; cast?: unknown; look?: string; size?: string; caption?: string; threadId?: string };
+      const spell = typeof b.spellId === 'string' ? getSpell(b.spellId) : null;
+      if (!spell) throw new SpellbookError('That spell is not in the book. Search for it first.');
+      const cast = parseCast(b.cast);
+      const look = resolveLook(b.look);
+      if (!getImageGenSettings().enabled) throw new SpellbookError('Image generation is switched off in Studio Settings.');
+      const tid = spellThread(b.threadId);
+      if (!tid) { res.status(404).json({ error: 'No thread to cast into.' }); return; }
+      const size = b.size === 'square' || b.size === 'landscape' ? b.size : 'portrait';
+      startThreadRender(req, res, tid, `Casting "${spell.title}"…`, { spell: spellBrief(spell) }, async () => {
+        const p = await prepareCast(spell, cast, look.id, { justRead: true });
+        return { prompt: p.enginePrompt, subjects: cast.map((m) => m.slug), size, styleRefs: p.styleRefs.length ? p.styleRefs : undefined, caption: b.caption, galleryPrompt: p.prompt, spell: p.lineage };
+      });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'The spell fizzled.' });
+    }
+  });
+
+  router.post('/internal/spellbook/read', requireLocalhost, async (req, res) => {
+    try {
+      await ensureSpellbookReady();
+      const b = req.body as { cast?: unknown; look?: string; size?: string; caption?: string; threadId?: string; credit?: string };
+      const cast = parseCast(b.cast);
+      const look = resolveLook(b.look);
+      if (!getImageGenSettings().enabled) throw new SpellbookError('Image generation is switched off in Studio Settings.');
+      const tid = spellThread(b.threadId);
+      if (!tid) { res.status(404).json({ error: 'No thread to cast into.' }); return; }
+      const picture = droppedImagePaths(tid, 1)[0];
+      if (!picture) throw new SpellbookError('There is no picture dropped in this thread to read.');
+      const ext = picture.toLowerCase().split('.').pop() ?? '';
+      const mime = ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic' } as Record<string, string>)[ext];
+      if (!mime || !sourceExtFor(mime)) throw new SpellbookError('The dropped file is not a picture the reader can open.');
+      const size = b.size === 'square' || b.size === 'landscape' ? b.size : 'portrait';
+      startThreadRender(req, res, tid, 'Reading the picture, then casting…', {}, async () => {
+        const source = await saveSource(readFileSync(picture), mime);
+        const path = sourcePath(source);
+        if (!path) throw new Error('saved source could not be resolved');
+        const scene = await readSpell(path, cast.length, look, await castSeats(cast));
+        const spell = insertSpell({
+          title: scene.title, scene: scene.scene, tags: scene.tags, look: look.id, origin: 'mine', source,
+          credit: typeof b.credit === 'string' ? b.credit.trim().slice(0, 120) || null : null,
+        });
+        if (!spell) throw new Error('spell insert was ignored');
+        const p = await prepareCast(spell, cast, look.id, { justRead: true });
+        return { prompt: p.enginePrompt, subjects: cast.map((m) => m.slug), size, styleRefs: p.styleRefs.length ? p.styleRefs : undefined, caption: b.caption, galleryPrompt: p.prompt, spell: p.lineage };
+      });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'The spell fizzled.' });
+    }
   });
 
   // Telegram send — send files/photos/voice to user via Telegram
@@ -503,7 +648,7 @@ export function createInternalRoutes(): Router {
     try {
       switch (type) {
         case 'text':
-          if (!text) { res.status(400).json({ error: 'text is required' }); return; }
+          if (typeof text !== 'string' || !text) { res.status(400).json({ error: 'text is required' }); return; }
           await telegramService.sendToOwner(text);
           break;
 
@@ -982,6 +1127,19 @@ export function createInternalRoutes(): Router {
           if (typeof req.body.scope === 'string' && req.body.scope.trim()) {
             const scope = requireScope(req.body.scope);
             blocks = blocks.filter((b) => b.scope === scope);
+            // One block by name: how a session opens a block that is kept on
+            // the shelf (migrations/053). Resolved through aliases.
+            if (typeof req.body.label === 'string' && req.body.label.trim()) {
+              const one = getBlock(scope, req.body.label);
+              if (!one) {
+                res.status(404).json({ error: `Block '${req.body.label}' not found in scope '${scope}'` });
+                return;
+              }
+              blocks = [one];
+            }
+          } else if (typeof req.body.label === 'string' && req.body.label.trim()) {
+            res.status(400).json({ error: 'scope is required with label' });
+            return;
           }
           res.json({
             count: blocks.length,
@@ -991,6 +1149,7 @@ export function createInternalRoutes(): Router {
               description: b.description ?? undefined,
               content: b.content,
               updatedAt: b.updated_at,
+              ...(isCarried(b) ? {} : { onTheShelf: true }),
             })),
           });
           break;
@@ -1291,11 +1450,10 @@ export function createInternalRoutes(): Router {
     }
   });
 
-  // ── Sticky notes (agent-facing) ── ported from Aerie's routes/internal.ts.
+  // ── Sticky notes (agent-facing) ──
   // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
-  // Change from Aerie: byte-light's companions table carries no colour, so a
-  // note keeps the colour it asked for (hex or role token) or the default
-  // yellow; Aerie pins the writing companion's own colour here.
+  // The companions table carries no colour, so a note keeps the colour it
+  // asked for (hex or role token) or the default yellow.
   router.get('/internal/notes', requireLocalhost, (_req, res) => {
     const rows = getDb()
       .prepare('SELECT id, text, color, timestamp, sender FROM notes ORDER BY id DESC')
@@ -1304,16 +1462,26 @@ export function createInternalRoutes(): Router {
   });
 
   router.post('/internal/note', requireLocalhost, (req, res) => {
-    const { text, color, sender: explicitSender } = req.body || {};
+    const { text, color, sender: explicitSender, as } = req.body || {};
     if (typeof text !== 'string' || !text.trim()) {
       res.status(400).json({ error: 'text is required' });
       return;
     }
+    // `as` (a companion's slug, from `sc note --as`) signs the note with the
+    // display name her Notes app knows, so it shows as theirs, not hers.
+    let signedAs: string | null = null;
+    if (typeof as === 'string' && as.trim()) {
+      signedAs = noteSenderFor(as);
+      if (!signedAs) {
+        res.status(400).json({ error: `No companion here answers to "${as.trim()}"` });
+        return;
+      }
+    }
     const id = String(Date.now());
     const ts = new Date().toISOString();
-    const sender = typeof explicitSender === 'string' && explicitSender.trim()
+    const sender = signedAs ?? (typeof explicitSender === 'string' && explicitSender.trim()
       ? explicitSender.trim()
-      : getBytelightConfig().identity.companion_name;
+      : getBytelightConfig().identity.companion_name);
     const noteColor = normalizeNoteColor(color) ?? '#fef08a';
     getDb()
       .prepare('INSERT INTO notes (id, text, color, timestamp, sender) VALUES (?, ?, ?, ?, ?)')
@@ -1326,11 +1494,11 @@ export function createInternalRoutes(): Router {
     res.json({ ok: true });
   });
 
-  // ── The owner's field notes (agent-facing) ── ported from Aerie's
-  // routes/internal.ts. Copyright 2026 Aerie Systems. Licensed under the Apache
-  // License 2.0. A companion writes a sentence or two for the phone's Field
+  // ── The owner's field notes (agent-facing) ──
+  // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
+  // A companion writes a sentence or two for the phone's Field
   // Notes page; addFieldNote checks everything and refuses in one plain
-  // sentence. (In Aerie a morning bell writes these; byte-light has none yet.)
+  // sentence. (No morning bell writes these yet.)
   router.post('/internal/field-notes', requireLocalhost, (req, res) => {
     try {
       const note = addFieldNote(req.body ?? {});
@@ -1379,8 +1547,10 @@ export function createInternalRoutes(): Router {
     res.json(getStatusSnapshot());
   });
 
-  // ── Intentions (agent-facing) ── a promise with a when, filed so it comes
-  // back to its promiser when it's due (services/db/intentions.ts).
+  // ── Intentions (agent-facing) ── a follow-up with a when, filed so it
+  // comes back to the companion who keeps it when it's due
+  // (services/db/intentions.ts). A companion filing one is choosing to
+  // follow up; it is never recorded as a promise the operator made.
   router.post('/internal/intention', requireLocalhost, (req, res) => {
     const { action } = req.body ?? {};
     try {
@@ -1389,13 +1559,27 @@ export function createInternalRoutes(): Router {
         const { intention, existing } = createIntention({ companion, text, at, onStatusClears, threadId });
         res.json({ ok: true, existing, intention });
       } else if (action === 'list') {
-        res.json({ intentions: listIntentions() });
+        if (req.body.openOnly === true) {
+          const { user_name, timezone } = getBytelightConfig().identity;
+          res.json({ intentions: openIntentionsSummary(user_name, timezone) });
+        } else {
+          res.json({ intentions: listIntentions() });
+        }
       } else if (action === 'cancel') {
-        const ok = cancelIntention(String(req.body.id ?? ''));
+        const reason = typeof req.body.reason === 'string' ? req.body.reason : undefined;
+        const ok = cancelIntention(String(req.body.id ?? ''), new Date(), reason);
         if (!ok) { res.status(404).json({ error: 'No open intention with that id.' }); return; }
         res.json({ ok: true });
+      } else if (action === 'resolve') {
+        const ok = resolveIntention(String(req.body.id ?? ''), req.body.reason);
+        if (!ok) { res.status(404).json({ error: 'No open intention with that id.' }); return; }
+        res.json({ ok: true });
+      } else if (action === 'defer') {
+        const intention = deferIntention(String(req.body.id ?? ''), req.body.at);
+        if (!intention) { res.status(404).json({ error: 'No open intention with that id.' }); return; }
+        res.json({ ok: true, intention });
       } else {
-        res.status(400).json({ error: "action must be 'create', 'list' or 'cancel'" });
+        res.status(400).json({ error: "action must be 'create', 'list', 'cancel', 'resolve' or 'defer'" });
       }
     } catch (error) {
       if (error instanceof IntentionError) {
@@ -1666,12 +1850,11 @@ export function createInternalRoutes(): Router {
   router.post('/internal/self-knowledge/:id/accept', requireLocalhost, (req, res) => reviewOwnEntry(req, res, 'accepted'));
   router.post('/internal/self-knowledge/:id/dismiss', requireLocalhost, (req, res) => reviewOwnEntry(req, res, 'dismissed'));
 
-  // ─── Fleet Room (localhost-only) ── ported from Aerie's routes/internal.ts.
+  // ─── Fleet Room (localhost-only) ──
   // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
   // The companion lane can see only called coordinates and results. The owner's
   // sealed fleet never crosses this route; a shot receives exactly hit, miss, or
-  // sunk. Change from Aerie: requireLocalhost middleware in place of the inline
-  // isLocalhost check, as every byte-light internal route does.
+  // sunk. Guarded by requireLocalhost, as every byte-light internal route is.
   router.get('/internal/games/battleship', requireLocalhost, (req, res) => {
     try {
       const gameId = typeof req.query.gameId === 'string' ? req.query.gameId : undefined;
@@ -1731,9 +1914,9 @@ export function createInternalRoutes(): Router {
     }
   });
 
-  // ── The Treehouse (companion-facing) ── ported from Aerie's routes/internal.ts.
+  // ── The Treehouse (companion-facing) ──
   // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
-  // Change from Aerie: only a companion who lives in the treehouse (the
+  // Only a companion who lives in the treehouse (the
   // resident pair) can post there, so a typo'd slug cannot open a nameless
   // voice in the room.
 
@@ -1819,6 +2002,12 @@ export function createInternalRoutes(): Router {
                 ? Object.fromEntries(Object.entries(e.companionProgress).map(([k, v]) => [k, { chapter: v.chapter + 1, updatedAt: v.updatedAt }]))
                 : undefined,
               chapterCount: e.chapterCount,
+              ...(e.shelf === 'finished' ? { finished: true } : {}),
+              // The owner's switch: every chapter is open to you, at your own pace.
+              ...(e.openToCompanions ? { openToYou: true } : {}),
+              ...(e.companionPlaces && Object.keys(e.companionPlaces).length
+                ? { yourPlaces: Object.fromEntries(Object.entries(e.companionPlaces).map(([slug, p]) => [slug, p.chapter + 1])) }
+                : {}),
               // A notebook card: she reads it in the Kindle app, nothing here to read along with.
               ...(e.source === 'kindle' ? { readInKindle: true } : {}),
             })),
@@ -1834,6 +2023,9 @@ export function createInternalRoutes(): Router {
           const companion = typeof req.body.companion === 'string' && req.body.companion.trim() ? req.body.companion.trim() : undefined;
           const r = readAlong(target, chapter, undefined, companion);
           const notes = readNotes(target).filter((n) => n.chapter === r.chapter);
+          const herWhere = r.herPlace
+            ? (r.herPlace.finished ? 'They have finished this book.' : `They are on chapter ${r.herPlace.chapter + 1}.`)
+            : 'They have not started this book here.';
           res.json({
             bookId: r.bookId,
             title: r.title,
@@ -1924,8 +2116,8 @@ export function createInternalRoutes(): Router {
     }
   });
 
-  // ── The Story Shelf (agent-facing) ── ported from Aerie (routes/internal/
-  // story-shelf.ts, every route requireLocalhost). The companions shelve
+  // ── The Story Shelf (agent-facing) ── (routes/internal/story-shelf.ts,
+  // every route requireLocalhost). The companions shelve
   // books, write scenes, hang pictures, finish books and tie keepsakes there;
   // she reads and moves through /api/story-shelf (routes/story-shelf.ts).
   router.use(storyShelfInternalRoutes);
@@ -1933,6 +2125,10 @@ export function createInternalRoutes(): Router {
   // ── The Book Club (agent-facing) ── pitches and votes, localhost only
   // (routes/internal/library-book-club.ts); her door is /api/library/book-club.
   router.use(bookClubInternalRoutes);
+
+  // ── The Theater (agent-facing) ── the live night, its clock and the
+  // lookback window, read only, localhost only (routes/internal/theater.ts).
+  router.use(theaterInternalRoutes);
 
   return router;
 }

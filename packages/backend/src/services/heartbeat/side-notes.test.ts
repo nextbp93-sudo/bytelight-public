@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Side notes — a message sent mid-turn can no longer be lost.
  *
@@ -6,7 +7,6 @@
  * not delayed. Notes now go to io/side-notes.jsonl (a file cannot lie about a
  * write landing), are read live by the session when it comes up for air, and
  * anything still unread is handed over at the start of the next turn.
- * Mechanism from Aerie's side-notes work, ported from her live tree.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

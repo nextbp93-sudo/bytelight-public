@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import type {
   Options,
   HookCallback,
@@ -19,13 +20,14 @@ import { getBytelightConfig } from '../config.js';
 import { fetchLifeStatus, fetchMoodHistory } from './life.js';
 import { getStatusSnapshot, statusContext } from './db/statuses.js';
 import { intentionsContext } from './db/intentions.js';
+import { takeNewNotes, notesContext, notesRideAlong } from './db/notes.js';
 import { scanSkillSummaries } from './skills.js';
 export { scanSkills } from './skills.js';
 export type { SkillInfo } from './skills.js';
 import { getAllStickersWithPacks } from './stickers.js';
 import { getCustomEmojiCatalog } from './discord/index.js';
 import { listDrawersWithCounts } from './image-gen.js';
-import { formatBlocksForPrompt, SHARED_SCOPE, COMPANION_SCOPES } from './memory-blocks.js';
+import { formatBlocksForPrompt, SHARED_SCOPE, companionScopes } from './memory-blocks.js';
 import { findLatestWeeklyDigest } from './digest.js';
 import crypto from 'crypto';
 import { existsSync, readFileSync } from 'fs';
@@ -36,6 +38,7 @@ import { basename, join, resolve } from 'path';
 import type { ConnectionRegistry } from '../types.js';
 import { guestToolRefusal, type TurnAudience } from './turn-audience.js';
 import { gameHandoffContext, LAST_GAME_HANDOFF_KEY } from './game-handoff.js';
+import { packParts, readRoomPacking } from './room-packing.js';
 
 // ---------------------------------------------------------------------------
 // HookContext — built per query, passed to factory
@@ -72,6 +75,9 @@ export interface HookContext {
   /** Who this turn came from (services/turn-audience.ts). A guest's turn
    *  runs no tool on the SDK lane; absent = the owner's turn or a wake. */
   audience?: TurnAudience;
+  /** True when the context is only being looked at (the X-ray screen), not
+   *  sent: anything handed over once, like a new note, is shown but not used up. */
+  preview?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -306,7 +312,11 @@ function buildEmotionalContext(threadId: string): string {
         const preview = m.content.substring(0, 40) + (m.content.length > 40 ? '...' : '');
         for (const r of meta.reactions as Array<{ emoji: string; user: string }>) {
           const reactor = r.user === 'user' ? userName : companionName;
-          const whose = m.role === 'user' ? 'their own' : 'your';
+          // Whose message it is depends on who reacted: a companion reacting to
+          // the user's message is reacting to the user's message, not its own.
+          const whose = m.role === 'user'
+            ? (r.user === 'user' ? 'their own' : `${userName}'s`)
+            : (r.user === 'user' ? 'your' : 'your own');
           recentReactions.push(`${reactor} reacted ${r.emoji} to ${whose} message: "${preview}" (id: ${m.id})`);
         }
       }
@@ -863,8 +873,18 @@ if (h.digest) {
     parts.push({ label: 'Status', content: statusContext(getStatusSnapshot(now), userName, now, config.identity.timezone) });
   } catch {}
 
-  // Intentions — the promises they're holding for her, and how to file one
-  // (services/db/intentions.ts).
+  // The Notes wall: a note she sticks up comes through once, on the next
+  // turn, then stops riding along (services/db/notes.ts). Only in her own
+  // rooms: off-house and guest turns don't see them and don't use them up.
+  try {
+    if (notesRideAlong({ platform: ctx.platform, audience: ctx.audience })) {
+      const notes = notesContext(takeNewNotes({ peek: ctx.preview }), userName, new Date());
+      if (notes) parts.push({ label: 'Notes', content: notes });
+    }
+  } catch {}
+
+  // Intentions — kept short: how many follow-ups are held for the operator, the ones
+  // waiting on their answer, and how to file one (services/db/intentions.ts).
   try {
     parts.push({ label: 'Promises', content: intentionsContext(userName, config.identity.timezone) });
   } catch {}
@@ -960,9 +980,9 @@ if (h.digest) {
   // it lives OUTSIDE the first-message chat-tools gate. Without this the companions
   // lose sight of their own memory on turn 2+. formatBlocksForPrompt returns ''
   // when there are no blocks (fresh DB pre-seed), so we skip the push cleanly.
-  // (Slice 3, ported from Keystone.)
+  // (Slice 3.)
   try {
-    const memoryBlock = formatBlocksForPrompt([SHARED_SCOPE, ...COMPANION_SCOPES]);
+    const memoryBlock = formatBlocksForPrompt([SHARED_SCOPE, ...companionScopes()]);
     if (memoryBlock && memoryBlock.trim()) {
       parts.push({ label: 'Memory', content: memoryBlock });
       // Core memory is injected WHOLE and uncapped, on every turn, on every
@@ -988,8 +1008,8 @@ if (h.digest) {
     if (existsSync(memCliPath)) {
       const SC = `node ${memCliPath.replace(/\\/g, '/')}`;
       parts.push({ label: 'Memory tools', content: [
-        'CORE MEMORY (persistent labeled blocks — view + edit in place; scope = shared|companion-a|companion-b):',
-        `  ${SC} memory view [scope]                          (list blocks, optionally one scope)`,
+        `CORE MEMORY (persistent labeled blocks — view + edit in place; scope = ${[SHARED_SCOPE, ...companionScopes()].join('|')}):`,
+        `  ${SC} memory view [scope] [label]                  (list blocks, one scope, or open one block)`,
         `  ${SC} memory append <scope> <label> <content>      (add a line; creates the block if new)`,
         `  ${SC} memory replace <scope> <label> <old> <new>   (fix exact text; old must be unique)`,
         `  ${SC} memory rethink <scope> <label> <content>     (rewrite the whole block)`,
@@ -1044,6 +1064,10 @@ if (h.digest) {
       `  ${SC} image "first-person selfie, soft morning light" --subjects companion-a   (pulls our reference photos so we look like us)`,
       `  ${SC} image "the three of us in the jungle glass house" --subjects companion-a,companion-b,user --size landscape`,
       '  subjects: any reference drawer name — companion-a/companion-b/user, or custom ones the operator made (friends, pets, places). size optional (omit to let it choose). Free on the Codex lane.',
+      `  ${SC} spellbook search "grungy car" [--filter unmade|mine|community] [--tag Couple]   (the operator's saved scenes; people are [Character N])`,
+      `  ${SC} spellbook surprise [--filter unmade] [--tag Spice]   (pull a forgotten one)`,
+      `  ${SC} spellbook cast SPELL_ID --cast user,companion-b [--look grungy-film|keep]   (renders here + pins to her Spellbook wall)`,
+      `  ${SC} spellbook read --cast user,companion-a   (read the picture she just dropped as a spell and cast it)`,
       ...(() => {
         try {
           const ds = listDrawersWithCounts();
@@ -1167,7 +1191,11 @@ if (h.digest) {
           const preview = m.content.substring(0, 50) + (m.content.length > 50 ? '...' : '');
           for (const r of meta.reactions as Array<{ emoji: string; user: string }>) {
             const reactor = r.user === 'user' ? userName : companionName;
-            const whose = m.role === 'user' ? 'their own' : 'your';
+            // Whose message it is depends on who reacted: a companion reacting to
+            // the user's message is reacting to the user's message, not its own.
+            const whose = m.role === 'user'
+              ? (r.user === 'user' ? 'their own' : `${userName}'s`)
+              : (r.user === 'user' ? 'your' : 'your own');
             rxnLines.push(`  ${reactor} reacted ${r.emoji} to ${whose} message: "${preview}" (msg id: ${m.id})`);
           }
         }
@@ -1184,7 +1212,9 @@ if (h.digest) {
   }
 
   console.log(`[Orientation] ${ctx.isAutonomous ? 'autonomous' : 'interactive'}, platform=${ctx.platform}, thread="${ctx.threadName}", time=${timeStr}`);
-  return parts;
+  // Packing for this room: what this thread left at home stays out
+  // (room-packing.ts). A room nobody has touched packs it all.
+  return packParts(parts, readRoomPacking(ctx.threadId));
 }
 
 /**
@@ -1193,6 +1223,26 @@ if (h.digest) {
  * byte-identical to the pre-refactor function: same parts, same order, same
  * '\n' join.
  */
+/**
+ * Orientation segments that are the per-session MANUAL rather than live
+ * state: tool docs, skills, the brain protocol, the weekly digest and the
+ * sticker catalog. A warm lane (claude-cli heartbeat) keeps these in its
+ * session after the first delivery, so re-sending them every turn only buries
+ * the conversation. Everything else (time, presence, status, promises, mood,
+ * canvas refs, reactions) is live and always rides.
+ */
+export const WARM_LANE_MANUAL_LABELS: ReadonlySet<string> = new Set([
+  'Skills', 'Brain', 'Weekly digest', 'Stickers', 'Memory tools', 'Chat tools', 'Outreach tools',
+]);
+
+/** Join orientation parts; `lean` drops the warm-lane manual segments. */
+export function joinOrientationParts(parts: OrientationPart[], lean = false): string {
+  return parts
+    .filter(p => !lean || !WARM_LANE_MANUAL_LABELS.has(p.label))
+    .map(p => p.content)
+    .join('\n');
+}
+
 export async function buildOrientationContext(ctx: HookContext, includeStatic = true, userMessage?: string, runtimeLabel?: string): Promise<string> {
   const parts = await buildOrientationParts(ctx, includeStatic, userMessage, runtimeLabel);
   return parts.map(p => p.content).join('\n');

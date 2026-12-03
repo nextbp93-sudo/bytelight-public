@@ -127,16 +127,17 @@ npm install
 node scripts/setup.mjs    # Interactive setup wizard
 ```
 
-The wizard creates your `resonant.yaml`, `CLAUDE.md`, prompts, and `.mcp.json`.
+The wizard creates your `bytelight.yaml`, `CLAUDE.md`, prompts, and `.mcp.json`.
 
 ### Important Config for VPS
 
-Edit `resonant.yaml` and make sure:
+Edit `bytelight.yaml` and make sure:
 
 ```yaml
 server:
   host: "127.0.0.1"    # Keep localhost — tunnel handles external access
   port: 3002
+  internal_port: 3012  # Loopback-only door for the companions' tools — never point a tunnel or proxy here
 
 agent:
   cwd: "/root/resonant"  # Or wherever you cloned it — absolute path
@@ -221,7 +222,7 @@ EOF
 # Add DNS record
 cloudflared tunnel route dns resonant companion.yourdomain.com
 
-# Add the domain to CORS in resonant.yaml:
+# Add the domain to CORS in bytelight.yaml:
 # cors:
 #   origins:
 #     - "https://companion.yourdomain.com"
@@ -236,33 +237,33 @@ cloudflared tunnel run resonant
 cloudflared service install
 ```
 
-### Option B: private mesh VPN (Private Access)
+### Option B: Tailscale (Private Access)
 
-No domain needed. Access from any device on your private mesh VPN network.
+No domain needed. Access from any device on your Tailscale network.
 
 ```bash
-# Install private mesh VPN
-curl -fsSL https://example.com/vpn-install.sh | sh
-vpn-tool up
+# Install Tailscale
+curl -fsSL https://tailscale.com/install.sh | sh
+tailscale up
 
-# Get your private mesh VPN IP
-vpn-tool ip -4
+# Get your Tailscale IP
+tailscale ip -4
 
-# Update resonant.yaml
+# Update bytelight.yaml
 # server:
 #   host: "0.0.0.0"
 # auth:
 #   password: "set-a-password"
 ```
 
-Access at `http://YOUR_PRIVATE_VPN_IP:3002` from any private mesh VPN device.
+Access at `http://YOUR_TAILSCALE_IP:3002` from any Tailscale device.
 
 ### Option C: Direct IP (Not Recommended)
 
 Only for testing. No HTTPS.
 
 ```bash
-# Update resonant.yaml
+# Update bytelight.yaml
 # server:
 #   host: "0.0.0.0"
 # auth:
@@ -311,7 +312,10 @@ pm2 monit    # Live CPU/memory monitor
 
 ```bash
 cp /root/resonant/data/resonant.db /root/resonant-backup-$(date +%Y%m%d).db
+cp ~/.config/bytelight/secrets.key /root/secrets-key-backup-$(date +%Y%m%d)
 ```
+
+The saved keys in the database are sealed under `~/.config/bytelight/secrets.key`; keep a copy of that file with the database backup, or a restore elsewhere comes back with every saved key unset.
 
 ## Troubleshooting
 
@@ -358,7 +362,7 @@ Codex's configured writable workspace.
 
 Check the Content Security Policy. Your domain must be in the CSP `connect-src` directive. This is set in `packages/backend/src/server.ts` — look for `connectSrc`. Add your domain as `wss://yourdomain.com`, rebuild, restart.
 
-Also check CORS origins in `packages/backend/src/services/ws.ts` and `resonant.yaml`.
+Also check CORS origins in `packages/backend/src/services/ws.ts` and `bytelight.yaml`.
 
 ### Out of memory
 
@@ -403,8 +407,8 @@ cloudflared tunnel run resonant
 
 ## Security Checklist
 
-- [ ] Set a strong password in `resonant.yaml` (`auth.password`)
-- [ ] Use HTTPS (Cloudflare Tunnel or private mesh VPN) — never expose HTTP directly
+- [ ] Set a strong password in `bytelight.yaml` (`auth.password`)
+- [ ] Use HTTPS (Cloudflare Tunnel or Tailscale) — never expose HTTP directly
 - [ ] File permissions: `chmod 600` on `.env`, `.bashrc`, `.claude.json`, `ecosystem.config.cjs`
 - [ ] Keep Node.js updated: `apt update && apt upgrade`
 - [ ] The OAuth token is as powerful as your Claude Code login — treat it like a password

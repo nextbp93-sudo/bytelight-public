@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -12,7 +13,6 @@ import { fileURLToPath } from 'node:url';
 //
 // The 2026-09-02 audit read all 17 declarations and found every one guarded.
 // This assertion is so that stays true by something other than habit.
-// (Aerie's a3c346ae is the same idea for her internal router.)
 
 const ROUTES_DIR = dirname(fileURLToPath(import.meta.url));
 

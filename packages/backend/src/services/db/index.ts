@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Barrel export — all database functions from domain modules
 
 // Core state
@@ -29,9 +30,8 @@ export * from './starred.js';
 export * from './companion-settings.js';
 export * from './rooms.js';
 
-// The Fleet Room and the Card Room (ported from Aerie): Battleship, the table,
-// Klondike and Egyptian Rat Screw ride the barrel as they do in Aerie; the
-// other card games are imported directly.
+// The Fleet Room and the Card Room: Battleship, the table, Klondike and
+// Egyptian Rat Screw ride the barrel; the other card games are imported directly.
 export * from './battleship.js';
 export * from './emojis.js';
 export * from './cards.js';

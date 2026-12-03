@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Image generation — the house's own hands.
  *
@@ -12,7 +13,10 @@
  * drawer of reference images under data/image-refs/<subject>/. Those files are
  * passed to the model so we stay looking like ourselves shot to shot.
  *
- * The whole feature remains opt-in through Studio settings.
+ * On by default, so a new companion can make a picture: the default backend
+ * is the Codex subscription (no key, no per-picture cost), and the metered
+ * OpenAI backend only works once its own key is set. Studio settings can
+ * still switch it off.
  */
 
 import { spawn } from 'child_process';
@@ -21,9 +25,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { homedir } from 'os';
 import crypto from 'crypto';
-import { PROJECT_ROOT } from '../config.js';
+import { PROJECT_ROOT, getBytelightConfig } from '../config.js';
+import { residents } from './residents.js';
 import { getConfig, setConfig, getConfigBool, getConfigNumber, getDb } from './db.js';
 import { errMessage } from '../util/errors.js';
+import { MAX_STYLE_REFS, styleReferenceBlock, styleReferencePathBlock } from './style-reference.js';
+import { catalogModes, getOpenArtCatalog, pickOpenArtMode } from './openart-catalog.js';
 
 /** Engine tag recorded on usage_events for image generations. */
 export const IMAGE_GEN_ENGINE = 'image-gen';
@@ -34,11 +41,19 @@ export type Subject = string;
 
 export interface Drawer { slug: string; label: string; isDefault: boolean; emoji?: string; }
 
-const DEFAULT_DRAWERS: ReadonlyArray<{ slug: string; label: string }> = [
-  { slug: 'companion-a', label: 'Companion A' },
-  { slug: 'companion-b', label: 'Companion B' },
-  { slug: 'user', label: 'You' },
-];
+/**
+ * The built-in reference drawers (Phase 1.3): one per resident, in roster
+ * order, then the owner's own (named from identity.user_name). Read per call
+ * so a house that gains or loses a resident sees its drawers follow.
+ */
+function defaultDrawers(): Array<{ slug: string; label: string }> {
+  const drawers = residents().map((r) => ({ slug: sanitizeSlug(r.id), label: r.name }));
+  let owner = '';
+  try { owner = getBytelightConfig().identity.user_name?.trim() ?? ''; } catch { /* config not loaded */ }
+  const ownerSlug = owner ? slugifyDrawer(owner) : '';
+  if (ownerSlug && !drawers.some((d) => d.slug === ownerSlug)) drawers.push({ slug: ownerSlug, label: owner });
+  return drawers.filter((d) => d.slug);
+}
 
 const DATA_DIR = join(PROJECT_ROOT, 'data');
 export const REFS_DIR = join(DATA_DIR, 'image-refs');
@@ -101,7 +116,7 @@ export function getImageGenSettings(): ImageGenSettings {
   const quality = (getConfig('image_gen.quality') as Quality) || 'auto';
   const antigravityModel = (getConfig('image_gen.antigravity_model') as AntigravityModel) || DEFAULT_ANTIGRAVITY_MODEL;
   return {
-    enabled: getConfigBool('image_gen.enabled', false),
+    enabled: getConfigBool('image_gen.enabled', true),
     backend: ['codex', 'openai', 'cloudflare', 'antigravity', 'openart'].includes(backend) ? backend as ImageGenSettings['backend'] : 'codex',
     size: SIZE_MAP[size] ? size : 'square',
     quality: VALID_QUALITY.includes(quality) ? quality : 'auto',
@@ -176,9 +191,10 @@ function cleanEmoji(e: string | undefined): string | undefined {
 }
 
 export function listDrawers(): Drawer[] {
-  const defaults = DEFAULT_DRAWERS.map((d) => ({ ...d, isDefault: true }));
+  const builtIn = defaultDrawers();
+  const defaults = builtIn.map((d) => ({ ...d, isDefault: true }));
   const customs = customDrawers()
-    .filter((d) => !DEFAULT_DRAWERS.some((x) => x.slug === d.slug))
+    .filter((d) => !builtIn.some((x) => x.slug === d.slug))
     .map((d) => ({ ...d, isDefault: false }));
   return [...defaults, ...customs];
 }
@@ -218,7 +234,7 @@ export function createDrawer(label: string, emoji?: string): Drawer {
 
 export function renameDrawer(slug: string, label: string, emoji?: string): Drawer {
   const s = sanitizeSlug(slug);
-  if (DEFAULT_DRAWERS.some((d) => d.slug === s)) throw new ImageGenError('The default drawers cannot be renamed.');
+  if (defaultDrawers().some((d) => d.slug === s)) throw new ImageGenError('The default drawers cannot be renamed.');
   const trimmed = String(label || '').trim();
   if (!trimmed) throw new ImageGenError('A name is required.');
   const e = cleanEmoji(emoji);
@@ -232,7 +248,7 @@ export function renameDrawer(slug: string, label: string, emoji?: string): Drawe
 
 export async function deleteDrawer(slug: string): Promise<boolean> {
   const s = sanitizeSlug(slug);
-  if (DEFAULT_DRAWERS.some((d) => d.slug === s)) throw new ImageGenError('The default drawers cannot be deleted.');
+  if (defaultDrawers().some((d) => d.slug === s)) throw new ImageGenError('The default drawers cannot be deleted.');
   const customs = customDrawers();
   const next = customs.filter((d) => d.slug !== s);
   if (next.length === customs.length) return false;
@@ -307,6 +323,30 @@ export interface GalleryMeta {
   folderId?: string;
   aspectRatio?: string;
   references?: string[];
+  /** Set when the picture was cast from the Spellbook. */
+  spell?: SpellLineage;
+  /** Studio Create: what she typed, and the look she picked (look id). */
+  sourcePrompt?: string;
+  styleId?: string;
+}
+
+/** Where a Spellbook picture came from: the dropped picture, the scene the
+ *  reader wrote (cast still as [Character N] tokens), who was cast, the look. */
+export interface SpellLineage {
+  id: string;
+  title: string;
+  scene: string;
+  cast: string[];
+  look: string;
+  tags: string[];
+  source?: string;
+  credit?: string;
+  link?: string;
+  /** True when the scene was fitted to this exact cast (parts and wardrobe),
+   *  so the same cast can reuse it without asking Codex again. */
+  fitted?: boolean;
+  /** Setting / prop drawers sent beside the cast (not seats). */
+  settings?: string[];
 }
 
 /** Pixel size a requested picture size maps to. Shared by the Studio tab
@@ -391,6 +431,22 @@ export async function getGalleryMeta(filename: string): Promise<GalleryMeta | nu
   return idx[basename(filename)] ?? null;
 }
 
+/** Every Spellbook render in the gallery, grouped by the spell it was cast
+ *  from (GalleryMeta.spell.id), newest first. Reads the index only. */
+export async function spellRenders(): Promise<Map<string, Array<{ filename: string; createdAt: string; cast: string[]; prompt?: string; spell: SpellLineage }>>> {
+  const idx = await readGalleryIndex();
+  const out = new Map<string, Array<{ filename: string; createdAt: string; cast: string[]; prompt?: string; spell: SpellLineage }>>();
+  for (const [filename, meta] of Object.entries(idx)) {
+    const sp = meta.spell;
+    if (!sp?.id || !existsSync(join(GALLERY_DIR, filename))) continue;
+    const list = out.get(sp.id) ?? [];
+    list.push({ filename, createdAt: meta.createdAt ?? '', cast: sp.cast ?? [], prompt: meta.prompt, spell: sp });
+    out.set(sp.id, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return out;
+}
+
 export async function recordGalleryMeta(filename: string, meta: GalleryMeta): Promise<void> {
   console.log(`[recordGalleryMeta] ${filename}: prompt=${meta.prompt?.slice(0, 50) || 'NONE'}`);
   await withGalleryIndexLock(async () => {
@@ -415,6 +471,9 @@ export interface GalleryItem {
   folderId?: string;
   aspectRatio?: string;
   references?: string[];
+  spell?: SpellLineage;
+  sourcePrompt?: string;
+  styleId?: string;
 }
 
 export async function listGallery(limit = 2000): Promise<GalleryItem[]> {
@@ -444,6 +503,9 @@ export async function listGallery(limit = 2000): Promise<GalleryItem[]> {
         folderId: meta.folderId,
         aspectRatio: meta.aspectRatio,
         references: meta.references,
+        spell: meta.spell,
+        sourcePrompt: meta.sourcePrompt,
+        styleId: meta.styleId,
       };
     }),
   );
@@ -472,6 +534,9 @@ export interface GenerateInput {
   customHeight?: number;
   extraRefs?: string[];
   oneOffRefs?: string[];
+  /** A look's style pictures (absolute paths). Attached after the likeness
+   *  pictures and labelled as style only (services/style-reference.ts). */
+  styleRefs?: string[];
   backend?: string;
   codexModel?: string;
   openaiModel?: string;
@@ -479,7 +544,27 @@ export interface GenerateInput {
   agyModel?: string;
   openartModel?: string;
   openartMedia?: 'image' | 'video';
+  /** An explicit OpenArt mode ask (Animate this = image2video). Used when the
+   *  model offers it; otherwise the mode is picked from what it offers. */
+  openartMode?: string;
+  /** Gallery filenames used as references, first in line (Animate this: the
+   *  picture becomes the start frame). */
+  galleryRefs?: string[];
+  /** A world / background picture: one reference drawer (its first picture)
+   *  or one staged one-off upload. Sent as its own labelled reference.
+   *  Older phones send this; newer ones send `settings`. */
+  world?: SettingPick;
+  /** Settings and props (a place, a car, a room): each one reference drawer
+   *  (its first picture) or one staged upload. Sent labelled as settings,
+   *  never as people. Capped at MAX_SETTINGS. */
+  settings?: SettingPick[];
 }
+
+/** One setting / prop picture: a reference drawer or a staged upload. */
+export interface SettingPick { drawer?: string; oneOffRef?: string }
+
+/** Most settings / props one render carries. */
+export const MAX_SETTINGS = 3;
 
 export interface GenerateResult {
   filename: string;
@@ -489,6 +574,8 @@ export interface GenerateResult {
   mediaType?: 'image' | 'video';
   durationMs: number;
   costUsd: number;
+  /** Plain-words notes about what was adjusted (references trimmed, etc.). */
+  notes?: string[];
 }
 
 export class ImageGenError extends Error {}
@@ -510,30 +597,161 @@ function resolveSize(input: GenerateInput): { guidance: string; apiSize: string 
 
 const MAX_REFS_PER_SUBJECT = 2;
 
+/** A reference picture plus the words it is sent under. */
+export interface LabeledRef {
+  path: string;
+  label: string;
+  role: 'start' | 'subject' | 'extra' | 'world';
+  /** For a person: which of their pictures this is (0 = their first). Under a
+   *  model's limit each person keeps their first picture before any setting. */
+  seq?: number;
+}
+
+function findDrawer(raw: string) {
+  const name = String(raw).toLowerCase().trim();
+  const slug = sanitizeSlug(name);
+  return listDrawers().find(
+    (d) => d.slug === slug || d.label.toLowerCase() === name || slugifyDrawer(d.label) === slug,
+  );
+}
+
 async function resolveSubjectRefs(
   subjects: string[] | undefined,
   maxPerSubject = MAX_REFS_PER_SUBJECT,
-): Promise<string[]> {
+): Promise<LabeledRef[]> {
   if (!subjects || subjects.length === 0) return [];
-  const drawers = listDrawers();
-  const out: string[] = [];
+  const out: LabeledRef[] = [];
   for (const raw of subjects) {
-    const name = String(raw).toLowerCase().trim();
-    const slug = sanitizeSlug(name);
-    const match = drawers.find(
-      (d) => d.slug === slug || d.label.toLowerCase() === name || slugifyDrawer(d.label) === slug,
-    );
+    const match = findDrawer(raw);
     if (!match) continue;
-    out.push(...(await referencePaths(match.slug)).slice(0, maxPerSubject));
+    const paths = (await referencePaths(match.slug)).slice(0, maxPerSubject);
+    paths.forEach((path, i) => out.push({ path, label: i === 0 ? match.label : `${match.label} (${i + 1})`, role: 'subject', seq: i }));
   }
   return out;
 }
 
-async function resolveAllRefs(input: GenerateInput, maxPerSubject = MAX_REFS_PER_SUBJECT): Promise<string[]> {
+/** Gallery pictures named as references (images only), in order. */
+function resolveGalleryRefs(names: string[] | undefined): LabeledRef[] {
+  return (names ?? []).slice(0, 2)
+    .map((name) => join(GALLERY_DIR, basename(String(name))))
+    .filter((p) => IMAGE_EXTS.has(extname(p).toLowerCase()) && existsSync(p))
+    .map((path, i) => ({ path, label: i === 0 ? 'start frame' : 'reference picture', role: 'start' as const }));
+}
+
+/** The words a setting picture is sent under: setting, never a person. */
+export function settingLabel(index: number, count: number): string {
+  return count > 1 ? `background setting or prop ${index + 1}` : 'background setting or prop';
+}
+
+/** Every setting pick for a render, in order: the new `settings` list, then
+ *  an old single `world`, de-duplicated and capped at MAX_SETTINGS. */
+export function settingPicks(input: Pick<GenerateInput, 'settings' | 'world'>): SettingPick[] {
+  const out: SettingPick[] = [];
+  const seen = new Set<string>();
+  for (const pick of [...(input.settings ?? []), ...(input.world ? [input.world] : [])]) {
+    if (!pick || typeof pick !== 'object') continue;
+    const key = pick.oneOffRef ? `u:${pick.oneOffRef}` : pick.drawer ? `d:${pick.drawer}` : '';
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(pick);
+  }
+  return out.slice(0, MAX_SETTINGS);
+}
+
+/** Read the generate route's `settings` list (and an old single `world`)
+ *  into clean picks: drawers must exist, uploads must be bare staged names,
+ *  at most MAX_SETTINGS. An unknown drawer is an error, not a silent drop. */
+export function parseSettingPicks(rawSettings: unknown, rawWorld?: unknown): { picks: SettingPick[] } | { error: string } {
+  const list: unknown[] = [];
+  if (rawSettings !== undefined && rawSettings !== null) {
+    if (!Array.isArray(rawSettings)) return { error: 'settings must be a list' };
+    list.push(...rawSettings);
+  }
+  if (rawWorld && typeof rawWorld === 'object') list.push(rawWorld);
+  const picks: SettingPick[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const { drawer, oneOffRef } = raw as { drawer?: unknown; oneOffRef?: unknown };
+    if (typeof oneOffRef === 'string' && oneOffRef) {
+      if (oneOffRef.length > 200 || basename(oneOffRef) !== oneOffRef) return { error: 'That setting picture is not a staged upload.' };
+      picks.push({ oneOffRef });
+    } else if (typeof drawer === 'string' && drawer) {
+      const match = findDrawer(drawer);
+      if (!match) return { error: `There is no drawer called "${drawer.slice(0, 60)}".` };
+      picks.push({ drawer: match.slug });
+    }
+  }
+  return { picks: settingPicks({ settings: picks }) };
+}
+
+async function settingPath(pick: SettingPick): Promise<string | null> {
+  if (pick.oneOffRef) {
+    const p = join(STUDIO_UPLOADS_DIR, basename(String(pick.oneOffRef)));
+    if (existsSync(p)) return p;
+  }
+  if (pick.drawer) {
+    const match = findDrawer(pick.drawer);
+    if (match) return (await referencePaths(match.slug))[0] ?? null;
+  }
+  return null;
+}
+
+/** The setting / prop pictures that were picked and still exist, labelled. */
+export async function resolveSettingRefs(input: Pick<GenerateInput, 'settings' | 'world'>): Promise<LabeledRef[]> {
+  const paths: string[] = [];
+  for (const pick of settingPicks(input)) {
+    const p = await settingPath(pick);
+    if (p && !paths.includes(p)) paths.push(p);
+  }
+  return paths.map((path, i) => ({ path, label: settingLabel(i, paths.length), role: 'world' as const }));
+}
+
+/** The first setting picture, if any (kept for older callers). */
+export async function resolveWorldRef(world: GenerateInput['world']): Promise<LabeledRef | null> {
+  return (await resolveSettingRefs({ world }))[0] ?? null;
+}
+
+/** Every reference for a render, labelled: start pictures, the cast, extra
+ *  and one-off pictures (capped at 8), then the setting pictures last. */
+export async function resolveLabeledRefs(input: GenerateInput, maxPerSubject = MAX_REFS_PER_SUBJECT): Promise<LabeledRef[]> {
+  const start = resolveGalleryRefs(input.galleryRefs);
   const subjectRefs = await resolveSubjectRefs(input.subjects, maxPerSubject);
-  const extra = (input.extraRefs ?? []).filter((p) => p && existsSync(p));
-  const staged = (input.oneOffRefs ?? []).slice(0, 4).map((name) => join(STUDIO_UPLOADS_DIR, basename(name))).filter(existsSync);
-  return [...subjectRefs, ...extra, ...staged].slice(0, 8);
+  const extra: LabeledRef[] = (input.extraRefs ?? []).filter((p) => p && existsSync(p))
+    .map((path) => ({ path, label: 'reference', role: 'extra' }));
+  const staged: LabeledRef[] = (input.oneOffRefs ?? []).slice(0, 4)
+    .map((name) => join(STUDIO_UPLOADS_DIR, basename(name))).filter(existsSync)
+    .map((path) => ({ path, label: 'reference', role: 'extra' }));
+  const out = [...start, ...subjectRefs, ...extra, ...staged].slice(0, 8);
+  out.push(...await resolveSettingRefs(input));
+  return out;
+}
+
+/** Fit references under a model's limit, keeping in this order of need:
+ *  the start picture (Animate this), each person's first picture, the
+ *  settings, then each person's second picture and the extra pictures.
+ *  Whatever is kept stays in its original order (start first, settings last). */
+export function trimRefsForModel(refs: LabeledRef[], max: number | undefined): { refs: LabeledRef[]; dropped: number } {
+  if (max === undefined || !Number.isFinite(max) || max < 0 || refs.length <= max) return { refs, dropped: 0 };
+  const rank = (r: LabeledRef): number => {
+    if (r.role === 'start') return 0;
+    if (r.role === 'subject' && !r.seq) return 1;
+    if (r.role === 'world') return 2;
+    return 3;
+  };
+  const byNeed = refs.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i);
+  const keep = new Set(byNeed.slice(0, Math.max(0, max)).map((x) => x.r));
+  const out = refs.filter((r) => keep.has(r));
+  return { refs: out, dropped: refs.length - out.length };
+}
+
+async function resolveAllRefs(input: GenerateInput, maxPerSubject = MAX_REFS_PER_SUBJECT): Promise<string[]> {
+  const labeled = await resolveLabeledRefs({ ...input, world: undefined, settings: undefined }, maxPerSubject);
+  return labeled.map((r) => r.path);
+}
+
+/** A look's style pictures that still exist on disk, capped. */
+export function resolveStyleRefs(input: GenerateInput): string[] {
+  return (input.styleRefs ?? []).filter((p) => p && existsSync(p)).slice(0, MAX_STYLE_REFS);
 }
 
 async function newGalleryName(ext = '.png', prefix = 'img'): Promise<string> {
@@ -608,6 +826,14 @@ async function findNewestAntigravityImage(since: number): Promise<string | null>
   return best?.path ?? null;
 }
 
+/** Codex's line for the setting / prop pictures (1-based position of the
+ *  first, and how many there are). */
+export function codexWorldLine(position: number, count = 1): string {
+  const which = count > 1 ? `Attached images ${position} to ${position + count - 1} are SETTING / PROP references` : `Attached image ${position} is the SETTING / BACKGROUND reference`;
+  const them = count > 1 ? 'them' : 'it';
+  return `${which}: use ${them} only for the setting and props (the place, environment, architecture, vehicles or objects, light and mood the scene happens in). ${count > 1 ? 'They are not people' : 'It is not a person'} and not a style reference.`;
+}
+
 async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
   const start = Date.now();
   const { guidance: sizeDesc } = resolveSize(input);
@@ -615,6 +841,12 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
   const quality = getImageGenSettings().quality;
   const qualityLine = quality !== 'auto' ? `Render at ${quality} quality and detail.` : '';
   const refs = await resolveAllRefs(input);
+  const styleRefs = resolveStyleRefs(input);
+  const styleBlock = styleReferenceBlock(refs.length, styleRefs.length);
+  // The world picture rides last, after likeness and style pictures, so the
+  // style block's numbering stays true; it gets its own line naming it.
+  const settings = await resolveSettingRefs(input);
+  const worldLine = settings.length ? codexWorldLine(refs.length + styleRefs.length + 1, settings.length) : '';
 
   const hasExtraRefs = (input.extraRefs?.length ?? 0) > 0 || (input.oneOffRefs?.length ?? 0) > 0;
   const refLine = refs.length === 0
@@ -626,23 +858,27 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
   const instruction =
     `Generate ONE image with your built-in image_gen tool.${sizeGuidance ? ' ' + sizeGuidance : ''}${qualityLine ? ' ' + qualityLine : ''}\n` +
     `${refLine}\n` +
+    (styleBlock ? `${styleBlock}\n\n` : '') +
+    (worldLine ? `${worldLine}\n\n` : '') +
     `Use ONLY the built-in image_gen tool. Do NOT use any CLI, API, or OPENAI_API_KEY path.\n\n` +
     `--- PROMPT ---\n${input.prompt}\n--- END PROMPT ---\n\n` +
     `After it is saved, output as the final line exactly: RESULT_PATH=<absolute path>`;
 
-  // Use requested model, then the operator's configured default, then gpt-5.5.
-  // NOT gpt-5.4: OpenAI retired it for ChatGPT-account Codex access, so every
-  // render 400'd on "model is not supported when using Codex with a ChatGPT
-  // account". gpt-5.5 is the newest id confirmed good on both the standalone
-  // CLI and the older npm build `image_gen.codex_bin` may still point at.
+  // Use requested model, then the operator's configured default, then gpt-6.1-sol.
+  // NOT gpt-5.4 or gpt-5.5: OpenAI retired both for ChatGPT-account Codex
+  // access, so renders 400'd on "model is not supported when using Codex with a
+  // ChatGPT account" (5.5 confirmed dead on this box 2026-11-17). gpt-6.1-sol is
+  // what Studio's live setting runs, verified with `codex exec -i` that day.
   // The config key exists so the next retirement is a settings edit, not a deploy.
-  const codexModel = input.codexModel || getConfig('image_gen.codex_model') || 'gpt-5.5';
+  const codexModel = input.codexModel || getConfig('image_gen.codex_model') || 'gpt-6.1-sol';
 
   const args = [
     'exec',
     '--skip-git-repo-check',
     '-c', `model="${codexModel}"`,
     ...refs.flatMap((r) => ['-i', r]),
+    ...styleRefs.flatMap((r) => ['-i', r]),
+    ...settings.flatMap((s) => ['-i', s.path]),
     '-',
   ];
 
@@ -878,7 +1114,8 @@ const OPENART_I2V_ONLY = new Set(['grok-imagine-1-5']);
 /** Models without element2video — fall back to image2video when refs exist. */
 const OPENART_NO_ELEMENT = new Set(['pixverseV6', 'grok-imagine-1-5']);
 
-function openartMode(media: 'image' | 'video', model: string, hasRefs: boolean): string {
+/** Old hint sets, used only when the live catalog doesn't know the model. */
+function openartModeFromHints(media: 'image' | 'video', model: string, hasRefs: boolean): string {
   if (media === 'image') return hasRefs ? 'image2image' : 'text2image';
   if (OPENART_I2V_ONLY.has(model)) return 'image2video';
   if (!hasRefs) return 'text2video';
@@ -938,7 +1175,11 @@ async function openartAuth(): Promise<{ url: string; token: string }> {
 }
 
 /** One MCP tools/call round-trip; returns the joined text content. */
-async function openartCall(name: string, args: Record<string, unknown>): Promise<string> {
+export async function openartCall(
+  name: string,
+  args: Record<string, unknown>,
+  opts: { timeoutMs?: number } = {},
+): Promise<string> {
   const { url, token } = await openartAuth();
   const resp = await fetch(url, {
     method: 'POST',
@@ -948,7 +1189,7 @@ async function openartCall(name: string, args: Record<string, unknown>): Promise
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 180_000),
   });
   if (!resp.ok) throw new ImageGenError(`OpenArt MCP ${name}: HTTP ${resp.status}.`);
   let raw = await resp.text();
@@ -969,7 +1210,7 @@ async function openartCall(name: string, args: Record<string, unknown>): Promise
 }
 
 /** Tool replies mix a JSON payload with prose instructions; dig the JSON out. */
-function parseFirstJson(text: string): Record<string, unknown> | null {
+export function parseFirstJson(text: string): Record<string, unknown> | null {
   try { return JSON.parse(text); } catch { /* fall through to per-line */ }
   for (const line of text.split('\n')) {
     const t = line.trim();
@@ -981,7 +1222,7 @@ function parseFirstJson(text: string): Record<string, unknown> | null {
 
 /** Flatten a model form's jsonSchema (allOf layers) into properties + required.
  *  Some forms route property schemas through $defs — resolve one $ref level. */
-function collectFormProps(form: Record<string, unknown> | null, mode: string): {
+export function collectFormProps(form: Record<string, unknown> | null, mode: string): {
   props: Record<string, Record<string, unknown>>;
   required: Set<string>;
 } {
@@ -1055,29 +1296,84 @@ function closestAspect(options: unknown, apiSize: string): string {
   return best;
 }
 
+/** OpenArt's ref limit for a form: visualReferences.maxItems, or 1 when the
+ *  form only takes a single startFrame, or 0 when it takes no pictures. */
+export function openartRefLimit(props: Record<string, Record<string, unknown>>): number {
+  const vr = props.visualReferences;
+  if (vr) {
+    const max = Number(vr.maxItems);
+    return Number.isFinite(max) && max > 0 ? max : 16;
+  }
+  return props.startFrame ? 1 : 0;
+}
+
 async function generateViaOpenArt(input: GenerateInput): Promise<GenerateResult> {
   const start = Date.now();
   const settings = getImageGenSettings();
   const model = input.openartModel || settings.openartModel;
-  const media: 'image' | 'video' =
-    input.openartMedia || (OPENART_VIDEO_ONLY.has(model) ? 'video' : 'image');
+  const notes: string[] = [];
+  // The live catalog decides what a model can do; the old hint sets are only
+  // for when OpenArt's list can't be read. Any model id OpenArt offers is
+  // accepted, not just the ones typed in July.
+  const catalog = await getOpenArtCatalog(openartCall).catch(() => null);
+  const live = catalog && !catalog.stale ? catalog.models.find((m) => m.id === model) : undefined;
+  const media: 'image' | 'video' = input.openartMedia
+    || (live ? (live.media.includes('image') ? 'image' : 'video') : (OPENART_VIDEO_ONLY.has(model) ? 'video' : 'image'));
   // A video model needs one distinct element per selected subject, not two
   // alternate portraits of the same subject. Sending both drawer images made
   // Seedance treat one person as two visual elements (and sometimes reject
   // visualRef outright); it also let I2V models choose the weaker likeness as
   // their opening frame.
-  const refs = await resolveAllRefs(input, media === 'video' ? 1 : MAX_REFS_PER_SUBJECT);
-  if (OPENART_I2V_ONLY.has(model) && refs.length === 0) {
-    throw new ImageGenError(`${model} is image-to-video only — select at least one reference subject.`);
+  let labeled = await resolveLabeledRefs(input, media === 'video' ? 1 : MAX_REFS_PER_SUBJECT);
+  const available = catalogModes(catalog, model, media);
+  let mode: string;
+  if (available) {
+    if (!available.size) throw new ImageGenError(`${live?.name ?? model} doesn't make ${media === 'video' ? 'video' : 'pictures'}.`);
+    const picked = pickOpenArtMode(available, media, labeled.length > 0, input.openartMode);
+    if (!picked) {
+      throw new ImageGenError(`${live?.name ?? model} needs a picture to start from — pick a reference subject or add one.`);
+    }
+    mode = picked;
+  } else {
+    if (OPENART_I2V_ONLY.has(model) && labeled.length === 0) {
+      throw new ImageGenError(`${model} is image-to-video only — select at least one reference subject.`);
+    }
+    mode = input.openartMode && labeled.length > 0 ? input.openartMode : openartModeFromHints(media, model, labeled.length > 0);
   }
-  const mode = openartMode(media, model, refs.length > 0);
   const { apiSize } = resolveSize(input);
+
+  // Ask the form what this model/mode takes before uploading anything, so
+  // pictures past the model's limit are never sent.
+  const form = parseFirstJson(await openartCall('openart_model_form_get', { model, mode }));
+  const { props, required } = collectFormProps(form, mode);
+  if (labeled.length) {
+    const limit = openartRefLimit(props);
+    if (limit === 0) {
+      notes.push(`${live?.name ?? model} doesn't take reference pictures in this mode, so they were left out.`);
+      labeled = [];
+    } else {
+      // A start-frame-only form animates one picture: a person (or the
+      // Animate-this picture) beats the world picture for that seat.
+      if (!props.visualReferences && props.startFrame && labeled.some((r) => r.role !== 'world')) {
+        if (labeled.some((r) => r.role === 'world')) {
+          const n = labeled.filter((r) => r.role === 'world').length;
+          notes.push(`This model starts from one picture, so the setting picture${n === 1 ? ' was' : 's were'} left out.`);
+        }
+        labeled = labeled.filter((r) => r.role !== 'world');
+      }
+      const trimmed = trimRefsForModel(labeled, limit);
+      if (trimmed.dropped > 0) {
+        notes.push(`${live?.name ?? model} takes up to ${limit} picture${limit === 1 ? '' : 's'}; ${trimmed.dropped} ${trimmed.dropped === 1 ? 'was' : 'were'} left out.`);
+      }
+      labeled = trimmed.refs;
+    }
+  }
 
   // Upload each reference ourselves: sign, PUT the bytes, keep the handle.
   const visualReferences: Array<Record<string, unknown>> = [];
-  for (const ref of refs) {
-    const bytes = await fs.readFile(ref);
-    const ct = contentTypeFor(ref);
+  for (const ref of labeled) {
+    const bytes = await fs.readFile(ref.path);
+    const ct = contentTypeFor(ref.path);
     const sign = parseFirstJson(await openartCall('openart_upload_sign', {
       mediaType: 'image', size: bytes.length, contentType: ct, purpose: `create-${media}`,
     })) as { uploadId?: string; signURL?: string; accessURL?: string } | null;
@@ -1089,9 +1385,11 @@ async function generateViaOpenArt(input: GenerateInput): Promise<GenerateResult>
       signal: AbortSignal.timeout(300_000),
     });
     if (!put.ok) throw new ImageGenError(`OpenArt reference upload failed (${put.status}).`);
+    // Labels are words the model reads: the drawer's name for a person
+    // ("Companion A"), "background setting or prop" for a setting picture.
     let visualReference: Record<string, unknown> = {
       type: 'image', id: sign.uploadId, url: sign.accessURL,
-      label: basename(ref),
+      label: ref.label,
     };
     // Element-video adapters (notably Seedance and Kling) validate the source
     // dimensions and file size even though some published schemas do not mark
@@ -1105,7 +1403,7 @@ async function generateViaOpenArt(input: GenerateInput): Promise<GenerateResult>
         try {
           const metadata = parseFirstJson(await openartCall('openart_upload_metadata_get', {
             mediaType: 'image', mediaUrl: sign.accessURL,
-            uploadId: sign.uploadId, label: basename(ref),
+            uploadId: sign.uploadId, label: ref.label,
           }));
           const candidate = metadata?.visualReference;
           if (candidate && typeof candidate === 'object') probed = candidate as Record<string, unknown>;
@@ -1117,11 +1415,10 @@ async function generateViaOpenArt(input: GenerateInput): Promise<GenerateResult>
     visualReferences.push(visualReference);
   }
 
-  // Ask the form what this model/mode takes and fill it deterministically.
-  const form = parseFirstJson(await openartCall('openart_model_form_get', { model, mode }));
-  const { props, required } = collectFormProps(form, mode);
+  // Fill the form deterministically.
   const params: Record<string, unknown> = { prompt: input.prompt };
   if (props.imageCount) params.imageCount = 1;
+  if (props.videoCount) params.videoCount = 1;
   if (props.aspectRatio) params.aspectRatio = closestAspect(props.aspectRatio.enum, apiSize);
   if (props.visualReferences) {
     if (visualReferences.length) params.visualReferences = visualReferences;
@@ -1193,6 +1490,7 @@ async function generateViaOpenArt(input: GenerateInput): Promise<GenerateResult>
     mediaType: media,
     durationMs: Date.now() - start,
     costUsd: 0,
+    ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -1348,9 +1646,9 @@ export async function generateImage(input: GenerateInput): Promise<GenerateResul
       return await generateViaAntigravity(input);
     }
     if (!(error instanceof ImageGenError) || !error.message.startsWith('SAFETY_REFUSED:')) throw error;
-    if ((input.subjects?.length ?? 0) || (input.extraRefs?.length ?? 0) || (input.oneOffRefs?.length ?? 0)) {
+    if ((input.subjects?.length ?? 0) || (input.extraRefs?.length ?? 0) || (input.oneOffRefs?.length ?? 0) || (input.styleRefs?.length ?? 0) || (input.galleryRefs?.length ?? 0) || input.world || (input.settings?.length ?? 0)) {
       console.warn('[image-gen] safety-refused with refs — retrying once without reference images');
-      try { return await generateViaCodex({ ...input, subjects: undefined, extraRefs: undefined, oneOffRefs: undefined }); }
+      try { return await generateViaCodex({ ...input, subjects: undefined, extraRefs: undefined, oneOffRefs: undefined, styleRefs: undefined, galleryRefs: undefined, world: undefined, settings: undefined }); }
       catch (retryError) { throw stripSafetyPrefix(retryError); }
     }
     throw stripSafetyPrefix(error);

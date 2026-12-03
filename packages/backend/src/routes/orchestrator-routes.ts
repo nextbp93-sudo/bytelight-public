@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router } from 'express';
 import * as cron from 'node-cron';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
@@ -185,7 +186,7 @@ export function createOrchestratorRoutes(): Router {
       }
 
       // The word the phone shows under the faces while this bell runs
-      // (services/bell-status.ts, Aerie). null or '' takes it away.
+      // (services/bell-status.ts). null or '' takes it away.
       if (statusWord !== undefined) {
         if (statusWord !== null && typeof statusWord !== 'string') {
           res.status(400).json({ error: 'statusWord must be a string or null' });

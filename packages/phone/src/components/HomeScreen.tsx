@@ -1,4 +1,7 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useRef, useState } from 'react';
+import { Nameplate } from './Nameplate';
+import type { Nameplate as NameplateData } from '../lib/nameplate';
 import { motion, useIsPresent } from 'motion/react';
 import { LayoutGrid, Lock } from 'lucide-react';
 import { ThemeConfig } from '../lib/theme';
@@ -11,11 +14,14 @@ import { noteColorsForAccent } from '../lib/note-colors';
 import { HomeWidgets, QuietLine, WidgetSheet, type WidgetCompanion } from './HomeWidgets';
 import { StatusSheet } from './StatusSheet';
 import type { OwnerStatus } from '../lib/statuses';
+import { NookNowPlaying } from './NookNowPlaying';
+import { useNookPlayerMaybe } from '../lib/nook-player';
 
 interface HomeScreenProps {
   onOpenApp: (app: AppDef) => void;
   onOpenDrawer: () => void;
   onLock: () => void;
+  nameplate?: NameplateData | null;
   wallpaper?: string;
   themeConfig: ThemeConfig;
   themeMode: 'light' | 'dark';
@@ -39,6 +45,7 @@ export function HomeScreen({
   onOpenApp,
   onOpenDrawer,
   onLock,
+  nameplate,
   themeConfig,
   themeMode,
   messagesBadge = 0,
@@ -52,6 +59,9 @@ export function HomeScreen({
   onThemeChange,
 }: HomeScreenProps) {
   const colors = themeConfig[themeMode];
+  // The audiobook's bar rides just above the dock while a book is loaded; the
+  // widgets sit up by its height so it never covers one.
+  const nookBar = useNookPlayerMaybe()?.book ? 52 : 0;
   const [pressedAppId, setPressedAppId] = useState<string | null>(null);
   // A long press on the home screen opens the widget sheet, the way a phone's
   // home screen does. Not from inside a text box, where a long press selects,
@@ -126,9 +136,11 @@ export function HomeScreen({
     >
       {/* Header */}
       <div
-        className="z-10 flex w-full items-center justify-end px-6 py-6 gap-3"
+        className="z-10 flex w-full items-center justify-between px-6 py-6 gap-3"
         style={{ paddingTop: 'calc(var(--sat) + 1.5rem)' }}
       >
+        {/* Her house nameplate, top left (App Identity). Empty space when off. */}
+        <div className="min-w-0 flex-1">{nameplate && <Nameplate plate={nameplate} />}</div>
         <button
           onClick={onLock}
           className={cn('bytelight-glass-button p-2 rounded-full opacity-80 hover:opacity-100', colors.textMain)}
@@ -171,7 +183,7 @@ export function HomeScreen({
           and the long press that opens the widget sheet. */}
       <div
         className="flex flex-1 flex-col justify-end px-5"
-        style={{ paddingBottom: quietLine ? 150 : 106 }}
+        style={{ paddingBottom: (quietLine ? 150 : 106) + nookBar }}
         {...holdHandlers}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -191,6 +203,7 @@ export function HomeScreen({
           the dock past the viewport. Long labels truncate; the icon is
           the primary affordance. */}
       <div className="absolute bottom-4 left-0 right-0 flex flex-col items-center gap-2 px-4">
+        <NookNowPlaying className="max-w-[380px]" />
         {quietLine && (
           <div className="w-full max-w-[380px]">
             <QuietLine companions={companions} onOpen={() => openById('messages')} />

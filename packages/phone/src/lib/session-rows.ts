@@ -1,6 +1,7 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // The house's /api/sessions returns real session_history rows (snake_case,
-// joined to thread name + per-session usage totals). The Sessions screen came
-// over from Aerie expecting Claude SDK session files (sessionId, summary,
+// joined to thread name + per-session usage totals). The Sessions screen was
+// written expecting Claude SDK session files (sessionId, summary,
 // fileSize), so it read `s.sessionId.slice` on undefined and took the whole
 // app down. This maps the house's actual shape into what the card shows, and
 // tolerates any field being absent.

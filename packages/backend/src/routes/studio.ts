@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Studio routes — the authed data surface behind the Studio app.
 // Covers: image-gen settings, reference drawers, and gallery.
 
@@ -32,7 +33,15 @@ import {
   ImageGenError,
   REFS_DIR,
   GALLERY_DIR,
+  openartCall,
+  collectFormProps,
+  openartRefLimit,
+  parseFirstJson,
+  parseSettingPicks,
 } from '../services/image-gen.js';
+import { getOpenArtCatalog, type OpenArtMedia } from '../services/openart-catalog.js';
+import { resolveCreateLook } from '../services/spellbook-store.js';
+import { lookLine } from '../services/spellbook.js';
 
 const router = Router();
 
@@ -95,6 +104,64 @@ router.put('/studio/settings', (req, res) => {
     console.error('[studio] settings write error:', error);
     res.status(500).json({ error: 'Failed to update Studio settings' });
   }
+});
+
+// ─── OpenArt live catalog ───────────────────────────────────────────
+// The model sheet reads this: OpenArt's own list with real prices, plus the
+// plan and credit balance. Cached ten minutes on the server; ?refresh=1
+// forces a fresh read. Free calls only (model list + account), no credits.
+
+router.get('/studio/openart/catalog', async (req, res) => {
+  const quickCall = (name: string, args: Record<string, unknown>) => openartCall(name, args, { timeoutMs: 30_000 });
+  const catalog = await getOpenArtCatalog(quickCall, { force: req.query.refresh === '1' });
+  res.json(catalog);
+});
+
+// How many reference pictures one model/mode takes, read from its form.
+// Free call. Cached for the life of the process (forms rarely change).
+const refLimitCache = new Map<string, { maxRefs: number; startFrameOnly: boolean }>();
+router.get('/studio/openart/limits', async (req, res) => {
+  const model = String(req.query.model || '');
+  const mode = String(req.query.mode || '');
+  if (!model || !mode) { res.status(400).json({ error: 'model and mode are required' }); return; }
+  const key = `${model}|${mode}`;
+  const hit = refLimitCache.get(key);
+  if (hit) { res.json({ model, mode, ...hit }); return; }
+  try {
+    // Same reading as generation: follow $ref / allOf / oneOf branches, so
+    // element2video forms (discriminated unions) report their real limit.
+    const form = parseFirstJson(await openartCall('openart_model_form_get', { model, mode }, { timeoutMs: 30_000 }));
+    const { props } = collectFormProps(form, mode);
+    const limits = {
+      maxRefs: openartRefLimit(props),
+      startFrameOnly: !props.visualReferences && !!props.startFrame,
+    };
+    refLimitCache.set(key, limits);
+    res.json({ model, mode, ...limits });
+  } catch (error) {
+    res.status(502).json({ error: error instanceof Error ? error.message : 'Could not read the model form' });
+  }
+});
+
+// Starred OpenArt models live in house config, so every device sees the same
+// stars without waiting on the Settings Apply/Sync flow.
+function getOpenArtFavorites(): string[] {
+  try {
+    const arr = JSON.parse(getConfig('studio.openart_favorites') || '[]');
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string').slice(0, 200) : [];
+  } catch { return []; }
+}
+
+router.get('/studio/openart/favorites', (_req, res) => {
+  res.json({ favorites: getOpenArtFavorites() });
+});
+
+router.put('/studio/openart/favorites', (req, res) => {
+  const raw = (req.body as { favorites?: unknown })?.favorites;
+  if (!Array.isArray(raw)) { res.status(400).json({ error: 'favorites must be an array of model ids' }); return; }
+  const clean = [...new Set(raw.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 120))].slice(0, 200);
+  setConfig('studio.openart_favorites', JSON.stringify(clean));
+  res.json({ favorites: clean });
 });
 
 // ─── Folders (for organizing gallery) ────────────────────────────────
@@ -287,6 +354,7 @@ router.get('/studio/gallery', async (_req, res) => {
         folderId: g.folderId ?? null,
         aspectRatio: g.aspectRatio ?? null,
         references: g.references ?? null,
+        spell: g.spell ? { ...g.spell, sourceUrl: g.spell.source ? `/api/studio/spellbook/sources/${encodeURIComponent(g.spell.source)}` : null } : null,
       };
     });
     res.json({ items: out });
@@ -359,8 +427,11 @@ router.get('/studio/gallery/:filename', (req, res) => {
 
 router.post('/studio/generate', async (req, res) => {
   try {
-    const { prompt, subjects, oneOffRefs, size, customWidth, customHeight, threadId, messageId, async: useAsync, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia } = req.body as {
+    const { prompt: typedPrompt, lookId, subjects, oneOffRefs, size, customWidth, customHeight, threadId, messageId, async: useAsync, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia, openartMode, galleryRefs, world: rawWorld, settings: rawSettings } = req.body as {
       prompt?: string;
+      /** A Spellbook look picked in Create: its recipe goes on the end of the
+       *  prompt, its style pictures ride along as style references. */
+      lookId?: string;
       subjects?: string[];
       oneOffRefs?: string[];
       size?: string;
@@ -375,13 +446,31 @@ router.post('/studio/generate', async (req, res) => {
       cloudflareModel?: string;
       agyModel?: string;
       openartModel?: string;
-      openartMedia?: 'image' | 'video';
+      openartMedia?: OpenArtMedia;
+      openartMode?: string;
+      galleryRefs?: string[];
+      world?: { drawer?: string; oneOffRef?: string };
+      /** Settings / props: drawers or one staged upload, sent as places and
+       *  things, never as people. */
+      settings?: Array<{ drawer?: string; oneOffRef?: string }>;
     };
 
-    if (!prompt) {
+    if (!typedPrompt) {
       res.status(400).json({ error: 'prompt is required' });
       return;
     }
+    const parsedSettings = parseSettingPicks(rawSettings, rawWorld);
+    if ('error' in parsedSettings) {
+      res.status(400).json({ error: parsedSettings.error });
+      return;
+    }
+    const settingsInput = parsedSettings.picks.length ? parsedSettings.picks : undefined;
+    const galleryInput = Array.isArray(galleryRefs) ? galleryRefs.filter((x) => typeof x === 'string').slice(0, 2) : undefined;
+    const modeInput = typeof openartMode === 'string' && /^[a-z0-9]+$/i.test(openartMode) ? openartMode : undefined;
+    const look = resolveCreateLook(lookId);
+    const prompt = look ? `${typedPrompt.trim()}${lookLine(look)}` : typedPrompt;
+    const styleRefs = look?.styleImages?.length ? look.styleImages : undefined;
+    const lookMeta = look ? { sourcePrompt: typedPrompt.trim(), styleId: look.id } : {};
     if (size === 'custom' && (!Number.isFinite(customWidth) || !Number.isFinite(customHeight) || customWidth! < 256 || customWidth! > 2048 || customHeight! < 256 || customHeight! > 2048)) {
       res.status(400).json({ error: 'custom dimensions must be between 256 and 2048 pixels' });
       return;
@@ -391,7 +480,7 @@ router.post('/studio/generate', async (req, res) => {
     if (useAsync !== false) {
       const metadata = { threadId, messageId, prompt, size, customWidth, customHeight, subjects };
       const jobId = startGenerateJob(
-        { prompt, subjects, oneOffRefs, size, customWidth, customHeight, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia },
+        { prompt, subjects, oneOffRefs, styleRefs, size, customWidth, customHeight, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia, openartMode: modeInput, galleryRefs: galleryInput, settings: settingsInput },
         async (result) => {
           const { width, height } = galleryDimensions(metadata.size, metadata.customWidth, metadata.customHeight);
           await recordGalleryMeta(result.filename, {
@@ -405,6 +494,7 @@ router.post('/studio/generate', async (req, res) => {
             height,
             aspectRatio: metadata.size || 'square',
             references: metadata.subjects?.length ? metadata.subjects : undefined,
+            ...lookMeta,
           });
         },
       );
@@ -413,7 +503,7 @@ router.post('/studio/generate', async (req, res) => {
     }
 
     // Sync mode (legacy, for local/LAN use where timeout isn't an issue)
-    const result = await generateImage({ prompt, subjects, oneOffRefs, size, customWidth, customHeight, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia });
+    const result = await generateImage({ prompt, subjects, oneOffRefs, styleRefs, size, customWidth, customHeight, backend: reqBackend, codexModel, openaiModel, cloudflareModel, agyModel, openartModel, openartMedia, openartMode: modeInput, galleryRefs: galleryInput, settings: settingsInput });
     const { width, height } = galleryDimensions(size, customWidth, customHeight);
 
     // Always record gallery meta with prompt
@@ -428,6 +518,7 @@ router.post('/studio/generate', async (req, res) => {
       height,
       aspectRatio: size || 'square',
       references: subjects?.length ? subjects : undefined,
+      ...lookMeta,
     });
 
     res.json({
@@ -468,6 +559,7 @@ function jobResponse(job: ReturnType<typeof getJobStatus>) {
       url: `/api/studio/gallery/${encodeURIComponent(job.result.filename)}`,
       mediaType: job.result.mediaType ?? 'image',
       durationMs: job.result.durationMs,
+      notes: job.result.notes ?? [],
     } : {}),
   };
 }
@@ -566,7 +658,7 @@ router.post('/studio/enhance', async (req, res) => {
       return;
     }
 
-    const model = codexModel || getDbConfig('image_gen.enhance_model') || 'gpt-5.4-mini';
+    const model = codexModel || getDbConfig('image_gen.enhance_model') || 'gpt-6-luna';
     const enhanced = await codexEnhance(prompt.trim(), model);
     res.json({ enhanced });
   } catch (error) {

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Usage event + aggregate endpoints.
 // Mounted in api.ts after auth middleware.
 import { Router } from 'express';
@@ -132,7 +133,9 @@ router.get('/voice/status', authMiddleware, (req, res) => {
   res.json({
     canTranscribe: voiceService.canTranscribe,
     canTTS: voiceService.canTTS,
-    canAnalyzeProsody: voiceService.canAnalyzeProsody,
+    // The phone asks this before offering the tone switch on a call, and a
+    // call's tone is the live EVI path, not the retired batch API.
+    canAnalyzeProsody: voiceService.canAnalyzeRealtimeProsody,
   });
 });
 

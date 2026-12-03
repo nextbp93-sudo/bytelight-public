@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Public surface of the Bytelight integration layer.
 
 export type {
@@ -63,6 +64,7 @@ export {
   pinThread,
   unpinThread,
   sendUserMessage,
+  ensureActiveThread,
   sendUserMessageToThread,
   deleteMessage,
   editMessage,
@@ -79,6 +81,7 @@ export {
 } from './socket';
 
 export { toPhoneMessage, streamingToPhoneMessage, reactionsToEmojiList } from './adapter';
+export { fetchWholeThread } from './thread-export';
 export { api, apiFetch, checkAuth, login, logout, stopAuthPolling } from './api';
 export {
   listEmojis,

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Wave 2, Slice 3 — the ownership wall on self-knowledge review.
  *
@@ -25,6 +26,7 @@ process.env.RESONANT_HOME = tmpRoot;
 writeFileSync(join(tmpRoot, 'config.yaml'), 'agent:\n  cwd: .\n  model: claude-sonnet-4-6\n');
 
 const { initDb, getDb } = await import('../services/db.js');
+const { registerFixtureCompanions } = await import('../test-support/pair-house.js');
 const { getSelfKnowledge, listSelfKnowledge } = await import('../services/db/self-knowledge.js');
 const { createInternalRoutes } = await import('./internal-routes.js');
 
@@ -32,7 +34,7 @@ let server: Server;
 let base = '';
 
 before(async () => {
-  initDb(dbPath);
+  registerFixtureCompanions(initDb(dbPath));
   const app = express();
   app.use(express.json());
   app.use(createInternalRoutes());

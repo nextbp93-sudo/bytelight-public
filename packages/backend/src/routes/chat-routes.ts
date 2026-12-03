@@ -1,9 +1,11 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router } from 'express';
 import crypto from 'crypto';
 import {
   listThreads,
   getThread,
   createThread,
+  requireThreadRoster,
   getMessages,
   getMessageContext,
   getMessage,
@@ -24,6 +26,7 @@ import { registry } from '../services/registry.js';
 import { deleteFile } from '../services/files.js';
 import { embed, cosineSimilarity, bufferToVector } from '../services/embeddings.js';
 import { allCompanionsExist } from '../services/db/rooms.js';
+import { describeRoomPacking, writeRoomHook } from '../services/room-packing.js';
 
 export function createChatRoutes(): Router {
   const router = Router();
@@ -162,9 +165,6 @@ export function createChatRoutes(): Router {
     }
   });
 
-  // Create named thread. Optional companionIds seats the roster at creation
-  // (the Slice 3 picker). Omit it and createThread applies the default resident
-  // pair — the single default-seating point lives in db.ts (createThread).
   router.post('/threads', (req, res) => {
     try {
       const { name, companionIds } = req.body;
@@ -174,26 +174,24 @@ export function createChatRoutes(): Router {
         return;
       }
 
-      // Validate an explicit roster if one was sent. Absent/empty → default
-      // seating (handled in createThread). A malformed or unknown-id roster is
-      // a 400 rather than a silent fallback, so the picker fails loudly.
-      let roster: string[] | undefined;
-      if (companionIds !== undefined) {
-        if (
-          !Array.isArray(companionIds) ||
-          !companionIds.every((x) => typeof x === 'string' && x.trim().length > 0)
-        ) {
-          res.status(400).json({ error: 'companionIds must be an array of companion id strings' });
-          return;
-        }
-        const ids = Array.from(new Set((companionIds as string[]).map((s) => s.trim())));
-        if (ids.length > 0) {
-          if (!allCompanionsExist(ids)) {
-            res.status(400).json({ error: 'one or more companionIds do not exist in the companions registry' });
-            return;
-          }
-          roster = ids;
-        }
+      if (
+        !Array.isArray(companionIds) ||
+        companionIds.length === 0 ||
+        !companionIds.every((value) => typeof value === 'string' && value.trim().length > 0)
+      ) {
+        res.status(400).json({ error: 'companionIds must be a non-empty array of companion id strings' });
+        return;
+      }
+      let roster: ReturnType<typeof requireThreadRoster>;
+      try {
+        roster = requireThreadRoster(companionIds);
+      } catch (error) {
+        res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid companionIds' });
+        return;
+      }
+      if (!allCompanionsExist([...roster])) {
+        res.status(400).json({ error: 'one or more companionIds do not exist in the companions registry' });
+        return;
       }
 
       const thread = createThread({
@@ -341,6 +339,25 @@ export function createChatRoutes(): Router {
     }
   });
 
+  // Packing for this room — what this thread brings in (room-packing.ts).
+  router.get('/threads/:id/packing', (req, res) => {
+    if (!getThread(req.params.id)) { res.status(404).json({ error: 'Thread not found' }); return; }
+    res.json(describeRoomPacking(req.params.id));
+  });
+
+  // One hook for one room: { packing: false } leaves it home, { packing: true } brings it back.
+  router.put('/threads/:id/packing/hooks/:label', (req, res) => {
+    if (!getThread(req.params.id)) { res.status(404).json({ error: 'Thread not found' }); return; }
+    const packing = (req.body as { packing?: unknown } | undefined)?.packing;
+    if (typeof packing !== 'boolean') { res.status(400).json({ error: 'Say packing: true or false.' }); return; }
+    try {
+      writeRoomHook(req.params.id, req.params.label, packing ? null : 'home');
+      res.json(describeRoomPacking(req.params.id));
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'That could not be changed.' });
+    }
+  });
+
   // Unpin a thread
   router.post('/threads/:id/unpin', (req, res) => {
     try {
@@ -444,11 +461,17 @@ export function createChatRoutes(): Router {
   // Message search
   router.get('/search', (req, res) => {
     try {
-      const q = req.query.q as string;
-      if (!q || q.trim().length === 0) {
+      // Only a plain string: ?q=a&q=b arrives as a list, which would throw on
+      // .trim() or reach the search as something that isn't text.
+      const q = typeof req.query.q === 'string' ? req.query.q : '';
+      if (q.trim().length === 0) {
         return res.status(400).json({ error: 'Search query required' });
       }
-      const threadId = req.query.threadId as string | undefined;
+      const rawThread = req.query.threadId;
+      if (rawThread !== undefined && typeof rawThread !== 'string') {
+        return res.status(400).json({ error: 'threadId must be a single value' });
+      }
+      const threadId = rawThread;
       const limit = parseInt(req.query.limit as string, 10) || 50;
       const offset = parseInt(req.query.offset as string, 10) || 0;
 
@@ -482,11 +505,17 @@ export function createChatRoutes(): Router {
   // Semantic message search (auth-protected)
   router.get('/search-semantic', async (req, res) => {
     try {
-      const q = req.query.q as string;
-      if (!q || q.trim().length === 0) {
+      // Only a plain string: ?q=a&q=b arrives as a list, which would throw on
+      // .trim() or reach the search as something that isn't text.
+      const q = typeof req.query.q === 'string' ? req.query.q : '';
+      if (q.trim().length === 0) {
         return res.status(400).json({ error: 'Search query required' });
       }
-      const threadId = req.query.threadId as string | undefined;
+      const rawThread = req.query.threadId;
+      if (rawThread !== undefined && typeof rawThread !== 'string') {
+        return res.status(400).json({ error: 'threadId must be a single value' });
+      }
+      const threadId = rawThread;
       const limit = Math.min(parseInt(req.query.limit as string, 10) || 20, 50);
 
       const queryVector = await embed(q.trim());

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { X, Camera, Phone, User, Check, Edit2, Plus, Minus } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -570,7 +571,12 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ themeConfig, themeMode
                   </div>
                 </div>
                 <p className={cn('text-[10px] leading-snug', colors.textMuted)}>
-                  A pick in a thread still wins there. While both voices share one lane, the shared pick runs them both.
+                  {/* The shared-lane note only means something in a house with
+                      more than one voice; a one-companion house just gets the
+                      first sentence. */}
+                  A pick in a thread still wins there.
+                  {rows.length === 2 && ' While both voices share one lane, the shared pick runs them both.'}
+                  {rows.length > 2 && ' While the voices share one lane, the shared pick runs them all.'}
                 </p>
               </div>
             </div>

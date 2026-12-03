@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -7,12 +8,11 @@ import { fileURLToPath } from 'node:url';
 // An express router that nobody imports does not fail loudly. The SPA fallback
 // answers its address with index.html, so the client gets a 200 full of HTML
 // where it wanted JSON and guesses "the backend needs a restart" — advice no
-// number of restarts can satisfy. Aerie lost four surfaces at once this way
-// (Aug 2 2026) in a commit whose subject was a shell script; the build stayed
-// green the whole time, because a missing mount is not a type error.
+// number of restarts can satisfy. The build stays green the whole time,
+// because a missing mount is not a type error.
 //
-// Ported from Aerie routes-mounted.test.ts, adapted to byte-light's topology:
-// server.ts mounts only /api (routes/api.ts), /mcp/cc and /mcp/belt; every
+// byte-light's topology: server.ts mounts only /api (routes/api.ts), /mcp/cc
+// and /mcp/belt; every
 // other router is composed inside api.ts, with the auth boundary at
 // `router.use(authMiddleware)`.
 
@@ -103,13 +103,17 @@ test('every route module imported by api.ts is used in its body', () => {
 
 // The auth boundary in api.ts is positional: express runs middleware in
 // registration order, so everything mounted BEFORE `router.use(authMiddleware)`
-// answers anonymously by construction. Today that is exactly two routers —
-// public (login et al.) and internal (every route carries requireLocalhost;
-// see internal-routes.guarded.test.ts). A third router drifting above the
-// boundary would work perfectly and never see a session check. Aerie shipped
-// ~60 admin endpoints answering anonymously for exactly this reason
-// (her bc77444e, found by an outside audit).
-test('only public and internal routes mount before the auth boundary', () => {
+// answers anonymously by construction. Today that is exactly one router —
+// public (login et al.). The internal routes are not on this app at all: they
+// listen on their own loopback port (internal-server.ts, held by
+// internal-server.test.ts). A second router drifting above the
+// boundary would work perfectly and never see a session check.
+//
+// The one deliberate exception: the Theater's Ear (routes/theater-ear.ts), a
+// browser extension with no cookie session. Its door carries its own gate:
+// every route but the one-time pairing claim requires the Ear's bearer token,
+// checked by the next test.
+test('only public routes (and the bearer-gated Ear) mount before the auth boundary', () => {
   const api = readFileSync(join(ROUTES_DIR, 'api.ts'), 'utf8');
 
   const boundary = api.indexOf('router.use(authMiddleware)');
@@ -120,8 +124,17 @@ test('only public and internal routes mount before the auth boundary', () => {
 
   assert.deepEqual(
     mounts,
-    ['createPublicRoutes()', 'createInternalRoutes()'],
-    `Mounted above the auth boundary: ${mounts.join(' · ')}. Only the public and internal routers `
-      + 'may sit above authMiddleware; anything else there answers without a session.',
+    ['createPublicRoutes()', "'/theater-ear', createEarRoutes()"],
+    `Mounted above the auth boundary: ${mounts.join(' · ')}. Only the public router `
+      + '(and the bearer-gated Ear) may sit above authMiddleware; anything else there answers without a session.',
   );
+});
+
+test("the Ear's door gates every route but the pairing claim behind its bearer token", () => {
+  const ear = readFileSync(join(ROUTES_DIR, 'theater-ear.ts'), 'utf8');
+  const routes = [...ear.matchAll(/router\.(get|post|put|patch|delete|all)\(\s*'([^']+)'\s*,([^\n]*)/g)]
+    .map(m => ({ method: m[1], path: m[2], rest: m[3] }));
+  assert.ok(routes.length >= 5, 'the Ear door has its routes');
+  const open = routes.filter(r => !/\bbearer\b/.test(r.rest)).map(r => `${r.method} ${r.path}`);
+  assert.deepEqual(open, ['post /claim'], `Ear routes answering without the token: ${open.join(', ')}`);
 });

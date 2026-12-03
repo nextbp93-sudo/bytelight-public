@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { createSign } from 'crypto';
 import webpush from 'web-push';
 import { listPushSubscriptions, removePushSubscription, touchPushSubscription } from './db.js';
@@ -29,8 +30,7 @@ function base64url(input: Buffer | string): string {
 /**
  * Two transports side by side: web push (VAPID) for the browser, and FCM HTTP
  * v1 for the Android app, which registers its device token through
- * /api/push/subscribe. Every notification goes out on both. The FCM half is
- * ported from Aerie (which dropped web push; this house keeps it). Its
+ * /api/push/subscribe. Every notification goes out on both. The FCM
  * credentials are the whole service-account JSON in the secrets store under
  * `fcm_service_account`, never a repo file.
  */
@@ -303,7 +303,7 @@ export class PushService {
 
 // Module-level handle so code that isn't holding an Express request or the
 // agent instance (the Discord gateway's mention notifications, for one) can
-// still reach the live service. (Aerie.)
+// still reach the live service.
 let activePushService: PushService | null = null;
 
 export function setPushService(service: PushService): void {

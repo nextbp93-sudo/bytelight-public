@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useState } from 'react';
 import { Brain } from 'lucide-react';
 import { AppShell } from './AppShell';
@@ -17,11 +18,16 @@ interface MemoryAppProps {
 }
 
 type Tab = 'mind' | 'cortex' | 'blocks' | 'selfknowledge' | 'receipts' | 'compactions';
+// Cortex is hidden in the public app: it needs a Cortex worker this repo does
+// not ship, and the backend has no cortex_mcp_url/cortex_auth_token settings
+// or /api/cortex routes, so the tab could only ask for a worker nobody can
+// deploy. CortexApp stays in the tree for a house that brings its own.
+const CORTEX_SHIPPED = false;
 const TABS: { id: Tab; label: string }[] = [
   { id: 'mind', label: 'Mind' },
-  { id: 'cortex', label: 'Cortex' },
+  ...(CORTEX_SHIPPED ? [{ id: 'cortex' as const, label: 'Cortex' }] : []),
   { id: 'blocks', label: 'Blocks' },
-  { id: 'selfknowledge', label: 'Self-Knowledge' },
+  { id: 'selfknowledge', label: 'Becoming' },
   { id: 'receipts', label: 'Receipts' },
   { id: 'compactions', label: 'Compactions' },
 ];
@@ -52,7 +58,7 @@ export function MemoryApp({ onClose, themeConfig, themeMode }: MemoryAppProps) {
       </div>
 
             {tab === 'mind' && <MindApp themeConfig={themeConfig} themeMode={themeMode} />}
-{tab === 'cortex' && <CortexApp embedded onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} />}
+{CORTEX_SHIPPED && tab === 'cortex' && <CortexApp embedded onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} />}
       {tab === 'blocks' && <MemoryBlocksApp embedded onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} />}
       {tab === 'receipts' && <ReceiptsApp themeConfig={themeConfig} themeMode={themeMode} />}
       {tab === 'selfknowledge' && <SelfKnowledgeApp embedded onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} />}

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Wake prompt file helpers — section-level parsing and editing for the
 // orchestrator's prompts/wake.md overrides.
 //
@@ -6,8 +7,7 @@
 // These helpers keep that file editable per-section, so the Wakes tab can
 // edit or reset one wake's prompt without disturbing the rest of the file.
 //
-// Ported from the Keystone fork's wake-prompts service; the outcome-log
-// parser from that source is intentionally not carried here yet — it depends
+// An outcome-log parser is intentionally not carried here yet — it depends
 // on this tree's orchestrator.log format, which is verified separately.
 
 export interface WakeFileSection {

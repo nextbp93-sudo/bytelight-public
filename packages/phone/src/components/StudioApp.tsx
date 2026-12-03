@@ -6,6 +6,7 @@ import {
   Settings, Users, X,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { SpellbookPanel } from './studio/SpellbookPanel';
 import { SegmentedControl } from '../ui';
 import { GifApp } from './GifApp';
 import { CutoutApp } from './CutoutApp';
@@ -18,7 +19,6 @@ import {
   EditPanel,
   GenerationControls,
   GenerationResults,
-  PROMPT_STYLES,
   RefsPanel,
   SIZE_PRESETS,
   useStudioState,
@@ -30,10 +30,13 @@ import { RecentGalleryRail } from './studio/RecentGalleryRail';
 import { StudioGalleryView } from './studio/StudioGalleryView';
 import { StudioSettingsPanel } from './studio/StudioSettingsPanel';
 import { ZoomableImage } from './ZoomableImage';
+import { openartKey, pickAnimateModel, useOpenArtCatalog } from './studio/openart';
 
 export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: StudioAppProps) {
   const colors = themeConfig[themeMode];
   const [section, setSection] = useState<StudioSection>('create');
+  // Create's "New look" tile opens the Spellbook straight into the Looks editor.
+  const [spellbookStart, setSpellbookStart] = useState<'new' | null>(null);
 
   const {
     backend, setBackend,
@@ -42,6 +45,9 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
     codexModel, setCodexModel,
     agyModel, setAgyModel,
     openartModel, setOpenartModel,
+    selectedSettings, settingUpload, setSettingUpload, uploadSettingPicture,
+    animateStart, setAnimateStart,
+    notice,
     size, setSize,
     customWidth, setCustomWidth,
     customHeight, setCustomHeight,
@@ -74,7 +80,7 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
     newDrawerName, setNewDrawerName,
     creatingDrawer,
     refInputRefs,
-    toggleSubject,
+    cycleReference, removeReference,
     loadDrawers,
     deleteRefImage,
     createDrawer,
@@ -101,9 +107,28 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
     codexModels: CODEX_MODELS,
     antigravityModels: ANTIGRAVITY_MODELS,
     openartModels: OPENART_MODELS,
-    promptStyles: PROMPT_STYLES,
     sizePresets: SIZE_PRESETS,
   });
+
+  // The live catalog loads when OpenArt is the engine, or when the gallery
+  // could ask for it (Animate this).
+  const openart = useOpenArtCatalog(backend === 'openart' || section === 'gallery');
+
+  /** Gallery "Animate this": Create opens on OpenArt video with the picture
+   *  as the first frame. The model is the owner's starred video model that can start
+   *  from a picture, else the first such model in OpenArt's order (never
+   *  picked by price). */
+  const animateThis = useCallback(async (image: GeneratedImage) => {
+    const catalog = openart.catalog ?? await openart.reload();
+    const model = catalog ? pickAnimateModel(catalog.models, openart.favorites) : null;
+    setBackend('openart');
+    setOpenartModel(openartKey('video', model?.id ?? 'pixverseV6'));
+    setAnimateStart({ filename: image.id, src: image.src });
+    setPrompt(image.sourcePrompt ?? image.prompt ?? '');
+    setViewMode('generate');
+    setSection('create');
+    window.setTimeout(() => document.getElementById('bytelight-studio-prompt')?.focus(), 80);
+  }, [openart, setBackend, setOpenartModel, setAnimateStart, setPrompt, setViewMode]);
 
   const focusPrompt = () => {
     window.setTimeout(() => document.getElementById('bytelight-studio-prompt')?.focus(), 80);
@@ -121,8 +146,15 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
   }, [selectFromHistory, setPrompt, setSelectedStyle, setViewMode]);
 
   const changeSection = (next: StudioSection) => {
+    setSpellbookStart(null);
     setViewMode('generate');
     setSection(next);
+  };
+
+  const openNewLook = () => {
+    setSpellbookStart('new');
+    setViewMode('generate');
+    setSection('spellbook');
   };
 
   const sectionTabs = (
@@ -130,6 +162,7 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
       <SegmentedControl
         options={[
           { value: 'create', label: 'Create' },
+          { value: 'spellbook', label: 'Spellbook' },
           { value: 'gif', label: 'GIF Lab' },
           { value: 'cutout', label: 'Cutout' },
           { value: 'gallery', label: 'Gallery' },
@@ -137,7 +170,7 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
         value={section}
         onChange={changeSection}
         colors={colors}
-        className="justify-center"
+        className="scrollbar-hide flex-nowrap overflow-x-auto"
       />
     </div>
   );
@@ -322,7 +355,9 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
             setCustomHeight={setCustomHeight}
             drawers={drawers}
             selectedSubjects={selectedSubjects}
-            toggleSubject={toggleSubject}
+            selectedSettings={selectedSettings}
+            cycleReference={cycleReference}
+            removeReference={removeReference}
             oneOffRefs={oneOffRefs}
             setOneOffRefs={setOneOffRefs}
             addOneOffRefs={addOneOffRefs}
@@ -332,6 +367,7 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
             setPrompt={setPrompt}
             selectedStyle={selectedStyle}
             setSelectedStyle={setSelectedStyle}
+            onNewLook={openNewLook}
             showStylePicker={showStylePicker}
             setShowStylePicker={setShowStylePicker}
             generating={generating}
@@ -339,6 +375,13 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
             enhancing={enhancing}
             handleEnhance={handleEnhance}
             error={error}
+            openart={openart}
+            settingUpload={settingUpload}
+            setSettingUpload={setSettingUpload}
+            uploadSettingPicture={uploadSettingPicture}
+            animateStart={animateStart}
+            setAnimateStart={setAnimateStart}
+            notice={notice}
           />
           <GenerationResults
             colors={colors}
@@ -401,6 +444,10 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
         </>
       )}
 
+      {viewMode === 'generate' && section === 'spellbook' && (
+        <SpellbookPanel active={section === 'spellbook'} colors={colors} themeMode={themeMode} topSlot={sectionTabs} openLooks={spellbookStart} />
+      )}
+
       {viewMode === 'generate' && section === 'gallery' && (
         <StudioGalleryView
           topSlot={sectionTabs}
@@ -414,6 +461,7 @@ export function StudioApp({ onClose, onJumpToMessage, themeConfig, themeMode }: 
           onDownload={handleDownload}
           onGalleryChanged={() => { void reloadRecent().catch(() => undefined); }}
           onJumpToMessage={onJumpToMessage}
+          onAnimate={(image) => { void animateThis(image); }}
         />
       )}
 

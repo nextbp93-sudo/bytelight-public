@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // WebSocket message protocol — the contract between frontend and backend
 
 import type { Message, Thread, Canvas, PresenceStatus, ThreadSummary, SystemStatus, ThoughtKind } from './types.js';
@@ -21,7 +22,7 @@ export type ClientMessage =
   | { type: 'typing' }
   | { type: 'read'; threadId: string; beforeId: string }
   | { type: 'switch_thread'; threadId: string }
-  | { type: 'create_thread'; name: string; threadType: 'named' }
+  | { type: 'create_thread'; name: string; threadType: 'named'; companionIds: string[] }
   | { type: 'voice_start'; mimeType?: string; mode?: 'dictation' | 'conversation'; recordingId?: string; analyzeTone?: boolean }
   | { type: 'voice_audio'; data: string; recordingId?: string }
   | { type: 'voice_stop'; recordingId?: string }
@@ -53,7 +54,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: 'message'; message: Message }
   | { type: 'message_ack'; clientId: string; messageId: string; threadId: string; status: 'accepted' | 'duplicate' }
-  | { type: 'message_edited'; messageId: string; newContent: string; editedAt: string }
+  | { type: 'message_edited'; messageId: string; newContent: string; editedAt: string; segments?: unknown[] }
   | { type: 'message_deleted'; messageId: string }
   // companionId/turnId (Slice 4A): identify which companion's turn a stream
   // belongs to and which dispatch turn produced it, so multiple companions
@@ -105,10 +106,10 @@ export type ServerMessage =
   | { type: 'memory_block_updated'; scope: string; label: string }
   | { type: 'journal_entry'; entry: Record<string, unknown> }
   | { type: 'self_knowledge'; entry: Record<string, unknown> }
-  /** The word beside the dot under the faces, while a bell that has one is running (services/bell-status.ts, Aerie); null is Home. `companions` names whose cards show it, or is empty for every companion's. */
+  /** The word beside the dot under the faces, while a bell that has one is running (services/bell-status.ts); null is Home. `companions` names whose cards show it, or is empty for every companion's. */
   | { type: 'status_word'; word: string | null; companions: string[] }
-  // The Fleet Room's match or the Card Room's table changed (ported from
-  // Aerie): the phone re-reads it.
+  // The Fleet Room's match or the Card Room's table changed: the phone
+  // re-reads it.
   | { type: 'battleship_update'; gameId: string }
   | { type: 'card_table_update'; tableId: string }
   // The Story Shelf changed: a book was shelved, a page was written or taken,
@@ -132,5 +133,15 @@ export function isClientMessage(data: unknown): data is ClientMessage {
     'stop_generation', 'mcp_reconnect', 'mcp_toggle', 'rewind_files', 'command',
   ];
 
-  return validTypes.includes(msg.type);
+  if (!validTypes.includes(msg.type)) return false;
+  if (msg.type === 'create_thread') {
+    return (
+      typeof msg.name === 'string' &&
+      msg.threadType === 'named' &&
+      Array.isArray(msg.companionIds) &&
+      msg.companionIds.length > 0 &&
+      msg.companionIds.every((id) => typeof id === 'string' && id.trim().length > 0)
+    );
+  }
+  return true;
 }

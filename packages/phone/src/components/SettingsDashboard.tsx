@@ -91,6 +91,8 @@ interface SettingsDashboardProps {
     settings: Partial<Omit<AppSettings, "theme" | "contacts">>,
   ) => void;
   onClose: () => void;
+  /** Commit the staged Settings draft when the host provides draft/apply semantics. */
+  onApply?: () => void;
 }
 
 export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
@@ -109,6 +111,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
   onThemeChange,
   onSettingsChange,
   onClose,
+  onApply,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -1014,7 +1017,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                         Reset
                       </button>
                       <button
-                        onClick={onClose}
+                        onClick={onApply ?? onClose}
                         className="text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full transition-colors"
                         style={{
                           backgroundColor: 'var(--bytelight-text)',
@@ -1802,7 +1805,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 {/* Apply Settings + Version */}
                 <div className="pt-4 flex flex-col items-center gap-3">
                   <button
-                    onClick={onClose}
+                    onClick={onApply ?? onClose}
                     className="w-full py-3 rounded-2xl font-bold text-sm transition-all duration-500 hover:scale-[1.02] active:scale-[0.98]"
                     style={{
                       backgroundColor: colors.accent,

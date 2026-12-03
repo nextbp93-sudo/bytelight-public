@@ -1,15 +1,18 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router } from 'express';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import yaml from 'js-yaml';
 import { getBytelightConfig, reloadConfig, findBytelightConfigPath } from '../config.js';
 import { getAllConfig, setConfig, getConfig, getConfigBool } from '../services/db.js';
+import { withoutSecrets } from '../services/secrets.js';
+import { settingsForClient, isGuardedSettingKey } from '../services/settings-view.js';
 import { roomBiosReady } from '../services/heartbeat/lane-identity.js';
 import { getArchivistSettings } from '../services/memory-extraction.js';
 
 // The Archivist knobs the phone's ArchivistSettings saves. Kept in the settings
-// table (read live by every sweep, no restart), never YAML — the same place
-// Aerie keeps them. Before this the PUT dropped them silently.
+// table (read live by every sweep, no restart), never YAML. Before this the PUT
+// dropped them silently.
 const ARCHIVIST_EFFORTS = new Set(['adaptive', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
 const ARCHIVIST_THINKING = new Set(['adaptive', 'enabled', 'disabled']);
 
@@ -58,8 +61,12 @@ export function createPreferencesRoutes(): Router {
           ...(() => {
             const a = getArchivistSettings();
             return {
-              archivist_provider: a.provider,
+              // Saved choice only: '' means it follows the house's engine,
+              // which archivist_runs_on names (helper-engine.ts).
+              archivist_provider: a.source === 'house' ? '' : a.provider,
               archivist_model: getConfig('agent.archivist_model') || '',
+              archivist_follows_house: a.source === 'house',
+              archivist_runs_on: { provider: a.provider, model: a.model },
               archivist_effort: a.effort,
               archivist_thinking: a.thinking,
             };
@@ -341,7 +348,7 @@ export function createPreferencesRoutes(): Router {
   router.get('/settings', (req, res) => {
     try {
       const config = getAllConfig();
-      res.json({ config });
+      res.json({ config: settingsForClient(config) });
     } catch (error) {
       console.error('Error fetching settings:', error);
       res.status(500).json({ error: 'Failed to fetch settings' });
@@ -356,6 +363,15 @@ export function createPreferencesRoutes(): Router {
         res.status(400).json({ error: 'key and value (strings) required' });
         return;
       }
+      // A stored secret, a security switch, auth, or a program the house runs
+      // is never written through this generic door: a page could otherwise
+      // overwrite a key (in plain text) or turn the cross-site check off.
+      // Those have their own doors. Refused before anything is logged.
+      if (isGuardedSettingKey(key)) {
+        console.warn(`[Settings] refused PUT of guarded key ${key}`);
+        res.status(403).json({ error: 'That setting cannot be changed here.' });
+        return;
+      }
       setConfig(key, value);
       res.json({ success: true });
     } catch (error) {
@@ -368,7 +384,7 @@ export function createPreferencesRoutes(): Router {
   router.get('/config', (req, res) => {
     try {
       const resonantConfig = getBytelightConfig();
-      const dbConfig = getAllConfig();
+      const dbConfig = withoutSecrets(getAllConfig());
       res.json({
         companion_name: resonantConfig.identity.companion_name,
         user_name: resonantConfig.identity.user_name,

@@ -1,9 +1,9 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit Aerie in your NOTICE file for this and anything ported before.
 // The judge, with the operator's house gates (Oct 24 2026): in a chime-in room, ours is
 // answered, the operator and family get a low-bar beat, Standard trust gets a beat only
 // when it is said to the room, Limited (or no rule) is only heard unless it
-// tags us, and a message about the operator is hers. Ported from Aerie's judge tests,
-// expectations rewritten to the operator's rules.
+// tags us, and a message about the operator is hers.
 //
 // Run with:
 //   npx tsx --test packages/backend/src/services/discord/judge.test.ts
@@ -30,7 +30,7 @@ import {
 } from './judge.js';
 import { approvalCounts, noteJudgedAnswer } from './preflight.js';
 import { botRepliesUsed, resetBotLoopCounters } from './bot-loop.js';
-import { legacyGateMode, resolveGateMode, effectiveTrustLevel, trustGuidance, publicSafetyLine } from './rules.js';
+import { legacyGateMode, resolveGateMode, effectiveTrustLevel, trustGuidance, publicSafetyLine, needsPublicSafety } from './rules.js';
 import { speakerFrom } from './speaker.js';
 
 const ROOM: JudgeInput = {
@@ -135,7 +135,7 @@ test('our names count as whole words only, in any case', () => {
   assert.equal(namesCompanion('anything', ['', '  ']), false);
 });
 
-// --- the beat machinery (Aerie) ---
+// --- the beat machinery ---
 
 test('the beat waits while somebody else is typing, and never past the longest wait', () => {
   const openedAt = 1_000_000;
@@ -355,9 +355,16 @@ test('each trust level gets its plain line, and Limited keeps the operator out o
 
 test("the operator's public-space rule names everything it covers", () => {
   const line = publicSafetyLine('the operator');
-  for (const word of ['location', 'workplace', 'clients', 'schedule', 'gigs', 'call times', 'any server', 'any trust level']) {
+  for (const word of ['location', 'workplace', 'clients', 'schedule', 'gigs', 'call times', 'any server', 'any DM with someone other than the operator', 'any trust level']) {
     assert.ok(line.includes(word), word);
   }
+});
+
+test("the operator's public-space rule rides every server turn and every DM but their own", () => {
+  assert.equal(needsPublicSafety('guild-1', false), true, 'a friend in a server');
+  assert.equal(needsPublicSafety('guild-1', true), true, 'the operator in a server is still in public');
+  assert.equal(needsPublicSafety(null, false), true, 'a friend in a DM');
+  assert.equal(needsPublicSafety(null, true), false, "the operator's own DM is theirs");
 });
 
 test('the speaker helper: the operator is the owner, a rule gives its level, no rule is Limited', () => {

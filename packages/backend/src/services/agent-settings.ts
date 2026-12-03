@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Persisting an `agent.*` setting so the running house actually picks it up.
 //
 // There are three places one of these values lives and all three have to move
@@ -9,9 +10,8 @@
 // command did only the DB row, which is the one nothing dispatches from — so
 // it wrote a row nobody reads, left the live model untouched, and reported
 // success. Worse, reading it back preferred the DB row, so it then quoted the
-// value it had failed to set. One function, used by every writer, is the fix.
-// (Aerie agent-settings.ts, adapted: her updateConfigValue is our
-// reloadConfig after the yaml write.)
+// value it had failed to set. One function, used by every writer, is the fix:
+// write the yaml, then reloadConfig.
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';

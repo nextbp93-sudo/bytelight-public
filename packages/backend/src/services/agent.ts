@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { query, AbortError, listSessions, type Options, type Query, type McpServerConfig, type ListSessionsOptions, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServerInfo, Message } from '@bytelight/shared';
 import { resolveEffortForModel, normalizeModelRef, type ModelRef } from '@bytelight/shared';
@@ -71,6 +72,7 @@ import { sidecarProviderFor } from './agent/sidecar.js';
 // (thread > companion > system > config) — tag wiring template
 // stable-pre-rollback-2026-06-20 agent.ts:20/651.
 import { resolveModelForTurn } from './agent/model-resolution.js';
+import { DEFAULT_LOCAL_BRAIN_ID, getLocalBrainId, isLocalBrain } from './local-brain.js';
 import { buildAgentTurnInput } from './agent/turn-input.js';
 import { attachImagesToLatestUserMessage } from './agent/attachment-images.js';
 import { rewriteCodexSkillInvocation } from './agent/codex-skill-invocation.js';
@@ -89,14 +91,15 @@ import { postCompactionHandoff } from './treehouse-triggers.js';
 import { isDeliberateSilence } from './silence.js';
 import { extractStatusTags, stripStatusTags } from '@bytelight/shared';
 import { applyStatusTagUpdates } from './db/statuses.js';
-import { createHooks, buildOrientationContext, summarizeInput, type HookContext, type ToolInsertion } from './hooks.js';
+import { createHooks, buildOrientationParts, joinOrientationParts, summarizeInput, type HookContext, type ToolInsertion } from './hooks.js';
 import type { MessageSegment, ThoughtKind } from '@bytelight/shared';
 import type { PushService } from './push.js';
 import { getBytelightConfig } from '../config.js';
 import crypto from 'crypto';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, dirname } from 'path';
-import { stickerRefsToImageBlocks, capImageBlocks, fileToImageBlock, isEmbeddableImage, normalizedImagesToImageBlocks, type ImageBlock } from './visual-blocks.js';
+import { capImageBlocks, fileToImageBlock, isEmbeddableImage, normalizedImagesToImageBlocks, MAX_IMAGES_PER_TURN, type ImageBlock } from './visual-blocks.js';
+import { describeInlineVisuals, houseInlineVisualLookups, inlineVisualImages, resolveInlineVisuals, type InlineVisual } from './inline-visuals.js';
 import { getFile } from './files.js';
 import { drainQueuedImages } from './pending-visuals.js';
 import { recordActivity } from './activity-ring.js';
@@ -470,7 +473,6 @@ const MAX_QUEUE_DEPTH = 5;
 const QUEUE_TIMEOUT_MS = 90_000;
 // Wakes queue behind live conversation instead of dying at the 90s interactive
 // timeout — a real turn routinely outlives 90s and the wake should wait it out.
-// (Aerie's agent-query-queue.)
 export const AUTONOMOUS_QUEUE_TIMEOUT_MS = 30 * 60_000;
 export const QUEUE_TIMEOUT_MESSAGE = '[Request timed out in queue]';
 
@@ -508,7 +510,24 @@ export function queueTimeoutFor(priority: number): number {
 // (Companion A + Companion B are two picker seats over one brain — companions registry).
 // Remote companions (Companion C) never stream through this service; their turns are
 // relayed by the Living Room dispatcher and stamped with their own id there.
-export const LOCAL_COMPANION_ID = 'companion-a-b';
+// Phase 1.2: the brain is configuration (local-brain.ts). LOCAL_COMPANION_ID
+// stays exported as the historical default for callers and fixtures that
+// name it; runtime decisions read getLocalBrainId() per call.
+export const LOCAL_COMPANION_ID = DEFAULT_LOCAL_BRAIN_ID;
+
+/**
+ * Phase 1.3: an empty roster makes no model call. True when at least one
+ * companion of this house's brain is seated in the thread. A lookup failure
+ * (no roster table in a bare test DB) answers true so the turn runs as before.
+ */
+export function hasResidentSeat(threadId: string): boolean {
+  try {
+    if (!getThread(threadId)) return true; // missing thread: the turn reports it as before
+    return getThreadRoster(threadId).some((c) => isLocalBrain(c.brain));
+  } catch {
+    return true;
+  }
+}
 
 // The owner's stop button during a room turn stops the whole room, not just
 // the companion speaking — set by stopGeneration, read between lanes.
@@ -685,10 +704,13 @@ export function shouldDiscardEmptyTurn(input: {
   hasDurableArtifacts: boolean;
   /** The turn answered exactly [SILENT] (isDeliberateSilence). */
   deliberateSilence?: boolean;
+  /** The caller asked that a wordless turn leave nothing (processMessage opts). */
+  passLeavesNothing?: boolean;
 }): boolean {
   if (input.deliberateSilence) return true;
   if (input.fullResponse.trim()) return false;
   if (input.stoppedByUser || input.agentTimedOut) return true;
+  if (input.passLeavesNothing && input.endedSilently) return true;
   return input.endedSilently && !input.hasDurableArtifacts;
 }
 
@@ -925,6 +947,11 @@ export class AgentService {
     images?: NormalizedImage[];
     /** Slice 4A: dispatch turn id minted by the roster dispatcher (ws.ts). */
     turnId?: string;
+    /** A turn that ends without words is a pass and leaves nothing behind,
+     *  even if it used tools on the way (the Theater's couch: a quiet
+     *  beat must not save a blank bubble). Elsewhere a tool-only turn is
+     *  kept so its tool cards show. */
+    passLeavesNothing?: boolean;
     /** Living Room: who already answered earlier in this round (a remote
      *  brain like Companion C). The first local lane hears them exactly as a later
      *  lane hears its brother (priorVoicesBlock). */
@@ -937,6 +964,10 @@ export class AgentService {
      *  Telegram and the house's wakes leave it out and are the owner's. */
     audience?: TurnAudience;
   }): Promise<string> {
+    if (!hasResidentSeat(threadId)) {
+      console.warn(`[Agent] Thread ${threadId} has no resident seated — no model call`);
+      return '';
+    }
     const platform = opts?.platform || 'web';
     const priority = queuePriorityFor(platform, opts?.audience);
 
@@ -945,7 +976,7 @@ export class AgentService {
     // trying to answer — so a question asked mid-turn cannot be answered until
     // that turn gives up. Images and non-web platforms keep the normal path:
     // a side note is text only. It carries its thread, and only a lane whose
-    // turn is in THIS thread takes it (Aerie) — a message from another thread
+    // turn is in THIS thread takes it — a message from another thread
     // queues for its own turn instead of being answered in the wrong room. An
     // SDK or Codex turn has no lane to take it, and the message queues.
     if (platform === 'web' && !opts?.images?.length && !opts?.withdrawn) {
@@ -988,7 +1019,7 @@ export class AgentService {
    * The Room ("A Lane Each", agent.multi_lane): which companions get a lane
    * of their own for this thread's turn, or null for the shared lane.
    *
-   * Adapted from the sibling fork's dispatch: the room splits only when the
+   * The room splits only when the
    * switch is on, every companion of the resident brain seated in the thread
    * has a bio (the lock), and every one of them resolves to a warm lane —
    * Claude (CLI, or SDK riding CLI) or Codex CLI. An API model anywhere
@@ -997,7 +1028,7 @@ export class AgentService {
   private roomLanesFor(threadId: string): Array<{ id: string; name: string }> | null {
     try {
       const on = getDbConfig('agent.multi_lane') === 'true';
-      const seats = getThreadRoster(threadId).filter((c) => c.brain === LOCAL_COMPANION_ID);
+      const seats = getThreadRoster(threadId).filter((c) => isLocalBrain(c.brain));
       if (!shouldFanOut(on, false, seats.length)) return null;
       if (!roomBiosReady().ready) return null;
       for (const seat of seats) {
@@ -1014,9 +1045,8 @@ export class AgentService {
   /**
    * Pass one turn between the companions' own lanes in a shuffled order. The
    * first seat sees only the owner's message; each later seat is handed what
-   * the earlier ones said (priorVoicesBlock — the sibling fork's wording,
-   * whole). Each reply is its own message. One lane failing is not the room
-   * failing; a room where nobody answered falls through to the shared lane.
+   * the earlier ones said (priorVoicesBlock). Each reply is its own message.
+   * One lane failing is not the room failing; a room where nobody answered falls through to the shared lane.
    */
   private async _runRoom(
     threadId: string,
@@ -1059,10 +1089,14 @@ export class AgentService {
 
   /**
    * A wake. With `ownerId` (a bell that belongs to a companion), it rings in
-   * his own lane, as him — the sibling fork's owned-bell door — whatever The
+   * his own lane, as him — the owned-bell door — whatever The
    * Room is set to. See wakeLaneFor for which door.
    */
   async processAutonomous(threadId: string, prompt: string, ownerId?: string): Promise<string> {
+    if (!hasResidentSeat(threadId)) {
+      console.warn(`[Agent] Wake in thread ${threadId} skipped — no resident seated, no model call`);
+      return '';
+    }
     return queryQueue.enqueue(PRIORITIES.autonomous, async () => {
       const lane = ownerId ? this.wakeLaneFor(ownerId) : null;
       return this._processQuery(threadId, prompt, true, undefined, lane ? { lane: { companionId: lane } } : undefined);
@@ -1070,7 +1104,7 @@ export class AgentService {
   }
 
   /**
-   * Which door an owned bell rings at (the sibling fork's rule): a Codex owner
+   * Which door an owned bell rings at: a Codex owner
    * always rings in his own lane — Codex conversations don't go cold. A Claude
    * owner rings in his own lane when it is warm, or when the shared lane is
    * cold too; when his is cold but the shared one is warm, "a lane that was
@@ -1106,9 +1140,10 @@ export class AgentService {
     /** The Room: run this turn in one companion's own lane, as him.
      *  historyBefore: the room's start — history handed to a runtime leaves
      *  out replies written from then on, since a later lane is handed those
-     *  in its prompt (the sibling fork's codexHistoryBeforeTurn freeze). */
+     *  in its prompt (the codexHistoryBeforeTurn freeze). */
     lane?: { companionId: string; historyBefore?: string };
     audience?: TurnAudience;
+    passLeavesNothing?: boolean;
   }, _retryWithoutResume = false): Promise<string> {
     ensureInit();
     const currentIdentity = refreshIdentityDocument();
@@ -1120,7 +1155,7 @@ export class AgentService {
     const guestTurn = turnAudience?.kind === 'guest';
     // Who this turn is: one companion in his own lane, or the resident pair.
     const laneCompanionId = platformOpts?.lane?.companionId ?? null;
-    const turnCompanionId = laneCompanionId ?? LOCAL_COMPANION_ID;
+    const turnCompanionId = laneCompanionId ?? getLocalBrainId();
     const thread = getThread(threadId);
     if (!thread) throw new Error(`Thread ${threadId} not found`);
 
@@ -1171,6 +1206,9 @@ export class AgentService {
     // cleanly (finishReason 'stop') with no text is an intentional silent
     // finish — suppress the empty-message persistence, same as the stop paths.
     let endedSilently = false;
+    // The lane said outright that it passes on this turn ({"silent":true}):
+    // treated like [SILENT], so the tool it used to say so leaves no bubble.
+    let passedOutright = false;
     // The shiver: ambient memory recall that surfaced on this turn (emitted
     // once by the heartbeat runtime's whisper). Folded into the reply message's
     // metadata so the owner can SEE recall happened. Null when nothing surfaced
@@ -1224,8 +1262,8 @@ export class AgentService {
       ...(laneCompanionId ? { companionId: laneCompanionId } : {}),
     });
     // A companion's own lane rides Claude CLI: the SDK lane resumes one
-    // session per thread and cannot hold two heads in it (the sibling fork's
-    // rule — sdk maps to the warm CLI lane for the room).
+    // session per thread and cannot hold two heads in it (sdk maps to the warm
+    // CLI lane for the room).
     const resolvedModelRef = laneCompanionId && modelRefForTurn.runtime === 'claude-sdk'
       ? normalizeModelRef(`claude-cli/${modelRefForTurn.model}`)
       : modelRefForTurn;
@@ -1438,7 +1476,8 @@ export class AgentService {
       // Build orientation context (thread, time, gap, status, vault)
       // Prepended to prompt because SessionStart hooks don't fire in V1 query()
       // Static content (CHAT TOOLS, skills, vault path) only on first message of session
-      const baseOrientation = await buildOrientationContext(hookContext, isFirstMessage, content, resolvedModelRef.canonical);
+      const orientationParts = await buildOrientationParts(hookContext, isFirstMessage, content, resolvedModelRef.canonical);
+      const baseOrientation = joinOrientationParts(orientationParts);
       const aceOrientation = !guestTurn && isFirstMessage
         ? await buildAceContinuityContext().catch((error) => {
             console.warn('[ACE] Shared continuity unavailable; continuing without it:', error instanceof Error ? error.message : error);
@@ -1446,17 +1485,35 @@ export class AgentService {
           })
         : '';
       // Port f1e3727a/8beeee4e: all our lanes retain their session on reroll.
-      const orientation = baseOrientation + aceOrientation + (platformOpts?.withdrawn
-        ? `\n[Screen change: ${platformOpts.withdrawn}]\n` : '');
+      const screenChange = platformOpts?.withdrawn
+        ? `\n[Screen change: ${platformOpts.withdrawn}]\n` : '';
+      const orientation = baseOrientation + aceOrientation + screenChange;
+      const orientationLean = joinOrientationParts(orientationParts, true) + aceOrientation + screenChange;
       const bridgeBlock = bridgePrior ? buildBridgeBlock(bridgePrior) : '';
       if (bridgePrior && bridgePrior.length > 0) {
         console.log(`[Agent] Bridge injected: ${bridgePrior.length} prior turns (model swap to ${model})`);
       }
       let enrichedPrompt = `${bridgeBlock}[Context]\n${orientation}\n[/Context]\n\n${content}`;
 
-      // Extract sticker images from user message so companions can SEE them
-      const stickerImages = stickerRefsToImageBlocks(content);
-      const attachmentImages = normalizedImagesToImageBlocks(platformOpts?.images ?? []);
+      // The front door for stickers and custom emoji: each one in the message
+      // becomes pictures here, once, before an engine is chosen, and rides the
+      // same bundle a photo attachment does (inline-visuals.ts). Both branches
+      // below read from it, so no engine is handed only the letters.
+      const turnAttachments = platformOpts?.images ?? [];
+      let inlineVisuals: InlineVisual[] = [];
+      try {
+        inlineVisuals = await resolveInlineVisuals(
+          content,
+          await houseInlineVisualLookups(),
+          MAX_IMAGES_PER_TURN - turnAttachments.length,
+        );
+      } catch (visualErr) {
+        console.warn('[Agent] Sticker/emoji pictures could not be prepared; sending text only:', (visualErr as Error).message);
+      }
+      const inlineVisualNote = describeInlineVisuals(inlineVisuals, turnAttachments.length);
+      if (inlineVisualNote) enrichedPrompt += `\n\n${inlineVisualNote}`;
+      const stickerImages = normalizedImagesToImageBlocks(inlineVisualImages(inlineVisuals));
+      const attachmentImages = normalizedImagesToImageBlocks(turnAttachments);
       // Our own freshly-generated images, queued by the image-gen route — shown
       // to us once so we actually SEE what we made and can react to it.
       const generatedImages: ImageBlock[] = [];
@@ -1592,7 +1649,21 @@ export class AgentService {
         }
         // Do this after any current-turn prompt rewrite so the images cannot
         // land on an older history row or be separated from the current user.
-        recent = attachImagesToLatestUserMessage(recent, platformOpts?.images ?? [], effectiveContent);
+        // Stickers and custom emoji ride with the attachments, and the line
+        // naming them joins the current message rather than a second copy.
+        let dispatchedContent = effectiveContent;
+        if (inlineVisualNote) {
+          dispatchedContent = `${effectiveContent}\n\n${inlineVisualNote}`;
+          const latestMessage = recent[recent.length - 1];
+          if (latestMessage?.role === 'user' && latestMessage.content === effectiveContent) {
+            recent[recent.length - 1] = { ...latestMessage, content: dispatchedContent };
+          }
+        }
+        recent = attachImagesToLatestUserMessage(
+          recent,
+          [...turnAttachments, ...inlineVisualImages(inlineVisuals)],
+          dispatchedContent,
+        );
         // H1 "hands": resolve the MCP tool surface for this foreign turn.
         // Lazy + foreign-path only — zero new work on the Claude lane
         // (it runs MCP servers natively). Map ToolSchema[] (mcp-bridge's
@@ -1649,6 +1720,7 @@ export class AgentService {
           platform,
           isAutonomous,
           orientation: foreignRecallBlock ? orientation + '\n' + foreignRecallBlock : orientation,
+          orientationLean: foreignRecallBlock ? orientationLean + '\n' + foreignRecallBlock : orientationLean,
           // A Codex lane is handed its identity (it walks no folders): the
           // shared identity document plus his lane note and bio. A Claude CLI lane
           // gets the same layering from its session folder instead.
@@ -1881,6 +1953,9 @@ export class AgentService {
                   console.log('[Agent] Generation stopped by user');
                   registry.broadcast({ type: 'generation_stopped' });
                 }
+              } else if (event.finishReason === 'stop' && event.silent === true && !fullResponse.trim()) {
+                endedSilently = true;
+                passedOutright = true;
               } else if (event.finishReason === 'stop' && !fullResponse.trim()) {
                 // Clean stop with no text = heartbeat silent-completion
                 // sentinel. Mark it so finalization skips the '[No response]'
@@ -2090,7 +2165,7 @@ export class AgentService {
               message: `Context compacted (was ${Math.round(preTokens / 1000)}K tokens)`,
               isComplete: true,
             });
-            // Post handoff note to treehouse (Aerie: agent-sdk-query.ts)
+            // Post handoff note to treehouse
             postCompactionHandoff({
               threadId: hookContext.threadId,
               threadName: hookContext.threadName,
@@ -2256,7 +2331,7 @@ export class AgentService {
 
     // A deliberate pass ([SILENT], see isDeliberateSilence) posts nothing:
     // the sentinel is dropped here so no bubble, push or reply carries it.
-    const deliberateSilence = isDeliberateSilence(fullResponse);
+    const deliberateSilence = passedOutright || isDeliberateSilence(fullResponse);
     if (deliberateSilence) fullResponse = '';
 
     // Status tags ([companion-a mood: playful]) set what shows under their names on
@@ -2311,6 +2386,7 @@ export class AgentService {
       endedSilently,
       hasDurableArtifacts,
       deliberateSilence,
+      passLeavesNothing: platformOpts?.passLeavesNothing === true,
     });
 
     if (isEmptyStreamEnd) {

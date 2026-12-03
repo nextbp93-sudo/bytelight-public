@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * buildAgentTurnInput — Slice 2 extraction of the AgentTurnInput
  * construction seam from agent.ts (formerly inline at lines 1065-1083,
@@ -53,6 +54,7 @@ export interface BuildAgentTurnInputParams {
   platform?: AgentTurnInput['platform'] | string | null;
   isAutonomous: boolean;
   orientation?: string | null;
+  orientationLean?: string | null;
   systemPromptText?: string | null;
   messages: AgentTurnInput['messages'];
   cwd?: string;
@@ -78,6 +80,7 @@ export function buildAgentTurnInput(
     platform: (params.platform as AgentTurnInput['platform']) ?? 'internal',
     isAutonomous: params.isAutonomous,
     orientation: params.orientation ?? '',
+    ...(params.orientationLean != null ? { orientationLean: params.orientationLean } : {}),
     systemPrompt: { kind: 'text', value: params.systemPromptText ?? '' },
     messages: params.messages,
     cwd: params.cwd,

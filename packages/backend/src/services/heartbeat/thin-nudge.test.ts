@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // The think-and-thin nudge: a fresh session is told which core-memory blocks
 // have grown past the budget, and how they are to be thinned.
 import test from 'node:test';
@@ -88,6 +89,9 @@ test('the runtime asks with this turn, and the note rides ahead of the bridge', 
   assert.match(src, /thinNudgeForTurn\(\{ fresh, guest: guestTurn, autonomous: input\.isAutonomous, laneKey: key \}\)/);
   assert.equal(src.includes('+ buildThinNudge()'), false, 'and no longer stapled to the recycle context');
   assert.match(src, /const baseChars = \(thinBlock \+ contextBlock \+/);
-  assert.match(src, /deliveredContent =\s+thinBlock \+ contextBlock \+/);
+  // The content is built from parts (so a re-sent line can swap the bridge
+  // and orientation); the note still goes first, ahead of the bridge.
+  assert.match(src, /const assemble = \(seed: string, orientation: string\): string =>\s+thinBlock \+ seed \+/);
+  assert.match(src, /const deliveredContent = assemble\(contextBlock, orientationBlock\)/);
   assert.ok(src.indexOf('const guestTurn =') < src.indexOf('const thinBlock ='), 'guestTurn is known before it is asked for');
 });

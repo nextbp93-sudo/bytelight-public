@@ -1,4 +1,5 @@
-import 'dotenv/config';
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import './load-env.js';
 import { dirname } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { loadConfig } from './config.js';
@@ -11,8 +12,7 @@ import { initDb } from './services/db.js';
 // 001_init.sql and built a database twenty migrations behind: every table
 // added since (stickers, usage, memory, companions, delivery...) was
 // missing, and the first real boot met a half-schema'd file it believed
-// was initialized. Aerie hit the identical trap (her f69b7c7e removed the
-// file outright); we keep the convenience script but route it through the
+// was initialized. We keep the convenience script but route it through the
 // one true runner so it cannot drift again.
 
 const config = loadConfig();

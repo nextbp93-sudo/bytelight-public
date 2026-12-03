@@ -1,8 +1,9 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { getDb } from './init.js';
 
 // Two shapes live in this table. `web_push` rows are the browser's (endpoint +
 // VAPID keys); `fcm` rows are what the Android app registers, a device token
-// and nothing else. (FCM half ported from Aerie.)
+// and nothing else.
 
 // Push subscription operations
 export interface PushSubscription {

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Loader2, Trash2 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -45,7 +46,7 @@ export function SecretsManager({ themeConfig, themeMode }: SecretsManagerProps) 
     setRevealNote((n) => ({ ...n, [name]: undefined }));
     try {
       const res = await apiFetch(`/api/secrets/${encodeURIComponent(name)}`);
-      const body = res.ok ? await res.json().catch(() => null) : null;
+      const body = await res.json().catch(() => null);
       const result = revealResult(res.status, body);
       if (result.kind === 'value') setRevealed((r) => ({ ...r, [name]: result.value }));
       else setRevealNote((n) => ({ ...n, [name]: result.message }));
@@ -190,7 +191,7 @@ export function SecretsManager({ themeConfig, themeMode }: SecretsManagerProps) 
                       disabled={!canReveal(s) || revealing === s.name}
                       className={cn('rounded-md p-1.5 hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-30', colors.textMuted)}
                       style={isShown ? { color: colors.accent } : undefined}
-                      title={s.hasValue ? (isShown ? 'Hide value' : 'Reveal stored value') : 'Nothing stored to reveal'}
+                      title={s.revealable === false ? 'Write-only: saved here, never shown again' : s.hasValue ? (isShown ? 'Hide value' : 'Reveal stored value') : 'Nothing stored to reveal'}
                       aria-label={isShown ? 'Hide value' : 'Reveal stored value'}
                       aria-pressed={isShown}
                     >

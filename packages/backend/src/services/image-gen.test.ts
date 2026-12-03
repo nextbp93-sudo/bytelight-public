@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,7 +29,7 @@ const tmpRoot = mkdtempSync(join(tmpdir(), 'image-gen-test-'));
 const { initDb, getDb, setConfig } = await import('./db.js');
 initDb(join(tmpRoot, 'test.db'));
 
-const { getJobStatus, listImageJobs, pruneFinishedJobs, startGenerateJob } = await import('./image-gen.js');
+const { getJobStatus, getImageGenSettings, listImageJobs, pruneFinishedJobs, startGenerateJob } = await import('./image-gen.js');
 
 after(() => {
   getDb().close();
@@ -77,7 +78,12 @@ describe('24-hour pruning', () => {
 });
 
 describe('input validation', () => {
-  it('refuses to start while image generation is disabled', () => {
+  it('is on by default, so a new companion can make a picture', () => {
+    assert.equal(getImageGenSettings().enabled, true);
+  });
+
+  it('refuses to start while image generation is switched off', () => {
+    setConfig('image_gen.enabled', 'false');
     assert.throws(() => startGenerateJob({ prompt: 'a cat' }), /switched off/i);
   });
 

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Database types — mirror the SQLite schema
 
 export interface Thread {
@@ -139,7 +140,7 @@ export interface Canvas {
 }
 
 /**
- * Semantic kind of a thought (thinking) segment — Reverie thought-semantics
+ * Semantic kind of a thought (thinking) segment — thought-semantics
  * contract (integration plan Phase B, Slice 3):
  * - `authored`  — companion-written reflection (the companion deliberately
  *                 wrote it, e.g. the warm-CLI lane's `thinking` reply field).

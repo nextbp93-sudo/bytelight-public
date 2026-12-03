@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { WebSocketServer, WebSocket } from 'ws';
 import { IncomingMessage, Server as HTTPServer } from 'http';
 import type { Socket } from 'net';
@@ -5,6 +6,7 @@ import { parse as parseCookie } from 'cookie';
 import crypto from 'crypto';
 import { readFileSync, statSync } from 'fs';
 import { isLocalhost } from '../middleware/localhost.js';
+import { allowedHostsFrom, openHouseHostAllowed } from '../middleware/open-house.js';
 import type {
   ClientMessage,
   ServerMessage,
@@ -23,6 +25,7 @@ import {
   listThreads,
   getThread,
   createThread,
+  requireThreadRoster,
   updateThreadActivity,
   getTodayThread,
   getRoutingThreadId,
@@ -63,6 +66,7 @@ import { buildCommandRegistry, handleCommand } from './commands.js';
 import { getActiveStreamSnapshots } from './active-streams.js';
 import { errMessage } from '../util/errors.js';
 import { bellStatus } from './bell-status.js';
+import { isLocalBrain } from './local-brain.js';
 
 function getAllowedOrigins(): string[] {
   const config = getBytelightConfig();
@@ -225,6 +229,16 @@ export function createWebSocketServer(server: HTTPServer, agentService?: AgentSe
       return;
     }
 
+    // A house with no password answers only its own address: a rebinding page
+    // sends a matching Origin and Host, so only the Host itself tells it apart
+    // (middleware/open-house.ts).
+    if (!appPassword && !openHouseHostAllowed(request.headers.host, allowedHostsFrom(getBytelightConfig().cors.origins), request.headers as Record<string, unknown>)) {
+      console.log(`[WS Upgrade] REJECTED: no password set and host ${request.headers.host} is not this machine`);
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     // Validate session if password is set
     if (appPassword) {
       const cookieHeader = request.headers.cookie;
@@ -281,6 +295,7 @@ export function createWebSocketServer(server: HTTPServer, agentService?: AgentSe
     extWs.messageCount = 0;
     extWs.messageWindowStart = Date.now();
     extWs.prosodyAbort = null;
+    extWs.realtimeProsody = null;
     extWs.missedPongs = 0;
     extWs.lastPongAt = Date.now();
 
@@ -301,7 +316,7 @@ export function createWebSocketServer(server: HTTPServer, agentService?: AgentSe
     extWs.send(JSON.stringify(connectedMsg));
 
     // The word under the faces as it stands, so a phone that connects in the
-    // middle of a bell shows it (services/bell-status.ts, Aerie).
+    // middle of a bell shows it (services/bell-status.ts).
     const statusWordMsg: ServerMessage = { type: 'status_word', ...bellStatus().now() };
     extWs.send(JSON.stringify(statusWordMsg));
 
@@ -588,6 +603,8 @@ export function createWebSocketServer(server: HTTPServer, agentService?: AgentSe
         extWs.prosodyAbort.abort();
         extWs.prosodyAbort = null;
       }
+      extWs.realtimeProsody?.abort();
+      extWs.realtimeProsody = null;
       if (extWs.transcriptionAbort) {
         extWs.transcriptionAbort.abort();
         extWs.transcriptionAbort = null;
@@ -649,8 +666,8 @@ export function createWebSocketServer(server: HTTPServer, agentService?: AgentSe
 /**
  * Slice 4A — plan which companion brains answer a dispatch turn, in what order.
  * Roster seats dedupe by brain (Companion A + Companion B are two seats over one brain →
- * one turn). Empty roster falls back to the local brain alone (byte-identical
- * to pre-4A behavior for unseated threads). The returned order is SHUFFLED
+ * one turn). An empty roster plans nothing: nobody is seated, so no model is
+ * called (Phase 1.2; every stored thread carries a roster). The returned order is SHUFFLED
  * every call — the operator's rule: no standing hierarchy, no "locals first" receiving
  * line; who speaks first varies every turn. Exported for contract tests.
  */
@@ -659,7 +676,6 @@ export function planDispatchOrder(roster: ReadonlyArray<Pick<Companion, 'brain'>
   for (const seat of roster) {
     if (!brains.includes(seat.brain)) brains.push(seat.brain);
   }
-  if (brains.length === 0) brains.push('companion-a-b');
   // Fisher-Yates — order varies every turn.
   for (let i = brains.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -901,6 +917,12 @@ async function handleMessageSend(
     // brain alone — byte-identical to pre-4A behavior.
     const dispatchTurnId = crypto.randomUUID();
     const brains = planDispatchOrder(getThreadRoster(thread.id));
+    if (brains.length === 0) {
+      // Phase 1.2: nobody seated, nobody answers. The message is kept; the
+      // owner is told why the room is quiet instead of waiting on a reply.
+      console.warn(`[dispatch] thread ${thread.id} has no seated companions — message kept, no turn run`);
+      sendError(ws, 'empty_roster', 'Nobody is seated in this thread yet. Add a companion to it and they will answer.');
+    }
     // Written down until the turn ends, so a restart that cuts it off picks
     // it back up on boot (services/db/turn-leases.ts).
     leaseId = leaseTurn({ threadId: thread.id, userMessageId: userMessage.id, prompt: agentPrompt, hadImages: !!agentImages?.length });
@@ -911,7 +933,7 @@ async function handleMessageSend(
     // her. A single-brain roster never fills it — byte-identical to before.
     const roomVoices: Array<{ name: string; text: string }> = [];
     for (const brain of brains) {
-      if (brain === 'companion-a-b') {
+      if (isLocalBrain(brain)) {
         agentResponse = await agentService.processMessage(
           thread.id,
           agentPrompt,
@@ -1068,6 +1090,7 @@ function handleCreateThread(
     type: 'named',
     createdAt: new Date().toISOString(),
     sessionType: 'v2',
+    companionIds: requireThreadRoster(msg.companionIds),
   });
 
   registry.broadcast({ type: 'thread_created', thread });
@@ -1143,7 +1166,12 @@ function discardActiveCapture(ws: ExtendedWebSocket): void {
   ws.voiceAudioChunkCount = 0;
   ws.voiceAnalyzeToneRequested = false;
   ws.activeRecordingId = null;
+  ws.realtimeProsody?.abort();
+  ws.realtimeProsody = null;
 }
+
+// How long a finished utterance waits for Hume's live tone scores.
+const REALTIME_PROSODY_WAIT_MS = 1_800;
 
 function handleVoiceStart(
   ws: ExtendedWebSocket,
@@ -1156,21 +1184,33 @@ function handleVoiceStart(
   ws.transcriptionAbort = null;
   ws.prosodyAbort?.abort();
   ws.prosodyAbort = null;
+  ws.realtimeProsody?.abort();
+  ws.realtimeProsody = null;
   ws.audioChunks = [];
   ws.audioBytes = 0;
   ws.voiceAudioChunkCount = 0;
   ws.isRecording = true;
   ws.audioMimeType = safeAudioMimeType(msg.mimeType);
   ws.voiceCaptureMode = msg.mode || 'dictation';
-  // Tone analysis is accepted and stored, but byte-light's batch-Hume prosody
-  // is vendor-dead (gated behind VOICE_LEGACY_HUME_BATCH). Realtime prosody
-  // sessions are a later slice; here analyzeTone degrades silently and, when
-  // requested, is reported as 'unavailable' rather than surfacing an error.
+  // Tone is a conversation-mode opt-in. It runs on Hume's live EVI stream;
+  // the old batch API stays dead.
+  // Without a Hume key the request is still honoured as 'unavailable'.
   ws.voiceAnalyzeToneRequested = (
     ws.voiceCaptureMode === 'conversation'
     && msg.analyzeTone === true
   );
   ws.activeRecordingId = typeof msg.recordingId === 'string' ? msg.recordingId : null;
+
+  if (ws.voiceAnalyzeToneRequested && voiceServiceInstance?.canAnalyzeRealtimeProsody === true) {
+    try {
+      // Open before the first MediaRecorder blob so EVI receives a continuous
+      // live WebM stream. The phone cancels silent starts after ten seconds.
+      ws.realtimeProsody = voiceServiceInstance.createRealtimeProsodySession();
+    } catch {
+      // Tone is optional; microphone capture and transcription continue.
+      ws.realtimeProsody = null;
+    }
+  }
 }
 
 function handleVoiceAudio(
@@ -1201,6 +1241,7 @@ function handleVoiceAudio(
 
   ws.audioChunks.push(chunk);
   ws.audioBytes += chunk.length;
+  ws.realtimeProsody?.pushAudio(chunk);
 }
 
 async function handleVoiceStop(
@@ -1215,8 +1256,13 @@ async function handleVoiceStop(
   const toneRequested = ws.voiceAnalyzeToneRequested;
   ws.voiceAudioChunkCount = 0;
   ws.voiceAnalyzeToneRequested = false;
+  // This utterance's live tone sidecar now belongs to this stop; a newer
+  // voice_start opens its own.
+  const realtimeProsody = ws.realtimeProsody ?? null;
+  ws.realtimeProsody = null;
 
   if (ws.audioChunks.length === 0) {
+    realtimeProsody?.abort();
     const statusMsg: ServerMessage = {
       type: 'transcription_status',
       status: 'error',
@@ -1301,16 +1347,21 @@ async function handleVoiceStop(
     const prosodyAbort = new AbortController();
     ws.prosodyAbort = prosodyAbort;
 
-    // Fire Whisper + Hume in parallel — prosody is enrichment, not critical path
-    const [transcript, prosody] = await Promise.all([
-      voiceServiceInstance.transcribe(audioBuffer, ws.audioMimeType),
-      voiceServiceInstance.canAnalyzeProsody
+    // Fire Whisper + Hume in parallel — prosody is enrichment, not critical
+    // path. A live call's tone comes from its EVI sidecar (bounded wait);
+    // dictation only ever uses the legacy batch path, which is off by default.
+    const prosodyPromise: Promise<Record<string, number> | null> = realtimeProsody
+      ? realtimeProsody.finish(REALTIME_PROSODY_WAIT_MS).catch(() => null)
+      : voiceServiceInstance.canAnalyzeProsody
         ? voiceServiceInstance.analyzeProsody(audioBuffer, ws.audioMimeType, prosodyAbort.signal).catch(err => {
             if (err?.name === 'AbortError') return null;
             console.warn('[Voice] Prosody analysis failed (continuing):', err);
             return null;
           })
-        : Promise.resolve(null),
+        : Promise.resolve(null);
+    const [transcript, prosody] = await Promise.all([
+      voiceServiceInstance.transcribe(audioBuffer, ws.audioMimeType),
+      prosodyPromise,
     ]);
 
     // A newer voice_start superseded this turn while we were transcribing;
@@ -1384,6 +1435,7 @@ async function handleVoiceStop(
     };
     ws.send(JSON.stringify(completeMsg));
   } catch (error) {
+    realtimeProsody?.abort();
     console.error('[Voice] Transcription error:', error);
     const errorMsg: ServerMessage = {
       type: 'transcription_status',
@@ -1417,6 +1469,8 @@ function handleVoiceCancel(
   ws.transcriptionAbort = null;
   ws.prosodyAbort?.abort();
   ws.prosodyAbort = null;
+  ws.realtimeProsody?.abort();
+  ws.realtimeProsody = null;
 }
 
 function handleVoiceMode(

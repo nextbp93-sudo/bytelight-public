@@ -1,5 +1,6 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
- * Warm-lane delta accounting (Aerie 18ec6725, hand-port) — the rule that
+ * Warm-lane delta accounting — the rule that
  * turns a transcript's RUNNING totals into per-turn usage rows:
  *   • known fixtures produce exact totals through readSessionUsage,
  *   • rereading an unchanged transcript does not double-count,

@@ -1,12 +1,15 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { Router } from 'express';
-import { getConfigBool, setConfig } from '../services/db.js';
+import { getConfigBool, setConfig, getThread, getRoutingThreadIdForSource, setRoutingThreadIdForSource } from '../services/db.js';
 import { getSecret } from '../services/secrets.js';
 import { DiscordService } from '../services/discord/index.js';
 import type { AgentService } from '../services/agent.js';
 import { getDiscordConfig, getAllowedUsers, getAllowedGuilds, getActiveChannels } from '../services/discord/config.js';
 import { getRulesData, saveRules } from '../services/discord/rules.js';
+import { getDiscordRouting, setDiscordRouting, getOwnThreadChannels, setOwnThreadChannels, DISCORD_ROUTINGS, type DiscordRouting } from '../services/discord/routing.js';
 import type { ServerRule, ChannelRule, UserRule, RulesData } from '../services/discord/rules.js';
 import { registry } from '../services/registry.js';
+import { shareWithInternal } from '../internal-server.js';
 
 export function createDiscordRoutes(): Router {
   const router = Router();
@@ -29,6 +32,18 @@ export function createDiscordRoutes(): Router {
     }
   });
 
+  // Servers and their rooms by name, for the tab's pickers. Empty while the
+  // gateway is off: the tab falls back to showing ids.
+  router.get('/discord/directory', (req, res) => {
+    try {
+      const discordService = req.app.locals.discordService as DiscordService | null;
+      res.json({ guilds: discordService?.listDirectory() ?? [] });
+    } catch (error) {
+      console.error('Error reading the Discord directory:', error);
+      res.status(500).json({ error: 'Failed to read the Discord directory' });
+    }
+  });
+
   router.post('/discord/toggle', async (req, res) => {
     try {
       const { enabled } = req.body as { enabled: boolean };
@@ -47,6 +62,7 @@ export function createDiscordRoutes(): Router {
         const service = new DiscordService(agentService, registry);
         await service.start();
         req.app.locals.discordService = service;
+        shareWithInternal('discordService', service);
         setConfig('discord.enabled', 'true');
         console.log('[Discord] Gateway enabled via settings toggle');
         res.json({ success: true, message: 'Discord gateway started' });
@@ -56,6 +72,7 @@ export function createDiscordRoutes(): Router {
         if (service) {
           await service.stop();
           req.app.locals.discordService = null;
+          shareWithInternal('discordService', null);
         }
         setConfig('discord.enabled', 'false');
         console.log('[Discord] Gateway disabled via settings toggle');
@@ -132,6 +149,11 @@ export function createDiscordRoutes(): Router {
         allowedUsers: [...getAllowedUsers()],
         allowedGuilds: [...getAllowedGuilds()],
         activeChannels: [...getActiveChannels()],
+        routing: getDiscordRouting(),
+        ownThreadChannels: getOwnThreadChannels(),
+        // The thread "Home" means for Discord: null = the Home thread itself.
+        // Same setting the Routing tab used to show (/threads/routing/discord).
+        homeThreadId: getRoutingThreadIdForSource('discord'),
       });
     } catch (error) {
       console.error('Error fetching Discord settings:', error);
@@ -143,6 +165,12 @@ export function createDiscordRoutes(): Router {
   router.put('/discord/settings', (req, res) => {
     try {
       const body = req.body as Record<string, unknown>;
+      // Check the picked thread before writing anything, so a stale pick
+      // never half-saves the rest.
+      if (typeof body.homeThreadId === 'string' && body.homeThreadId && !getThread(body.homeThreadId)) {
+        res.status(404).json({ error: 'That thread no longer exists. Pick another.' });
+        return;
+      }
 
       // Map of setting keys to their DB config keys
       const settingsMap: Record<string, string> = {
@@ -183,6 +211,23 @@ export function createDiscordRoutes(): Router {
         }
       }
 
+      if (typeof body.routing === 'string' && DISCORD_ROUTINGS.includes(body.routing as DiscordRouting)) {
+        setDiscordRouting(body.routing as DiscordRouting);
+        updated++;
+      }
+      if ('homeThreadId' in body) {
+        const id = typeof body.homeThreadId === 'string' && body.homeThreadId ? body.homeThreadId : null;
+        if (id !== getRoutingThreadIdForSource('discord')) {
+          setRoutingThreadIdForSource('discord', id);
+          registry.broadcast({ type: 'routing_thread_source_changed', source: 'discord', threadId: id });
+        }
+        updated++;
+      }
+      if (Array.isArray(body.ownThreadChannels)) {
+        setOwnThreadChannels(body.ownThreadChannels.filter((v): v is string => typeof v === 'string'));
+        updated++;
+      }
+
       // Return current state after update
       const config = getDiscordConfig();
       res.json({
@@ -192,6 +237,11 @@ export function createDiscordRoutes(): Router {
         allowedUsers: [...getAllowedUsers()],
         allowedGuilds: [...getAllowedGuilds()],
         activeChannels: [...getActiveChannels()],
+        routing: getDiscordRouting(),
+        ownThreadChannels: getOwnThreadChannels(),
+        // The thread "Home" means for Discord: null = the Home thread itself.
+        // Same setting the Routing tab used to show (/threads/routing/discord).
+        homeThreadId: getRoutingThreadIdForSource('discord'),
       });
     } catch (error) {
       console.error('Error updating Discord settings:', error);

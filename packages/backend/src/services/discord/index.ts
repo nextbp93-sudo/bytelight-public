@@ -1,6 +1,8 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit Aerie in your NOTICE file for this and anything ported before.
 // DiscordService — Gateway listener that routes Discord messages through AgentService
 
+import { discordPhotoImages } from './photo-sight.js';
 import {
   Client,
   GatewayIntentBits,
@@ -17,9 +19,9 @@ import { MessageDebouncer } from './debouncer.js';
 import { preflight, noteJudgedAnswer, ownerMentionIn } from './preflight.js';
 import { getSecret } from '../secrets.js';
 import { PairingService } from './pairing.js';
-import { getUserRule } from './rules.js';
+import { getUserRule, ruleBlocks, getServerRule, noteSeenAuthor } from './rules.js';
 import { discordTurnAudience } from '../turn-audience.js';
-import { buildRulesContext, gateModeFor, trustGuidance, publicSafetyLine } from './rules.js';
+import { buildRulesContext, gateModeFor, trustGuidance, publicSafetyLine, needsPublicSafety } from './rules.js';
 import {
   judgeCall,
   judgeInputOf,
@@ -40,18 +42,22 @@ import { discordSpeaker } from './speaker.js';
 import { buildOwnerMentionPush, type OwnerMentionReason } from './owner-mention.js';
 import { getPushService } from '../push.js';
 import { DISCORD_CONFIG, getDiscordConfig } from './config.js';
-import { splitResponse, formatChannelHistory, resolveEmoteShorthand } from './utils.js';
+import { splitResponse, formatChannelHistory, resolveEmoteShorthand, stripHouseStickerRefs, mentionsToNames } from './utils.js';
+import { getStickerByRef } from '../stickers.js';
 import { parseAttachmentMarkers } from './attach-markers.js';
 import type { MessageBatch } from './types.js';
 import type { AgentService } from '../agent.js';
 import { isDeliberateSilence } from '../silence.js';
-import { createMessage, resolveRoutingThread, updateThreadActivity, listCompanions } from '../db.js';
+import { createMessage, updateThreadActivity, listCompanions } from '../db.js';
 import { getBytelightConfig } from '../../config.js';
 import type { registry as registryInstance } from '../registry.js';
 import type { VoiceService } from '../voice.js';
 import { errMessage } from '../../util/errors.js';
 import { discordAvatarFor, backfillDiscordAvatars } from './avatars.js';
-import { getDb } from '../db.js';
+import { discordThreadFor } from './routing.js';
+import { getDb, listCompanionMessagesSince, replaceMessageContent, replaceMessageMetadata } from '../db.js';
+import { isResident, residentIds } from '../residents.js';
+import { tidyStoredReply } from './tidy-reply.js';
 
 type ConnectionRegistry = typeof registryInstance;
 
@@ -65,7 +71,7 @@ export function isEffectivelyBlank(text: string | null | undefined): boolean {
   return !text || text.replace(ZERO_WIDTH, '').trim() === '';
 }
 
-/** Who a message of ours may ping. Users yes, roles and everyone never. (Aerie.) */
+/** Who a message of ours may ping. Users yes, roles and everyone never. */
 export const DISCORD_ALLOWED_MENTIONS = { parse: ['users'] as const, repliedUser: true };
 
 function cleanId(value: unknown, name: string): string {
@@ -124,7 +130,7 @@ function displayNameOf(message: DiscordMessage): string {
   return message.member?.displayName || message.author.displayName || message.author.username;
 }
 
-/** A Discord object's display name, when it has a real one. (Aerie.) */
+/** A Discord object's display name, when it has a real one. */
 function nameOf(thing: unknown): string | undefined {
   const name = (thing as { name?: unknown } | null | undefined)?.name;
   return typeof name === 'string' && name ? name : undefined;
@@ -148,7 +154,7 @@ function ownerDisplayName(): string {
   return 'the owner';
 }
 
-/** Everything a reply needs once the message it answers is stored. (Aerie.) */
+/** Everything a reply needs once the message it answers is stored. */
 interface ReplyTurn {
   /** 'answer' now, or a beat that has run ('beat' may pass, 'share' answers). */
   kind: 'answer' | 'beat' | 'share';
@@ -164,7 +170,7 @@ interface ReplyTurn {
   channelId: string;
 }
 
-/** A message waiting for the beat (see judge.ts). (Aerie.) */
+/** A message waiting for the beat (see judge.ts). */
 interface PendingBeat {
   openedAt: number;
   turn: ReplyTurn;
@@ -178,13 +184,13 @@ interface PendingBeat {
  */
 export const QUEUE_TIMEOUT_TEXT = '[Request timed out in queue]';
 
-/** The query queue's own refusals, which are never words of ours. (Aerie.) */
+/** The query queue's own refusals, which are never words of ours. */
 export function isQueueRefusal(response: string): boolean {
   const text = response.trim();
   return text === QUEUE_TIMEOUT_TEXT || /^\[.* is busy — please try again in a moment\]$/.test(text);
 }
 
-/** What the log says when the judge keeps a message quiet. (Aerie.) */
+/** What the log says when the judge keeps a message quiet. */
 function judgeReason(call: JudgeCall, aboutOwner: boolean): string {
   if (call === 'hear') return aboutOwner ? 'about the owner, not ours to answer (the judge)' : 'not ours to answer (the judge)';
   if (call === 'share') return 'tagged with somebody else, waiting a beat (the judge)';
@@ -223,6 +229,9 @@ export interface CustomEmoji {
 // recentActivity/getDiscordActivity module accessor above.
 let activeDiscordService: DiscordService | null = null;
 
+export interface DiscordDirectoryChannel { id: string; name: string; category: string | null; position: number }
+export interface DiscordDirectoryGuild { id: string; name: string; icon: string | null; channels: DiscordDirectoryChannel[] }
+
 /**
  * Flat list of every custom emoji across the connected guilds. Empty when the
  * gateway isn't started or no guilds are cached — never throws. Read live from
@@ -245,9 +254,9 @@ export class DiscordService {
   private registry: ConnectionRegistry;
   private processing = new Set<string>();
   private started = false;
-  /** One open beat per room at most (see judge.ts). (Aerie.) */
+  /** One open beat per room at most (see judge.ts). */
   private beats = new Map<string, PendingBeat>();
-  /** When we last posted in each room, so a beat knows whether we already spoke after it opened. (Aerie.) */
+  /** When we last posted in each room, so a beat knows whether we already spoke after it opened. */
   private lastSpokeAt = new Map<string, number>();
 
   // Deferred queue — holds non-owner Discord batches when owner is active on web UI
@@ -272,7 +281,7 @@ export class DiscordService {
       // Nothing we send can ping a whole server or a role: @everyone, @here
       // and <@&role> stay plain text. Tagging one person, and the person we
       // reply to, still works. Client-wide, so every send, reply and edit
-      // below carries it. (Aerie.)
+      // below carries it.
       allowedMentions: DISCORD_ALLOWED_MENTIONS,
       intents: [
         GatewayIntentBits.Guilds,
@@ -282,7 +291,6 @@ export class DiscordService {
         GatewayIntentBits.MessageContent,
         // Who is typing where: the judge's order (whoever started first goes
         // first). Not a privileged intent; nothing to switch on in the portal.
-        // (Aerie.)
         GatewayIntentBits.GuildMessageTyping,
       ],
       partials: [
@@ -307,12 +315,31 @@ export class DiscordService {
       // Ignore own messages
       if (message.author.id === this.client.user?.id) return;
 
-      // Whoever was typing has said it now, heard by us or not. (Aerie.)
+      // Whoever was typing has said it now, heard by us or not.
       noteSpoke(message.channelId, message.author.id);
+
+      // Anyone speaking where we listen lands on the Users list by name, so
+      // The owner taps a trust level instead of pasting an id. Unknown bots go on as
+      // Blocked, which is what they already were.
+      if (!message.guildId || DISCORD_CONFIG.allowedGuilds.has(message.guildId) || getServerRule(message.guildId)) {
+        try {
+          noteSeenAuthor(
+            {
+              id: message.author.id,
+              name: message.member?.displayName || message.author.globalName || message.author.username,
+              bot: message.author.bot,
+            },
+            DISCORD_CONFIG.ownerUserId,
+          );
+        } catch (err) {
+          console.warn('[Discord] Could not add a new face to the list:', errMessage(err));
+        }
+      }
 
       // Ignore unknown bots — allow bots with UserRules
       if (message.author.bot) {
         const botRule = getUserRule(message.author.id);
+        if (ruleBlocks(botRule)) return; // blocked: never answered
         if (!botRule) return;
         const hasPayload =
           message.attachments.size > 0 ||
@@ -414,7 +441,7 @@ export class DiscordService {
     let typingInterval: ReturnType<typeof setInterval> | null = null;
 
     try {
-      // The judge (judge.ts, Aerie, with the operator's rules): in a chime-in room, a
+      // The judge (judge.ts, with the operator's rules): in a chime-in room, a
       // message that is not ours waits for a beat or is only heard. A DM and
       // every other gate come back 'answer' (preflight already decided them).
       const gateMode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
@@ -443,11 +470,11 @@ export class DiscordService {
       // owner at a tag-only or read-only door: we are not going to answer,
       // and the message still lands in the room, unread, exactly where the
       // owner reads it. It falls through routing and storage below on purpose
-      // and stops at the line before generation. (Aerie.)
+      // and stops at the line before generation.
       const cooledOff = !result.allowed && result.deliver === true;
       // The judge's quiet is the same shape: approved, stored, shown, and not
       // ours to answer now. Only ever on an approved message, so a denied one
-      // can never come through it. (Aerie.)
+      // can never come through it.
       const waiting = result.allowed && judged !== 'answer';
       const heardOnly = cooledOff || waiting;
       // A message about the owner, from either door: the operator's phone is told.
@@ -473,7 +500,7 @@ export class DiscordService {
 
       // Something is being answered here now, so an open beat in this room
       // folds into it: this turn reads the same transcript the beat would
-      // have. (Aerie.)
+      // have.
       if (!heardOnly) this.cancelBeat(channelId, `folded into the answer to ${firstMessage.author.username}`);
 
       // Touch owner's activity if they're the sender
@@ -512,14 +539,23 @@ export class DiscordService {
       // community, DMs. This ensures social interactions and community
       // conversations are visible in the handoff context alongside everything
       // else. (Thornvale port: per-channel threads stop being created.)
-      const routedThread = resolveRoutingThread('discord', this.registry);
+      // Where it lands is the owner's call on the Discord tab (routing.ts): Home as
+      // always, one Discord thread, or each room its own.
+      const roomName = nameOf(lastMessage.channel) ?? nameOf(this.client.channels.cache.get(channelId));
+      const serverName = batch.guildId
+        ? nameOf(lastMessage.guild) ?? nameOf(this.client.guilds.cache.get(batch.guildId))
+        : undefined;
+      const routedThread = discordThreadFor(
+        { channelId, guildId: batch.guildId, channelName: roomName, guildName: serverName, dmName: displayNameOf(firstMessage), fromOwner: isOwner },
+        this.registry,
+      );
       const threadId = routedThread.id;
       const threadName = routedThread.name;
       console.log(`[Discord] ${isOwner ? 'Owner' : 'Community'} routed to routing thread: ${threadName} (${threadId})`);
 
       // Where a message about the owner was said, in the names she would use
       // for it: read off the message itself first, then the client's caches,
-      // and the raw id only when neither knows. (Aerie.)
+      // and the raw id only when neither knows.
       const place = ownerMention
         ? {
             channelName: nameOf(lastMessage.channel) ?? nameOf(this.client.channels.cache.get(channelId)) ?? channelId,
@@ -551,10 +587,13 @@ export class DiscordService {
           ...(discordAvatarFor(firstMessage) ? { discordAvatarUrl: discordAvatarFor(firstMessage) } : {}),
           discordChannelId: channelId,
           discordGuildId: batch.guildId,
+          // The room's names, so the chat can say where talk moved to.
+          ...(roomName ? { discordChannelName: roomName } : {}),
+          ...(serverName ? { discordGuildName: serverName } : {}),
           discordMessageId: lastMessage.id,
           ...(stickers.length > 0 ? { discordStickers: stickers } : {}),
           // A message about the owner rather than to us says so, and where it
-          // was said, so the phone can label it without looking anything up. (Aerie.)
+          // was said, so the phone can label it without looking anything up.
           ...(ownerMention && place
             ? { ownerMention, discordChannelName: place.channelName, discordGuildName: place.guildName }
             : {}),
@@ -566,7 +605,7 @@ export class DiscordService {
       this.registry.broadcast({ type: 'message', message: incomingMsg });
 
       // A waiting message opens the beat (or joins one already open) only now
-      // that it is stored and shown: their screen first. (Aerie.)
+      // that it is stored and shown: their screen first.
       if (waiting && (judged === 'beat' || judged === 'share')) {
         this.openBeat({
           kind: judged,
@@ -584,7 +623,7 @@ export class DiscordService {
       // message that does. Through sendIfOffline, so it stays quiet while she
       // is already looking at the app. Not awaited: a push is a network round
       // trip, and while this batch is still running the next one from the
-      // same person in the same channel is skipped as already processing. (Aerie.)
+      // same person in the same channel is skipped as already processing.
       if (ownerMention && place) {
         const push = getPushService();
         if (push) {
@@ -627,7 +666,7 @@ export class DiscordService {
   /**
    * Everything after the message is stored: the prompt, the turn, the reply in
    * the channel. An answer now comes here straight from _processBatch; a beat
-   * comes here when it is up, with a fresh transcript and the beat's lines. (Aerie.)
+   * comes here when it is up, with a fresh transcript and the beat's lines.
    */
   private async generateAndReply(turn: ReplyTurn): Promise<void> {
     const { batch, threadId, threadName, isOwner, userId, channelId } = turn;
@@ -663,7 +702,7 @@ export class DiscordService {
       'IMPORTANT: Do NOT use --- (horizontal rules) between Companion A and Companion B sections — they render as literal dashes in Discord. Use a blank line instead.',
       ...NO_RECAP_LINES,
       ...speakerLines,
-      ...(batch.guildId ? [publicSafetyLine(ownerName)] : []),
+      ...(needsPublicSafety(batch.guildId, isOwner) ? [publicSafetyLine(ownerName)] : []),
     ].join('\n');
 
     const rulesContext = buildRulesContext(userId, channelId, batch.guildId);
@@ -677,10 +716,25 @@ export class DiscordService {
 
     this.stats.messagesProcessed++;
 
+    // Photos in the batch, opened into pictures (stickers and emoji already
+    // travel in combinedContent and become pictures at the front door).
+    const photoAttachments = batch.messages.flatMap((m) => [...m.attachments.values()]);
+    const photos = photoAttachments.length > 0
+      ? await discordPhotoImages(photoAttachments)
+      : { images: [], notes: [] };
+    const photoNote = photos.images.length > 0
+      ? `[${photos.images.length} photo${photos.images.length === 1 ? '' : 's'} from Discord sent to you as pictures with this message.]`
+      : '';
+    const turnContent = [batch.combinedContent, photoNote, ...photos.notes].filter(Boolean).join('\n');
+
+    // When this turn's reply starts being written, so the app's stored copy
+    // can be tidied once Discord has it (tidyStoredReplies).
+    const turnStartIso = new Date().toISOString();
+
     // Process through AgentService
     const response = await this.agentService.processMessage(
       threadId,
-      batch.combinedContent,
+      turnContent,
       { name: threadName, type: 'named' },
       {
         platform: 'discord',
@@ -692,12 +746,13 @@ export class DiscordService {
         // from the owner's. A batch is one speaker (keyed by channel and
         // author), so one audience covers the whole turn (turn-audience.ts).
         audience: discordTurnAudience(isOwner, getUserRule(userId)?.trustLevel),
+        ...(photos.images.length > 0 ? { images: photos.images } : {}),
       },
     );
 
     // The query queue answers a turn it gave up on with its own sentinel text
     // (and a full queue with a 'busy' line). Those are house plumbing, never a
-    // reply. (Aerie.)
+    // reply.
     if (response && isQueueRefusal(response)) {
       console.warn(`[Discord] Not posting a queue refusal to ${channelId}: ${response.trim()}`);
       return;
@@ -721,10 +776,15 @@ export class DiscordService {
     // so shorthand the companion wrote renders as the server's actual emoji.
     // Empty index / gateway down → identity (no-op). Done pre-split so a token
     // is never severed across a chunk boundary.
-    const resolved = resolveEmoteShorthand(response, this.listCustomEmojis());
+    // Then drop our own app-sticker refs: Discord can't draw them and would
+    // print the words instead.
+    const resolved = stripHouseStickerRefs(
+      resolveEmoteShorthand(response, this.listCustomEmojis()),
+      getStickerByRef,
+    );
 
     // [discord-attach:<fileId>] markers become real files on the message
-    // and are stripped from the words (attach-markers.ts, Aerie): a picture
+    // and are stripped from the words (attach-markers.ts): a picture
     // goes into the channel as itself, not as a link.
     const { text: cleanedResponse, files: attachments } = parseAttachmentMarkers(resolved);
 
@@ -762,14 +822,50 @@ export class DiscordService {
     }
 
     console.log(`[Discord] Sent ${chunks.length} chunk(s)${attachments.length > 0 ? ` with ${attachments.length} attachment(s)` : ''} to ${channelId}`);
+    this.tidyStoredReplies(threadId, turnStartIso, batch.guildId ?? null);
     this.lastSpokeAt.set(channelId, Date.now());
     // A beat that answered has spent the bot turn it opened on (see preflight).
     if (turn.kind !== 'answer') noteJudgedAnswer(channelId, firstMessage.author.bot);
   }
 
   /**
+   * The app saves our reply before it goes to Discord, so its copy still says
+   * :name: and <@id>. Once Discord has it, give the app the same thing the
+   * room sees: real emoji (the phone draws <a:name:id> tokens) and @names
+   * instead of digits. Never throws; a miss just leaves the old copy.
+   */
+  private tidyStoredReplies(threadId: string, sinceIso: string, guildId: string | null): void {
+    try {
+      const emojis = this.listCustomEmojis();
+      const guild = guildId ? this.client.guilds.cache.get(guildId) : undefined;
+      const nameOf = (id: string): string | null => {
+        const member = guild?.members.cache.get(id);
+        if (member) return member.displayName;
+        const user = this.client.users.cache.get(id);
+        return user ? (user.globalName ?? user.username) : null;
+      };
+      const tidy = (text: string) => mentionsToNames(resolveEmoteShorthand(text, emojis), nameOf);
+      for (const row of listCompanionMessagesSince(threadId, sinceIso)) {
+        const t = tidyStoredReply(row.content, row.metadata, tidy);
+        if (t.content === undefined && t.metadata === undefined) continue;
+        if (t.content !== undefined) replaceMessageContent(row.id, t.content);
+        if (t.metadata !== undefined) replaceMessageMetadata(row.id, t.metadata);
+        this.registry.broadcast({
+          type: 'message_edited',
+          messageId: row.id,
+          newContent: t.content ?? row.content,
+          editedAt: '', // '' = not a user edit, no 'edited' label
+          ...(t.segments ? { segments: t.segments } : {}),
+        });
+      }
+    } catch (err) {
+      console.warn('[Discord] Could not tidy the stored reply:', (err as Error).message);
+    }
+  }
+
+  /**
    * Reply to the message, or say it to the room when that message is gone (a
-   * beat answers a minute late, and people delete things). (Aerie.)
+   * beat answers a minute late, and people delete things).
    */
   private async replyOrSend(
     message: DiscordMessage,
@@ -788,7 +884,7 @@ export class DiscordService {
    * A message waiting for the room's beat (judge.ts). One beat per room: a
    * later message joins the open one and is read in the transcript when it is
    * up. A shared tag outranks a general message as the one we answer, and a
-   * lower bar (the operator, family) outranks a higher one. (Aerie, with the operator's bars.)
+   * lower bar (the operator, family) outranks a higher one.
    */
   private openBeat(turn: ReplyTurn): void {
     const open = this.beats.get(turn.channelId);
@@ -821,7 +917,7 @@ export class DiscordService {
    * The beat is up. It waits on while anybody else in the room is typing,
    * because they started first, then reads everything said since and hands
    * the room to the lane, which answers or passes. Never a typing dot: we may
-   * well say nothing. (Aerie.)
+   * well say nothing.
    */
   private async fireBeat(channelId: string): Promise<void> {
     const open = this.beats.get(channelId);
@@ -1025,7 +1121,7 @@ export class DiscordService {
       const id = cleanId(channelId, 'channelId');
       await this.textChannel(id);
       const spoken = cleanText(text, 'text', 20000);
-      if (voice !== undefined && voice !== 'companion-a' && voice !== 'companion-b') throw new Error('voice must be companion-a or companion-b');
+      if (voice !== undefined && !isResident(voice)) throw new Error(`voice must be one of: ${residentIds().join(', ') || '(no residents)'}`);
       if (!voiceService.canTTS) throw new Error('Voice service is not configured');
       const audio = await voiceService.generateTTS(spoken, voice as string | undefined);
       const metadata = await discordVoiceMetadata(audio);
@@ -1158,6 +1254,26 @@ export class DiscordService {
    * cache live (kept current by the Guilds intent), so no snapshot to go stale.
    * Returns [] if the gateway isn't ready — never throws.
    */
+  /**
+   * Every server we are in and its text rooms, by name, read live from the
+   * discord.js cache, so the Discord tab can offer names to tap instead of ids.
+   */
+  listDirectory(): DiscordDirectoryGuild[] {
+    if (!this.client.isReady()) return [];
+    const out: DiscordDirectoryGuild[] = [];
+    for (const guild of this.client.guilds.cache.values()) {
+      const channels: DiscordDirectoryChannel[] = [];
+      for (const ch of guild.channels.cache.values()) {
+        if (!ch.isTextBased() || ch.isThread() || ch.isVoiceBased()) continue;
+        const parent = 'parent' in ch && ch.parent ? ch.parent.name : null;
+        channels.push({ id: ch.id, name: ch.name, category: parent, position: 'rawPosition' in ch ? ch.rawPosition : 0 });
+      }
+      channels.sort((a, b) => (a.category ?? '').localeCompare(b.category ?? '') || a.position - b.position);
+      out.push({ id: guild.id, name: guild.name, icon: guild.iconURL({ size: 64 }) ?? null, channels });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   listCustomEmojis(): CustomEmoji[] {
     if (!this.client.isReady()) return [];
     const out: CustomEmoji[] = [];

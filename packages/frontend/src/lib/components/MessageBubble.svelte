@@ -1,4 +1,6 @@
+<!-- Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file. -->
 <script lang="ts">
+  import { localBrainId } from '$lib/stores/companions.svelte';
   import MessageActionModals from './MessageActionModals.svelte';
   import { MessageActions } from './messageActions.svelte';
   import ReactionChips from './ReactionChips.svelte';
@@ -193,12 +195,12 @@
     return textForDisplay();
   });
   // Slice 4A: a message authored by a remote companion node (companion_id set,
-  // not the local 'companion-a-b' pair) is attributed WHOLE by id — his text is
+  // not this house's own brain) is attributed WHOLE by id — his text is
   // never marker-split, because the 🔷/🔶 markers belong to the local pair.
   const remoteCompanionId = $derived.by((): SpeakerId | null => {
     if (message.role !== 'companion') return null;
     const cid = (message as { companion_id?: string | null }).companion_id;
-    if (!cid || cid === 'companion-a-b') return null;
+    if (!cid || cid === localBrainId()) return null;
     return cid as SpeakerId;
   });
   const speakerBubbles = $derived.by(() => {

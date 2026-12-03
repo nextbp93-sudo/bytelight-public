@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit Aerie in your NOTICE file for this and anything ported before.
 // Preflight validation — layered auth pipeline
 
@@ -13,11 +14,25 @@ import {
   getUserRule,
   getServerRule,
   isUserAllowedInServer,
+  ruleBlocks,
 } from './rules.js';
 import { botGateDecision, noteApproved } from './bot-loop.js';
 
 export function isUserAllowed(userId: string): boolean {
   return DISCORD_CONFIG.allowedUsers.has(userId);
+}
+
+/**
+ * A person the operator set a trust level for on the Discord tab is someone
+ * they let in. Trust on the tab used to do nothing at the door: the allowlist
+ * was checked first, so a rule alone turned them away ("Guild not on
+ * allowlist"). A rule they saved themselves now opens the door for that
+ * person only.
+ * Not for a rule the house added on its own (auto), and never for Blocked.
+ * The rule's own server lists still apply after this (isUserAllowedInServer).
+ */
+export function ruleOpensDoor(rule: { trustLevel: string; auto?: boolean } | undefined): boolean {
+  return !!rule && !rule.auto && rule.trustLevel !== 'blocked';
 }
 
 export function isGuildAllowed(guildId: string | null): boolean {
@@ -60,7 +75,7 @@ export function summonsBot(message: Message): boolean {
 /**
  * Why this batch is about the owner, when the switch is on. Every message in
  * the batch is read, because the debouncer folds one person's rapid messages
- * together and their name can be in any of them. (Aerie.)
+ * together and their name can be in any of them.
  *
  * Never throws: not knowing who the owner is (config not loaded, nothing set)
  * means nothing is about the owner, and a door stays a door.
@@ -93,13 +108,13 @@ function aboutOwnerResult(reason: OwnerMentionReason): PreflightResult {
 /**
  * Every approved message is counted on the way out, in one place, so the
  * consecutive-bot guard cannot be bypassed by a branch that returns early.
- * A human resets the channel; a bot spends one of its turns. (Aerie.)
+ * A human resets the channel; a bot spends one of its turns.
  *
  * The guard counts bot messages we ANSWER. A bot message the judge sorts to
  * hear or to a beat (judge.ts) is not answered at approval, so it is not
  * counted here (countBotTurn: false) and is counted only if the beat answers
  * it (noteJudgedAnswer). A person still resets the room the moment they are
- * approved, whatever the judge says. (Aerie.)
+ * approved, whatever the judge says.
  */
 export async function preflight(
   batch: MessageBatch,
@@ -135,8 +150,15 @@ async function decide(batch: MessageBatch, pairingService: PairingService): Prom
   //
   // A capped channel comes back with deliver:true rather than a plain refusal:
   // an unknown bot is turned away at the door, and a trusted one we have simply
-  // run out of turns for is still HEARD. (Aerie.)
+  // run out of turns for is still HEARD.
   const authorRule = getUserRule(firstMessage.author.id);
+  // Blocked: somebody the owner never wants answered, in any server or DM.
+  // Their messages are not answered and not held for the owner. Checked
+  // before the bot cap here (this tree's cap can still deliver a capped
+  // bot's message), so a blocked bot is never even heard.
+  if (ruleBlocks(authorRule)) {
+    return { allowed: false, reason: 'User is blocked by the rules' };
+  }
   const botGate = botGateDecision({
     isBot: firstMessage.author.bot,
     hasRule: !!authorRule,
@@ -162,8 +184,8 @@ async function decide(batch: MessageBatch, pairingService: PairingService): Prom
     return { allowed: false, reason: 'Channel is read-only' };
   }
 
-  const userAllowed = isUserAllowed(userId);
   const userRule = getUserRule(userId);
+  const userAllowed = isUserAllowed(userId) || ruleOpensDoor(userRule);
   const serverRule = guildId ? getServerRule(guildId) : undefined;
 
   // Guild message flow
@@ -187,7 +209,7 @@ async function decide(batch: MessageBatch, pairingService: PairingService): Prom
     // heard and not answered. It sits here and nowhere earlier on purpose:
     // every door above has already said yes to this server, channel and
     // person, and a message that does address us never gets this far, so it
-    // is a turn and not also a notification. (Aerie.)
+    // is a turn and not also a notification.
     const needsMention = requiresMention(channelId, guildId, DISCORD_CONFIG.requireMentionInGuilds, parentChannelId);
     if (needsMention && !summonsBot(firstMessage)) {
       const aboutOwner = ownerMentionIn(batch);

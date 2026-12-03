@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 /**
  * Owner-made bells, the must-speak contract at fire time, and the spontaneous
  * engine — exercised against a real (scratch) database and a real
@@ -38,11 +39,14 @@ writeFileSync(
 const { loadConfig } = await import('../config.js');
 loadConfig(yamlPath);
 const { initDb, getConfig, setConfig } = await import('./db.js');
+const { seatResidents } = await import('../test-support/pair-house.js');
 const { Orchestrator } = await import('./orchestrator.js');
 
 const db = initDb(join(root, 'test.db'));
 const nowIso = new Date().toISOString();
 db.prepare("INSERT INTO threads (id,name,type,created_at,last_activity_at) VALUES ('home','Home','named',?,?)").run(nowIso, nowIso);
+// Phase 1.1: nobody is seeded; seat the pair this test expects.
+seatResidents(db, ['home']);
 // The spontaneous contract asks whether the Studio can paint; keep it off so
 // the fallback line is what these tests see unless they switch it on.
 setConfig('image_gen.enabled', 'false');
@@ -266,6 +270,9 @@ test('spontaneous: a settings change re-rolls, persists the day, restores on boo
   Math.random = () => 0.99; // roll the maximum count
   try {
     const o = boot([]);
+    // A fixed random lands every wake on the same minute; turn the spacing
+    // rule off so all three survive (the spacing has its own tests).
+    setConfig('spontaneous.min_gap_minutes', '0');
     o.setSpontaneousConfig({ enabled: true, maxPerDay: 3, windowStart: 0, windowEnd: 48 });
     const cfg = o.getSpontaneousConfig();
     assert.equal(cfg.enabled, true);

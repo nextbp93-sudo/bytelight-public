@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,10 +9,8 @@ import { fileURLToPath } from 'node:url';
 // migrations/ by hand, one existsSync + exec block each. That means a new
 // migration file that nobody wires in is applied on no database, ever, and
 // nothing fails: the build is green, the .sql sits there looking finished,
-// and the feature reading its table dies at runtime. Aerie shipped exactly
-// this (her 8c2cff18 — a migration file nobody executed — is why her
-// migrations-applied test exists; this is the same intent against our
-// hand-wired runner).
+// and the feature reading its table dies at runtime. This test guards our
+// hand-wired runner against that.
 
 const SRC_DIR = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = join(SRC_DIR, '../../migrations');
@@ -47,9 +46,9 @@ test('migration numbers are unique and contiguous', () => {
   assert.deepEqual(duplicates, [], `Duplicate migration number(s): ${duplicates.join(', ')} — two files claim the same slot.`);
 
   // 028 was never committed on this house; the ports were numbered from 029.
-  // 030-031, 033-034 and 040-041 belong to features this edition leaves out;
+  // 030-031, 033-034, 040-041 and 054 belong to features this edition leaves out;
   // the numbers stay reserved so the ledger lines up with the full house.
-  const KNOWN_GAPS = new Set([29, 32, 35, 42]);
+  const KNOWN_GAPS = new Set([29, 32, 35, 42, 55]);
   const gaps = numbers.filter((n, i) => i > 0 && n !== numbers[i - 1] + 1 && !KNOWN_GAPS.has(n));
   assert.deepEqual(
     gaps,

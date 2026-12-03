@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -10,7 +11,7 @@ import { MessageSegments } from './MessageSegments';
 import type { MessageSegment } from '../bytelight';
 import type { CustomEmoji } from '../types';
 import { resolveStickerRef } from '../bytelight/stickers';
-import { prepareChatText, stickerSizeClass, stickerSrc } from '../lib/chat-text';
+import { discordEmoteName, prepareChatText, stickerSizeClass, stickerSrc } from '../lib/chat-text';
 import { BubblePaintLayers } from './AppearanceRuntime';
 
 // Per-speaker bubble stack — the visual carried over from the Svelte house
@@ -157,6 +158,13 @@ export function SpeakerBubbles({ rows, roster, colors, textColorClass, isLightTe
                   const emoji = customEmojis?.find((entry) => entry.shortcode === code);
                   if (emoji) {
                     return <img src={emoji.url} alt={code} referrerPolicy="no-referrer" className={cn(
+                      '!inline-block !w-auto !my-0 mx-0.5 align-text-bottom rounded-sm object-contain',
+                      emoteOnly ? '!h-12' : '!h-[1.75em]',
+                    )} />;
+                  }
+                  const discordEmote = discordEmoteName(alt);
+                  if (discordEmote && src) {
+                    return <img src={src} alt={discordEmote} referrerPolicy="no-referrer" className={cn(
                       '!inline-block !w-auto !my-0 mx-0.5 align-text-bottom rounded-sm object-contain',
                       emoteOnly ? '!h-12' : '!h-[1.75em]',
                     )} />;

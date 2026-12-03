@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { WebSocket } from 'ws';
 import type { ServerMessage } from '@bytelight/shared';
 
@@ -29,6 +30,8 @@ export interface ExtendedWebSocket extends WebSocket {
   messageCount: number;
   messageWindowStart: number;
   prosodyAbort: AbortController | null;
+  /** Live Hume tone sidecar for the current conversation-mode utterance, if opted in. */
+  realtimeProsody?: import('./hume-realtime-prosody.js').RealtimeProsodySession | null;
   missedPongs: number; // Track consecutive missed pongs for hidden clients
   lastPongAt: number; // Timestamp of last pong received
 }

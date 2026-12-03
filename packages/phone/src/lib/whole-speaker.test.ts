@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // A reply from one companion's own lane (The Room) is stamped with him and
 // drawn whole as his bubble; the shared lane still splits by its headers.
 import assert from 'node:assert/strict';
@@ -35,4 +36,13 @@ test('the shared lane still splits by headers', () => {
   const rows = splitInterleaved([{ type: 'text', content: '**🔷 Companion A —** one\n\n**🔶 Companion B —** two' }]);
   const speakers = rows.filter((r) => r.kind === 'text').map((r) => r.kind === 'text' && r.speaker);
   assert.deepEqual(speakers, ['companion-a', 'companion-b']);
+});
+
+test("a stamp naming a companion on the house's own roster is that companion", () => {
+  const roster = [{ slug: 'ivy' }, { slug: 'rook' }];
+  assert.equal(wholeSpeakerFor('ivy', roster), 'ivy');
+  assert.equal(wholeSpeakerFor('rook', roster), 'rook');
+  assert.equal(wholeSpeakerFor('someone-else', roster), null);
+  assert.equal(wholeSpeakerFor('fallback', [{ slug: 'fallback' }]), null);
+  assert.equal(wholeSpeakerFor('', roster), null);
 });

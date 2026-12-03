@@ -1,8 +1,9 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // App registry — the single source of truth for the phone's launchable apps.
 // Consumed by the home-screen dock and the app drawer.
 
 import type { LucideIcon } from 'lucide-react';
-import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame } from 'lucide-react';
+import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame, Clapperboard } from 'lucide-react';
 import { SPOTIFY_APP_ID } from './spotify';
 import type { OsScreen } from '../App';
 
@@ -35,12 +36,14 @@ const APP_DEFS: AppDef[] = [
   { id: 'journal', name: 'Journal', icon: BookOpen, category: 'Companion', kind: 'screen', screen: 'journal' },
   { id: 'letters', name: 'Letters', icon: Mail, category: 'Companion', kind: 'screen', screen: 'letters' },
   { id: 'library', name: 'Reading Nook', icon: Library, category: 'Companion', kind: 'screen', screen: 'library' },
+  // The Theater: the couch for whatever's on the TV.
+  { id: 'theater', name: 'Theater', icon: Clapperboard, category: 'Companion', kind: 'screen', screen: 'theater' },
   { id: 'fieldnotes', name: 'Field Notes', icon: Telescope, category: 'Companion', kind: 'screen', screen: 'fieldnotes' },
   { id: 'drawer', name: 'The Drawer', icon: Archive, artIcon: '/room-icons/drawer.svg', category: 'Companion', kind: 'screen', screen: 'drawer' },
   { id: 'yulecabinet', name: 'Yule Cabinet', icon: Flame, artIcon: '/room-icons/yulecabinet.svg', category: 'Companion', kind: 'screen', screen: 'yulecabinet' },
   // Spotify (ported from Aerie): the operator's listening, played through her Spotify MCP server.
   { id: SPOTIFY_APP_ID, name: 'Spotify', icon: Music, category: 'Tools', kind: 'screen', screen: 'spotify' },
-  // The companions' read-only room (ported from Aerie).
+  // The companions' read-only room.
   { id: 'treehouse', name: 'Treehouse', icon: TreePine, category: 'Companion', kind: 'screen', screen: 'treehouse' },
   { id: 'studio', name: 'Studio', icon: Paintbrush, category: 'Tools', kind: 'screen', screen: 'studio' },
   { id: 'files', name: 'Files', icon: FolderOpen, category: 'Tools', kind: 'screen', screen: 'files' },
@@ -53,9 +56,14 @@ const APP_DEFS: AppDef[] = [
   { id: 'games', name: 'Games', icon: Gamepad2, category: 'Fun', kind: 'screen', screen: 'games' },
 ];
 
+// Theater arrived after the hand-painted room set. Leaving artIcon absent
+// intentionally lets every tile use its crisp Clapperboard fallback instead
+// of requesting a file that does not exist.
+const LUCIDE_ONLY_APP_IDS = new Set(['theater']);
+
 export const APPS: AppDef[] = APP_DEFS.map((app) => ({
   ...app,
-  artIcon: app.artIcon ?? `/room-icons/${app.id}.png`,
+  artIcon: app.artIcon ?? (LUCIDE_ONLY_APP_IDS.has(app.id) ? undefined : `/room-icons/${app.id}.png`),
 }));
 
 export const DOCK_APPS = APPS.filter((a) => a.dock);

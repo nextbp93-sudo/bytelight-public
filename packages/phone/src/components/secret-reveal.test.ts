@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canReveal, revealResult } from './secret-reveal';
@@ -17,4 +18,10 @@ test('reveal is only offered on writable slots holding a value', () => {
   assert.equal(canReveal({ hasValue: true }), true);
   assert.equal(canReveal({ hasValue: false }), false);
   assert.equal(canReveal({ hasValue: true, readonly: true }), false);
+});
+
+test('a write-only key offers no reveal and says why if asked anyway', () => {
+  assert.equal(canReveal({ hasValue: true, revealable: false }), false);
+  assert.equal(canReveal({ hasValue: true, revealable: true }), true);
+  assert.deepEqual(revealResult(403, { error: 'not revealable' }), { kind: 'error', message: 'write-only' });
 });

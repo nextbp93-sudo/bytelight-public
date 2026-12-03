@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join, resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -15,10 +16,16 @@ export interface BytelightConfig {
     companion_name: string;
     user_name: string;
     timezone: string;
+    /** Phase 1.2: the brain this house runs turns for (local-brain.ts). Optional. */
+    local_brain_id?: string;
+    /** The companions named at setup; seeded as companions rows on boot (resident-seed.ts). */
+    residents?: Array<{ id?: string; name: string }>;
   };
   server: {
     port: number;
     host: string;
+    /** Loopback-only port for /api/internal and /mcp/cc (internal-server.ts). Never fronted. */
+    internal_port: number;
     db_path: string;
   };
   auth: {
@@ -170,6 +177,7 @@ const DEFAULTS: BytelightConfig = {
   server: {
     port: 3002,
     host: '127.0.0.1',
+    internal_port: 3012,
     db_path: './data/bytelight.db',
   },
   auth: {
@@ -230,7 +238,10 @@ const DEFAULTS: BytelightConfig = {
     },
   },
   command_center: {
-    enabled: false,
+    // On by default, matching examples/bytelight.yaml: the setup wizard never
+    // writes this key, so a fresh install showed the Command Center app and
+    // then answered "Command Center is disabled".
+    enabled: true,
     default_person: 'user',
     currency_symbol: '$',
     care_categories: {
@@ -300,6 +311,7 @@ export function loadConfig(configPath?: string): BytelightConfig {
   // Environment variable overrides
   if (process.env.PORT) merged.server.port = parseInt(process.env.PORT, 10);
   if (process.env.HOST) merged.server.host = process.env.HOST;
+  if (process.env.INTERNAL_PORT) merged.server.internal_port = parseInt(process.env.INTERNAL_PORT, 10);
   if (process.env.DB_PATH) merged.server.db_path = process.env.DB_PATH;
   if (process.env.APP_PASSWORD) merged.auth.password = process.env.APP_PASSWORD;
   if (process.env.AGENT_CWD) merged.agent.cwd = process.env.AGENT_CWD;

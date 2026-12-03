@@ -8,12 +8,14 @@ import { fileURLToPath } from 'node:url';
 
 // byte-light: the DB opens against a throwaway home the way rooms.card.test.ts
 // does, and the house's companions come from the registry seed (migration
-// 014: companion-a, companion-b, companion-c) rather than Aerie's createCompanion().
+// 014: companion-a, companion-b, companion-c).
 const tmpRoot = mkdtempSync(join(tmpdir(), 'card-room-test-'));
 process.env.RESONANT_HOME = tmpRoot;
 writeFileSync(join(tmpRoot, 'config.yaml'), 'agent:\n  cwd: .\n  model: claude-sonnet-4-6\n');
 
 const { initDb } = await import('../db.js');
+// Phase 1.1: a fresh install seeds nobody; register the rows this test is about.
+const { registerFixtureCompanions } = await import('../../test-support/pair-house.js');
 const { listCompanions } = await import('./rooms.js');
 const {
   ownerSeat,
@@ -41,7 +43,7 @@ const DECK_CUT = existsSync(join(HERE, '../../../../../data/cards/cards.json'))
 const UNCUT = 'no deck on disk — neither data/cards nor assets/cards has a manifest';
 
 function seedHouse(): { slugs: string[] } {
-  initDb(join(tmpRoot, 'test.db'));
+  registerFixtureCompanions(initDb(join(tmpRoot, 'test.db')));
   return { slugs: listCompanions().map((c) => c.id) };
 }
 

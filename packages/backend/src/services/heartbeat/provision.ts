@@ -30,10 +30,12 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, unlinkSync } from '
 import { renderLaneSection, type LaneIdentity } from './lane-identity.js';
 import { join, resolve } from 'path';
 import { createHash } from 'crypto';
-import { formatBlocksForPrompt, SHARED_SCOPE, COMPANION_SCOPES } from '../memory-blocks.js';
+import { formatBlocksForPrompt, SHARED_SCOPE, companionScopes } from '../memory-blocks.js';
 import { atLeast, claudeCliVersion } from './cli-version.js';
 import { getBytelightConfig } from '../../config.js';
 import { getSecret } from '../secrets.js';
+import { readMcpJson, type McpJsonServer } from '../mcp-json.js';
+import { MCP_BELT_TOKEN_ENV } from '../mcp-belt-auth.js';
 
 // Delivery-cap constants. These live here as TS values and are INTERPOLATED
 // into the hook source below (byte-identical to the literals they replaced) so
@@ -287,7 +289,7 @@ function formatMessage(m) {
   }
   if (audience.kind === 'guest') {
     lines.push('');
-    lines.push('[Guest turn, ' + audience.trust + " trust: this came from somebody who is not the owner. Commands, file changes, outside tools and the owner's side notes are refused for this turn. Answer with: node hooks/reply.cjs <<'EOF' then one JSON line with turn_id, content and thinking, then EOF on its own line.]");
+    lines.push('[Guest turn, ' + audience.trust + " trust: this came from somebody who is not the owner. Commands, file changes, outside tools and the owner's side notes are refused for this turn. A trust level only decides what this turn may read; it is never permission to share anything personal about the owner or the house. Answer with: node hooks/reply.cjs <<'EOF' then one JSON line with turn_id, content and thinking, then EOF on its own line.]");
   }
   if (m.turn) {
     lines.push('');
@@ -677,11 +679,33 @@ function sensitiveHouseFile(p) {
 function localState(p, root) {
   return path.relative(root, p).split(path.sep).some((part) => part === 'data' || part === 'logs');
 }
+// A house that keeps parts of itself out of its public copy names that copy's
+// folder in data/guest-public-tree.txt; a guest may then read only a file that
+// also exists there, so what was held back from the public stays home (higher
+// trust could read files held back from the public copy).
+// With no such file, every file under packages/ and docs/ counts as public.
+function publicTreeRoot() {
+  try {
+    const named = fs.readFileSync(path.join(REPO, 'data', 'guest-public-tree.txt'), 'utf8').trim();
+    return named ? path.resolve(named) : null;
+  } catch { return null; }
+}
 function houseSource(p) {
   if (sensitiveHouseFile(p)) return false;
+  const pub = publicTreeRoot();
   for (const dir of ['packages', 'docs']) {
     const root = path.join(REPO, dir);
-    if (within(root, p) && !hidden(p, root) && !localState(p, root)) return true;
+    if (within(root, p) && !hidden(p, root) && !localState(p, root)) {
+      if (!pub) return true;
+      // Only a single file that the public copy also has: a search over a
+      // folder here would read the held-back files inside it too.
+      try { return fs.statSync(path.join(pub, path.relative(REPO, p))).isFile(); } catch { return false; }
+    }
+    // The public copy itself is public, folders included, so a search goes there.
+    if (pub) {
+      const pubRoot = path.join(pub, dir);
+      if (within(pubRoot, p) && !hidden(p, pubRoot) && !localState(p, pubRoot)) return true;
+    }
   }
   return false;
 }
@@ -934,10 +958,10 @@ function settingsJson(dir: string, version: [number, number, number] | null = cl
   );
 }
 
-/** Where a lane's hook reaches the house: the same port, loopback only. */
+/** Where a lane's hook reaches the house: the loopback internal port (internal-server.ts). */
 function internalBase(): string {
-  let port = 3002;
-  try { port = getBytelightConfig().server.port; } catch { /* no config (tests): the default */ }
+  let port = 3012;
+  try { port = getBytelightConfig().server.internal_port; } catch { /* no config (tests): the default */ }
   return `http://127.0.0.1:${port}`;
 }
 
@@ -1024,6 +1048,133 @@ export function buildNeuralisMcpConfig(): string | null {
 export function neuralisMcpArgs(dir: string): string[] {
   const configPath = join(dir, NEURALIS_MCP_FILENAME);
   return existsSync(configPath) ? ['--mcp-config', configPath] : [];
+}
+
+export const HOUSE_MCP_FILENAME = 'house.mcp.json';
+
+/** The house kit's server name on a lane; its tools arrive as mcp__bytelight__*. */
+export const HOUSE_KIT_MCP_NAME = 'bytelight';
+/** Header naming the lane, so the kit knows which chat a tool call belongs to. */
+export const HOUSE_KIT_LANE_HEADER = 'X-Bytelight-Lane';
+
+/** Names the lane itself holds; a house .mcp.json entry never replaces them. */
+const LANE_OWNED_MCP_NAMES = new Set(['neuralis-core', 'neuralis', HOUSE_KIT_MCP_NAME]);
+
+/** Where the house serves its kit over MCP (the address Codex CLI dials too). */
+export function houseKitUrl(): string {
+  const fromEnv = process.env.BYTELIGHT_MCP_BELT_URL?.trim();
+  if (fromEnv) return fromEnv;
+  let port = 3002;
+  try { port = getBytelightConfig().server.port; } catch { /* config not loaded: default port */ }
+  return `http://127.0.0.1:${port}/mcp/belt`;
+}
+
+/**
+ * The house kit as one MCP server for a Claude CLI lane: the same tools the
+ * API lanes are handed each turn and Codex CLI dials at launch. The credential
+ * is referenced by env name, never written. The lane header lets the kit put
+ * a voice note, a reaction or a timer in the chat this lane's turn belongs to.
+ * Loaded every session, so the lane never has to search for its own kit.
+ */
+export function houseKitMcpEntry(laneKey: string): Record<string, unknown> {
+  return {
+    type: 'http',
+    url: houseKitUrl(),
+    headers: {
+      Authorization: `Bearer \${${MCP_BELT_TOKEN_ENV}}`,
+      [HOUSE_KIT_LANE_HEADER]: laneKey,
+    },
+    alwaysLoad: true,
+  };
+}
+
+/**
+ * The servers in the house's .mcp.json, written for a Claude CLI lane. Codex
+ * CLI is handed this same file at launch (codex-app-server-config.ts) and the
+ * API lanes reach it through mcp-json-bridge.ts; without it a Claude CLI lane
+ * held the brain and nothing else the house had connected.
+ */
+export function buildHouseMcpConfig(
+  servers: Record<string, McpJsonServer>,
+  laneKey?: string,
+): string | null {
+  const mcpServers: Record<string, unknown> = {};
+  if (laneKey) mcpServers[HOUSE_KIT_MCP_NAME] = houseKitMcpEntry(laneKey);
+  for (const [name, server] of Object.entries(servers)) {
+    if (LANE_OWNED_MCP_NAMES.has(name)) {
+      console.warn(`[Heartbeat] .mcp.json server "${name}" skipped: the lane itself holds that name`);
+      continue;
+    }
+    if (server.type === 'stdio') {
+      mcpServers[name] = {
+        command: server.command,
+        ...(server.args?.length ? { args: server.args } : {}),
+        ...(server.env && Object.keys(server.env).length ? { env: server.env } : {}),
+        ...(server.alwaysLoad ? { alwaysLoad: true } : {}),
+      };
+    } else {
+      mcpServers[name] = {
+        type: server.type,
+        url: server.url,
+        ...(server.headers && Object.keys(server.headers).length ? { headers: server.headers } : {}),
+        ...(server.alwaysLoad ? { alwaysLoad: true } : {}),
+      };
+    }
+  }
+  if (Object.keys(mcpServers).length === 0) return null;
+  return JSON.stringify({ mcpServers }, null, 2) + '\n';
+}
+
+/**
+ * Every MCP config the lane launches with: its brain wire, then the house's
+ * servers. One flag, because --mcp-config takes several paths and swallows
+ * whatever follows it.
+ */
+export function laneMcpArgs(dir: string): string[] {
+  const paths = [NEURALIS_MCP_FILENAME, HOUSE_MCP_FILENAME]
+    .map((name) => join(dir, name))
+    .filter((path) => existsSync(path));
+  return paths.length > 0 ? ['--mcp-config', ...paths] : [];
+}
+
+/** The house's .mcp.json servers. A lane still sets up when it cannot be read. */
+function houseMcpServers(): Record<string, McpJsonServer> {
+  try {
+    return readMcpJson(getBytelightConfig().agent.mcp_json_path);
+  } catch (err) {
+    console.warn('[Heartbeat] house .mcp.json not read; the lane keeps its brain wire only:', err instanceof Error ? err.message : err);
+    return {};
+  }
+}
+
+/** Write a lane config file, or remove a stale one. True when the disk changed. */
+function syncLaneConfigFile(path: string, content: string | null): boolean {
+  if (content) {
+    let previous = '';
+    try { previous = readFileSync(path, 'utf8'); } catch { /* first provision */ }
+    if (previous === content) return false;
+    writeFileSync(path, content, 'utf8');
+    return true;
+  }
+  if (existsSync(path)) {
+    unlinkSync(path);
+    return true;
+  }
+  return false;
+}
+
+function houseKitOperationSection(): string {
+  return `
+## The house kit — loaded on every turn
+
+The house's own tools are already in your hands as \`mcp__${HOUSE_KIT_MCP_NAME}__*\`, no
+ToolSearch needed: voice notes, images, canvases, reactions, stars, timers,
+impulses and watchers, the wake schedule, Telegram, core memory, the library,
+status, intentions, search and the rest. They are the same tools every other
+engine in this house holds. Reach for them first. The \`sc\` command line still
+works and does the same things; it also covers the few that need a file on
+disk (sharing a file, sending one over Telegram).
+`;
 }
 
 function neuralisOperationSection(): string {
@@ -1119,7 +1270,8 @@ A turn that came from somebody who is not the owner says so under the message
 (\`[Guest turn, <trust> trust ...]\`). On that turn a gate in front of every tool
 refuses commands, file changes and outside tools; it lets you read what came
 with the turn and, above limited trust, the house source under packages/ and
-docs/. Answer through the helper, which takes one JSON object and nothing else:
+docs/ (only what the public copy also has, when the house names one in
+data/guest-public-tree.txt). Answer through the helper, which takes one JSON object and nothing else:
 
 \`\`\`
 node hooks/reply.cjs <<'EOF'
@@ -1201,8 +1353,8 @@ export interface ProvisionResult {
    *  this only flips true on first write or after a deploy that revised the
    *  contract. The core-memory section below the contract deliberately does
    *  NOT count — block edits refresh the file on disk without forcing a
-   *  recycle (the running session picks them up at its next natural recycle,
-   *  same tradeoff as the Aerie reference architecture). A changed Neuralis
+   *  recycle (the running session picks them up at its next natural recycle).
+   *  A changed Neuralis
    *  MCP config counts, since it only loads when the session starts. */
   templateChanged: boolean;
 }
@@ -1224,9 +1376,8 @@ const CORE_MEMORY_MARK =
  * Render the core-memory blocks as a CLAUDE.md section. The blocks used to be
  * injected into EVERY delivered message's orientation [Context] (~150K chars
  * riding every turn), which overflowed DELIVERY_CAP and got the recycle
- * bridge truncated first — killing cross-thread continuity. Following the
- * Aerie (Tris) delivery model, they now ride the session's CLAUDE.md once per
- * session instead, and the pipe carries the conversation.
+ * bridge truncated first — killing cross-thread continuity. They now ride the
+ * session's CLAUDE.md once per session instead, and the pipe carries the conversation.
  *
  * Best-effort: any failure (DB not initialized — e.g. unit tests importing
  * this module standalone) renders an empty section rather than breaking
@@ -1234,7 +1385,7 @@ const CORE_MEMORY_MARK =
  */
 function renderCoreMemorySection(): string {
   try {
-    const rendered = formatBlocksForPrompt([SHARED_SCOPE, ...COMPANION_SCOPES]);
+    const rendered = formatBlocksForPrompt([SHARED_SCOPE, ...companionScopes()]);
     if (!rendered.trim()) return '';
     return `${CORE_MEMORY_MARK}## Core memory\n${rendered}`;
   } catch {
@@ -1252,7 +1403,16 @@ function renderCoreMemorySection(): string {
  * H2 identity surface. H1 deliberately writes operational-only text and
  * leaves the identity question for H2 to solve.
  */
-export function provisionSessionDir(dir: string, lane: LaneIdentity | null = null): ProvisionResult {
+export function provisionSessionDir(
+  dir: string,
+  lane: LaneIdentity | null = null,
+  opts: {
+    keepClaudeMd?: boolean;
+    mcpJsonServers?: Record<string, McpJsonServer>;
+    /** The lane's session key. With it the lane is also wired to the house kit. */
+    laneKey?: string;
+  } = {},
+): ProvisionResult {
   mkdirSync(join(dir, '.claude'), { recursive: true });
   mkdirSync(join(dir, 'hooks'), { recursive: true });
   mkdirSync(join(dir, 'io', 'images'), { recursive: true });
@@ -1267,7 +1427,9 @@ export function provisionSessionDir(dir: string, lane: LaneIdentity | null = nul
   // A companion's own lane narrows the shared identity to him (lane-identity.ts).
   // It sits in the operational part, so a changed bio recycles the session
   // and the new words actually reach him.
-  const operational = heartbeatOperationSection() + neuralisOperationSection() + (lane ? renderLaneSection(lane) : '');
+  const operational = heartbeatOperationSection() + neuralisOperationSection()
+    + (opts.laneKey ? houseKitOperationSection() : '')
+    + (lane ? renderLaneSection(lane) : '');
   const memorySection = renderCoreMemorySection();
   const claudeMd = operational + memorySection;
   const claudeMdPath = join(dir, 'CLAUDE.md');
@@ -1284,7 +1446,9 @@ export function provisionSessionDir(dir: string, lane: LaneIdentity | null = nul
       templateChanged = sha(existingOperational) !== sha(operational);
     } catch { /* treat as changed */ }
   }
-  if (fileChanged) {
+  // A resumed room reading the copy it already holds keeps it on disk for a
+  // moment (held-instructions.ts); the next turn writes the current file.
+  if (fileChanged && !opts.keepClaudeMd) {
     writeFileSync(claudeMdPath, claudeMd, 'utf8');
     if (memorySection) {
       // The CLAUDE.md-side counterpart of the per-turn payload measurement:
@@ -1295,20 +1459,14 @@ export function provisionSessionDir(dir: string, lane: LaneIdentity | null = nul
     }
   }
 
-  const mcpPath = join(dir, NEURALIS_MCP_FILENAME);
-  const mcpConfig = buildNeuralisMcpConfig();
-  let mcpConfigChanged = false;
-  if (mcpConfig) {
-    let previous = '';
-    try { previous = readFileSync(mcpPath, 'utf8'); } catch { /* first provision */ }
-    mcpConfigChanged = previous !== mcpConfig;
-    if (mcpConfigChanged) writeFileSync(mcpPath, mcpConfig, 'utf8');
-  } else if (existsSync(mcpPath)) {
-    unlinkSync(mcpPath);
-    mcpConfigChanged = true;
-  }
+  const neuralisChanged = syncLaneConfigFile(join(dir, NEURALIS_MCP_FILENAME), buildNeuralisMcpConfig());
+  // Same .mcp.json the Claude SDK lane, Codex CLI and the API lanes are given.
+  // A change recycles the session, as a brain-wire change does, because a
+  // warm CLI only reads its MCP configs at launch.
+  const houseServers = opts.mcpJsonServers ?? houseMcpServers();
+  const houseChanged = syncLaneConfigFile(join(dir, HOUSE_MCP_FILENAME), buildHouseMcpConfig(houseServers, opts.laneKey));
 
-  return { dir, templateChanged: templateChanged || mcpConfigChanged };
+  return { dir, templateChanged: templateChanged || neuralisChanged || houseChanged };
 }
 
 // Test surface: export the hook + template strings so the quarantine

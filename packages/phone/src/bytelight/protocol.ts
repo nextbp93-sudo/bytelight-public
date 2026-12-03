@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Bytelight protocol types — mirrors packages/shared/src/{types,protocol}.ts.
 // Frames are kept in step with main's backend (packages/shared/src/protocol.ts).
 // Copied (not imported) so the phone package stays build-independent of the
@@ -128,7 +129,7 @@ export type ClientMessage =
   | { type: 'message'; threadId: string; content: string; contentType: 'text' | 'image' | 'audio' | 'file' | 'sticker'; replyToId?: string; metadata?: Record<string, unknown> }
   | { type: 'read'; threadId: string; beforeId: string }
   | { type: 'switch_thread'; threadId: string }
-  | { type: 'create_thread'; name: string; threadType: 'named' }
+  | { type: 'create_thread'; name: string; threadType: 'named'; companionIds: string[] }
   | { type: 'voice_start'; mimeType?: string; mode?: 'dictation' | 'conversation'; recordingId?: string; analyzeTone?: boolean }
   | { type: 'voice_audio'; data: string; recordingId?: string }
   | { type: 'voice_stop'; recordingId?: string }
@@ -160,7 +161,7 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: 'message'; message: Message }
   | { type: 'message_ack'; clientId: string; messageId: string; threadId: string; status: 'accepted' | 'duplicate' }
-  | { type: 'message_edited'; messageId: string; newContent: string; editedAt: string }
+  | { type: 'message_edited'; messageId: string; newContent: string; editedAt: string; segments?: unknown[] }
   | { type: 'message_deleted'; messageId: string }
   | { type: 'stream_start'; messageId: string; threadId: string }
   | { type: 'stream_token'; messageId: string; token: string }

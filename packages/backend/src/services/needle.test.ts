@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // The Needle: a companion's drop plays straight through Spotify when it can,
 // wakes the operator's phone with a data-only push when Spotify has no active device, and
 // matches the phone's report to its drop.
@@ -6,6 +7,9 @@ import assert from 'node:assert/strict';
 
 const { createNeedle, readDropRequest, readLandedRequest, playRequestFor } = await import('./needle.js');
 const { SpotifyError } = await import('./spotify.js');
+const { openPairHouse } = await import('../test-support/pair-house.js');
+// Only residents drop the needle (Phase 1.3): seat the pair.
+openPairHouse();
 
 const SONG = 'spotify:track:5googFqOqpopYdcvV22T3t';
 const ALBUM = 'spotify:album:5googFqOqpopYdcvV22T3t';

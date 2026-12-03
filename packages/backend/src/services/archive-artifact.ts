@@ -1,4 +1,5 @@
-// Adapted from Aerie Systems' archive-artifact.ts (Apache License 2.0).
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+// Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
 //
 // Which Cortex/Neuralis records are archive plumbing rather than things that
 // happened.

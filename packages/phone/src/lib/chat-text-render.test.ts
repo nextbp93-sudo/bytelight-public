@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { SpeakerBubbles, SpeakerSegmentStack } from '../components/SpeakerBubbles';
 import { loadStickers } from '../bytelight/stickers';
+import { discordEmotesToMarkdown, prepareChatText } from './chat-text';
 import { THEMES } from './theme';
 
 const themeConfig = THEMES.burgundy;
@@ -101,4 +103,49 @@ test('adjacent custom emojis resolve without consuming an unresolved sticker ref
     prepareChatText({ text: '::Operator_giggles::', resolveSticker: () => '/sticker.png', customEmojis }).markdown,
     '![sticker:Operator_giggles](/sticker.png)',
   );
+});
+
+test('a sticker is sized by where it sits in its line, not by the whole bubble', async () => {
+  const { prepareChatText, isInlineSticker, stickerSizeClass } = await import('./chat-text');
+  const resolveSticker = (ref: string) => ref === 'Companion_A_hi' ? '/stickers/hi.png' : null;
+  const srcs = (text: string) => [...prepareChatText({ text, resolveSticker }).markdown.matchAll(/!\[sticker:[^\]]*\]\(([^)]*)\)/g)].map((m) => m[1]);
+
+  // Alone on its own line, even with words elsewhere in the bubble: sticker size.
+  assert.deepEqual(srcs('**Companion A —** hey\n\n::Companion_A_hi::').map(isInlineSticker), [false]);
+  // At the end of a sentence: sticker size.
+  assert.deepEqual(srcs('you did it ::Companion_A_hi::').map(isInlineSticker), [false]);
+  // Mid-sentence: emoji-small.
+  assert.deepEqual(srcs('you ::Companion_A_hi:: did it').map(isInlineSticker), [true]);
+  // Two in one line: the first has words after it, the last ends the line.
+  assert.deepEqual(srcs('a ::Companion_A_hi:: b ::Companion_A_hi::').map(isInlineSticker), [true, false]);
+  // Stickers side by side with nothing else after them all end the line.
+  assert.deepEqual(srcs('::Companion_A_hi:: ::Companion_A_hi::').map(isInlineSticker), [false, false]);
+
+  assert.match(stickerSizeClass('/stickers/hi.png#bl-inline'), /1\.75em/);
+  assert.match(stickerSizeClass('/stickers/hi.png'), /max-h-32/);
+  for (const text of ['you ::Companion_A_hi:: did it', 'done ::Companion_A_hi::']) {
+    const first = prepareChatText({ text, resolveSticker });
+    assert.deepEqual(prepareChatText({ text: first.markdown, resolveSticker }), first);
+  }
+});
+
+const noSticker = () => null;
+
+test('one Discord emote step: tokens become pictures, a gif when animated, and running it twice changes nothing', () => {
+  const md = discordEmotesToMarkdown('flirting <a:precisely:1511908567337140255> and <:hearts:1558501420762796062>');
+  assert.equal(md, 'flirting ![demoji:precisely](https://cdn.discordapp.com/emojis/1511908567337140255.gif?size=48) and ![demoji:hearts](https://cdn.discordapp.com/emojis/1558501420762796062.png?size=48)');
+  assert.equal(discordEmotesToMarkdown(md), md);
+  assert.equal(prepareChatText({ text: md, resolveSticker: noSticker }).markdown, prepareChatText({ resolveSticker: noSticker, text: 'flirting <a:precisely:1511908567337140255> and <:hearts:1558501420762796062>' }).markdown);
+  assert.equal(prepareChatText({ text: '<:hearts:1558501420762796062>', resolveSticker: noSticker }).emoteOnly, true, 'a lone emote is drawn big');
+});
+
+test('our own Discord emotes draw as pictures in split bubbles and segments, not as <a:name:id>', () => {
+  const text = '**Companion B —** the room does the flirting <a:precisely:1511908567337140255> and <:hearts:1558501420762796062>';
+  const split = renderToStaticMarkup(React.createElement(SpeakerBubbles, { ...props, rows: [{ speaker: 'companion-b', text }] }));
+  const seg = renderToStaticMarkup(React.createElement(SpeakerSegmentStack, { ...props, themeConfig, themeMode: 'dark', customEmojis, rows: [{ kind: 'text', speaker: 'companion-b', text }] }));
+  for (const html of [split, seg]) {
+    assert.match(html, /src="https:\/\/cdn\.discordapp\.com\/emojis\/1511908567337140255\.gif\?size=48"[^>]*class="[^"]*!h-\[1\.75em\]/, 'animated emote, emoji-sized beside words');
+    assert.match(html, /src="https:\/\/cdn\.discordapp\.com\/emojis\/1558501420762796062\.png\?size=48"/);
+    assert.doesNotMatch(html, /&lt;a?:\w+:\d+&gt;/);
+  }
 });

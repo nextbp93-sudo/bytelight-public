@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import type { CustomEmoji } from '../types';
 import { stripStatusTags } from '@bytelight/shared';
 
@@ -106,10 +107,23 @@ export function stickerSizeClass(src: string | undefined): string {
     : 'max-h-32 align-bottom';
 }
 
+const DISCORD_EMOTE = /<(a?):(\w+):(\d+)>/g;
+
+/** Discord emote tokens become emoji-sized Markdown images. */
+export function discordEmotesToMarkdown(text: string): string {
+  return text.replace(DISCORD_EMOTE, (_m, anim: string, name: string, id: string) =>
+    `![demoji:${name}](https://cdn.discordapp.com/emojis/${id}.${anim ? 'gif' : 'png'}?size=48)`);
+}
+
+/** The Discord emote name encoded in a rendered demoji alt label. */
+export function discordEmoteName(alt: string | undefined): string | null {
+  return alt?.startsWith('demoji:') ? alt.slice('demoji:'.length) : null;
+}
+
 export function prepareChatText({ text, resolveSticker, customEmojis = [] }: PrepareChatTextInput): PreparedChatText {
   // Status tags ([companion-a mood: playful]) never show, not even mid-stream;
   // the backend takes them out of what it keeps (@bytelight/shared).
-  let markdown = stripStatusTags(text).replace(/(^|\n)-# +(.*)/g, '$1###### $2');
+  let markdown = discordEmotesToMarkdown(stripStatusTags(text)).replace(/(^|\n)-# +(.*)/g, '$1###### $2');
   markdown = replaceShortcodes(markdown, resolveSticker, customEmojis);
   markdown = markInlineStickers(markdown);
   const withoutStickers = markdown.replace(/!\[sticker:[^\]]*\]\([^)]*\)/g, '').replace(STICKER_REF, '');

@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // Bytelight WebSocket client.
 // Owns the single socket, heartbeat, reconnect, and the server-message handler.
 // Reactive state lives in store.ts; connection internals are module-local here.
@@ -9,6 +10,7 @@ import { buildStreamingSegments } from './hooks';
 import { apiFetch } from './api';
 import { applyStarFrame } from './stars';
 import { emitCanvasFrame } from './canvas-frames';
+import { loadHouseRoster } from '../lib/residents';
 
 // --- Connection internals (non-reactive) ---
 let ws: WebSocket | null = null;
@@ -21,7 +23,7 @@ let compactionTimeout: ReturnType<typeof setTimeout> | null = null;
 let rateLimitTimeout: ReturnType<typeof setTimeout> | null = null;
 let visibilityHandler: (() => void) | null = null;
 let onlineHandler: (() => void) | null = null;
-// The thread a reply is being written in, for threadWriting (ported from Aerie).
+// The thread a reply is being written in, for threadWriting.
 let writingThreadId: string | null = null;
 // A SOCKET CAN BE DEAD AND STILL REPORT OPEN. On a phone the radio drops, the
 // tab is frozen, or a NAT times the connection out, and the browser does not
@@ -43,7 +45,6 @@ const CONNECT_TAP_MS = 2_000;     // she is looking at it: replace a slow one on
 
 // Rooms that are not the chat (the Story Shelf's table) show their own
 // writing dots, so the start and end of a reply are said out loud for them.
-// (Ported from Aerie with the Story Shelf.)
 function threadWriting(threadId: string | null | undefined, writing: boolean): void {
   if (!threadId || typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent('bytelight:thread-stream', { detail: { threadId, writing } }));
@@ -266,7 +267,16 @@ function handleMessage(event: MessageEvent): void {
     case 'message_edited':
       setState((st) => ({
         messages: st.messages.map((m) =>
-          m.id === msg.messageId ? { ...m, content: msg.newContent, edited_at: msg.editedAt } : m,
+          m.id === msg.messageId
+            ? {
+                ...m,
+                content: msg.newContent,
+                edited_at: msg.editedAt,
+                // A house-side tidy rewrites the reply's stored segments too, and
+                // the bubble draws from those when it has them.
+                ...(Array.isArray(msg.segments) ? { metadata: { ...(m.metadata ?? {}), segments: msg.segments } } : {}),
+              }
+            : m,
         ),
       }));
       break;
@@ -607,14 +617,14 @@ function handleMessage(event: MessageEvent): void {
       setState((st) => ({ journalVersion: st.journalVersion + 1 }));
       break;
 
-    // The Fleet Room's match moved (ported from Aerie); the open game re-reads it.
+    // The Fleet Room's match moved; the open game re-reads it.
     case 'battleship_update':
       window.dispatchEvent(new CustomEvent('bytelight:battleship-update', {
         detail: { gameId: msg.gameId },
       }));
       break;
 
-    // The Card Room's table moved (ported from Aerie). The open room, its rail
+    // The Card Room's table moved. The open room, its rail
     // and the solitaire board listen for this and re-read the table.
     case 'card_table_update':
       window.dispatchEvent(new CustomEvent('bytelight:card-table-update', {
@@ -622,7 +632,7 @@ function handleMessage(event: MessageEvent): void {
       }));
       break;
 
-    // The Story Shelf changed (ported from Aerie): a book shelved, a page written,
+    // The Story Shelf changed: a book shelved, a page written,
     // a page turn started or ended, or a keepsake tied. An open Story Shelf
     // re-reads the shelf, and the open book when it is the one named (or when
     // none is, which a keepsake does because it touches two books).
@@ -1059,28 +1069,62 @@ export function dropArchivedThread(threadId: string): void {
   });
 }
 
-// Main's create_thread frame always seats the default roster; only the REST
-// route honours a chosen roster. REST doesn't broadcast thread_created, so the
-// list is refreshed here.
-export function createThread(name: string, companionIds?: string[]): void {
-  if (!companionIds || companionIds.length === 0) {
-    send({ type: 'create_thread', name, threadType: 'named' });
-    return;
+// Phase 1.1: the backend seats nobody on its own, so a new thread always
+// carries an explicit roster. No pick means "the house's residents" (what the
+// old default seating meant). Created over REST, which doesn't broadcast
+// thread_created, so the list is refreshed here. Resolves to the new thread's
+// id; throws with a message fit to show the owner.
+async function postThread(name: string, companionIds?: string[]): Promise<string> {
+  const roster = companionIds && companionIds.length > 0
+    ? companionIds
+    : (await loadHouseRoster()).residents.map((r) => r.id);
+  if (roster.length === 0) throw new Error('Nobody lives here yet to seat in a thread.');
+  const res = await apiFetch('/api/threads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, companionIds: roster }),
+  });
+  if (!res.ok) {
+    console.error(`Create thread failed: ${res.status} ${await res.text().catch(() => '')}`);
+    throw new Error('Could not create the thread.');
   }
-  void (async () => {
-    try {
-      const res = await apiFetch('/api/threads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, companionIds }),
-      });
-      if (!res.ok) throw new Error(`Create thread failed: ${res.status} ${await res.text().catch(() => '')}`);
-      await loadThreads();
-    } catch (err) {
-      console.error('Failed to create thread:', err);
-      setState({ lastError: { code: 'create_thread', message: 'Could not create the thread.' } });
-    }
-  })();
+  const body = await res.json().catch(() => null) as { thread?: { id?: unknown } } | null;
+  await loadThreads();
+  const id = body?.thread?.id;
+  if (typeof id !== 'string' || !id) throw new Error('Could not create the thread.');
+  return id;
+}
+
+export function createThread(name: string, companionIds?: string[]): void {
+  void postThread(name, companionIds).catch((err) => {
+    console.error('Failed to create thread:', err);
+    setState({ lastError: { code: 'create_thread', message: err instanceof Error ? err.message : 'Could not create the thread.' } });
+  });
+}
+
+// A fresh install has no conversation at all, and the message box is the
+// first thing the owner touches. Rather than drop that first message, open a
+// thread for it the way New Thread would (the house's residents, seated), then
+// send into it. Concurrent sends share the one creation.
+export const FIRST_THREAD_NAME = 'First thread';
+let firstThreadInFlight: Promise<string> | null = null;
+
+export function ensureActiveThread(): Promise<string> {
+  const st = getState();
+  if (st.activeThreadId) return Promise.resolve(st.activeThreadId);
+  const existing = st.threads[0]?.id;
+  if (existing) {
+    switchThread(existing);
+    return Promise.resolve(existing);
+  }
+  if (!firstThreadInFlight) {
+    firstThreadInFlight = (async () => {
+      const id = await postThread(FIRST_THREAD_NAME);
+      if (!getState().activeThreadId) switchThread(id);
+      return getState().activeThreadId ?? id;
+    })().finally(() => { firstThreadInFlight = null; });
+  }
+  return firstThreadInFlight;
 }
 
 export function pinThread(threadId: string): void {
@@ -1091,18 +1135,23 @@ export function unpinThread(threadId: string): void {
   send({ type: 'unpin_thread', threadId });
 }
 
+// Sends into the open thread. With no thread open (a fresh install), one is
+// created first; the returned promise rejects if that fails, so the caller can
+// tell the owner instead of the message vanishing.
 export function sendUserMessage(
   content: string,
   contentType: 'text' | 'image' | 'audio' | 'file' | 'sticker' = 'text',
   metadata?: Record<string, unknown>,
   replyToId?: string,
-): void {
+): Promise<void> {
   const threadId = getState().activeThreadId;
-  if (!threadId) {
-    console.warn('Cannot send message: no active thread');
-    return;
+  if (threadId) {
+    send({ type: 'message', threadId, content, contentType, metadata, replyToId });
+    return Promise.resolve();
   }
-  send({ type: 'message', threadId, content, contentType, metadata, replyToId });
+  return ensureActiveThread().then((id) => {
+    send({ type: 'message', threadId: id, content, contentType, metadata, replyToId });
+  });
 }
 
 /**

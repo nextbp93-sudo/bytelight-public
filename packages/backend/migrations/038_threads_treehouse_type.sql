@@ -1,4 +1,5 @@
--- 038: threads.type may be 'treehouse' (ported from Aerie's services/db/init.ts).
+-- Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+-- 038: threads.type may be 'treehouse'.
 --
 -- The Treehouse is a thread of its own type: the room where Companion A and Companion B
 -- talk to each other without the owner, which she can read but not post in.

@@ -6,6 +6,78 @@ byte-light is a fork of [Resonant](https://github.com/codependentai/resonant), t
 
 ---
 
+## 2026-12-02 — Studio, Discord, rooms, library
+
+- **Studio, OpenArt live.** The OpenArt model menu reads OpenArt's live catalog: a model sheet with Pictures / Video tabs, NEW badges, starred favorites first, the plan's credits and a cost line on Generate, video tiles that play, and **Animate this** on gallery pictures. OpenArt needs a one-time `codex mcp login openart` on the house (see GETTING-STARTED, Step 5); until then the sheet says it isn't signed in. The Gemini (Antigravity) engine stays.
+- **Studio, settings and props.** Each drawer chip cycles person, then setting or prop, then off, in Create and in Spellbook's Who's in it. Up to three settings ride as their own labelled references and never take a [Character N] seat.
+- **Discord.** The operator's public-space rule rides every DM with anyone else, not just servers. A friend's DM always gets its own room. Custom emotes in companion replies draw as pictures in every bubble.
+- **Packing for this room** (migration 056). A thread's ⋮ menu lists the per-message context a room can leave at home (life status, mood, presence, device, statuses, promises, last session, watchers, digest, skills, stickers, reactions). Untouched rooms pack everything.
+- **Triggers.** One-time triggers that fired more than a week ago leave the lists; pending ones and watchers always show.
+- **Library, read ahead.** A per-book switch lets the companions read every chapter at their own pace; each one's place shows on the shelf card, and words past the owner's place come back flagged so they stay unspoiled. `sc library read --reader <slug>` keeps a companion's own place.
+
+## 2026-11-26 — security hardening
+
+- **Internal routes on a port of their own.** `/api/internal` and the Command Center MCP (`/mcp/cc`) now listen on a loopback-only port, `server.internal_port` (default 3012, env `INTERNAL_PORT`), that nothing fronts. The public port answers those paths from this machine with a 410 naming the new port. `tools/sc.mjs`, the chat tool belt, the lanes' hooks, the Codex contract and every turn prompt use the new port. **Upgrading:** port 3012 must be free on 127.0.0.1, and a `command-center` entry in `.mcp.json` must point at `http://127.0.0.1:3012/mcp/cc`.
+- **A house with no password answers only its own machine.** It will not start on `0.0.0.0` or a network address, refuses anything that came through a proxy or tunnel, and answers only `localhost` plus private-network names listed in `cors.origins`. **Upgrading:** a house reached from another device or through a tunnel needs `auth.password` set.
+- **Cross-site requests are refused** (Sec-Fetch-Site, Origin as the fallback), on loopback too when a password is set. `security.csrf_mode: report` logs instead.
+- **Forwarding headers are trusted only from a proxy on this machine** (`trust proxy` is `loopback`).
+- **Keys are write-only from a client** except the few a page shows (ElevenLabs, Giphy, Cortex, Lovense, voice IDs), and the settings views no longer carry stored keys. The generic settings door refuses keys, security switches, auth and program paths.
+- **Keys sealed at rest.** Saved keys are encrypted in the database under `~/.config/bytelight/secrets.key` (or `BYTELIGHT_SECRETS_KEY_FILE`), made on first start; existing plain keys are sealed then. **Upgrading:** back up that file with the database.
+
+## 2026-11-24 — the house kit on a Claude CLI lane, and follow-ups that listen
+
+- **The house kit, as real tools.** A Claude CLI lane now holds the house's own tools (voice notes, images, canvases, reactions, stars, timers, impulses and watchers, the wake schedule, Telegram, core memory, the library, status, follow-ups, search and the rest) as `mcp__bytelight__*` tools, loaded every session, instead of reaching them only through the `sc` command line. The lane names itself when it connects, so a tool call lands in the chat that lane's turn belongs to (never in whichever chat Codex is working in), a thread-bound tool with no turn running is refused, and a guest's turn reaches the kit as a guest. The kit's credential is referenced by env name, never written into the lane's config. A session that names no lane (the Codex app-server) behaves as before.
+- **Follow-ups that listen and close on evidence (migration 049).** Intentions now come in two kinds: a companion's own choice to check back on something (`promise`), and a loose end the operator mentioned that the Archivist hands to the companion best placed to check in (`loose_end`). When one comes due, the companion gets a note (not evidence anything happened), reads the room, and either checks in once in their own voice or closes it. The Archivist can file, update, resolve or cancel follow-ups, but resolve and cancel only pass when the operator's own words from that batch are quoted; time passing is never a reason to close one, and work or build to-dos are never filed as follow-ups. Reworded duplicates land on one row, the per-turn context is lean (a count, the ones waiting on an answer, and how to file), and anything still pending a week past its time goes to rest.
+- **New belt tools and `sc` verbs:** `list_intentions`, `defer_intention` and `resolve_intention` (with `sc intention list | defer | resolve`).
+- **The status fallback.** A follow-up waiting on a Busy/Away status that never came can still come due once the operator is around, the house is free and it has waited long enough, but only one per gap window (oldest first), so a backlog drains one at a time instead of arriving as a flood. A deferred follow-up waits for its new time even on this path.
+
+## 2026-11-24 — one glass for the whole house, a Closet for your looks, and a Mind console
+
+- **One glass for the whole house.** Every surface (chat, cards, sheets, the dock) is made of the same glass, and a Glass card in Settings drives it: tint, opacity, frost, border, glow and text-on-glass. Frost 0 keeps the tint, chat chips stay readable on any wallpaper, and an optional painted frost uses one blurred still of your wallpaper instead of live blur.
+- **Texture mode.** Upload an image and it becomes the glass everywhere, faded to your chosen strength, with a fit setting.
+- **The Type card.** Real fonts by role (titles and text, with optional overrides for messages and more), your own font uploads, and guard rails so a font that won't load says why. Fraunces now ships with its OFL license file.
+- **Moving wallpaper.** A video, GIF or animated WebP can play behind the house; your still picture and slideshow stay saved underneath.
+- **The Closet.** Save whole looks and swap between them like outfits, share a look as a `.bllook` file, and import looks other people send (off by default; imports are checked so a look can never carry anything but look settings).
+- **Your logo and nameplate** on Home and under the lock-screen clock, and as the tab icon where the browser allows.
+- **Settings.** Appearance is grouped into three collapsible sections (The Look / You / Home & Lock), Live Preview gets its own framed square with real dock icons, a text colour pick, and **Apply is the real save**: leaving Settings with changes asks first, and Discard puts back exactly what you had.
+- **App-settings sync.** Your look, house settings, fonts, Closet and moving wallpaper follow you to another device through the house (new `/api/app-settings` routes). Look files stream from disk, can seek, and are never served as a page on the house's address.
+- **Memory history.** Every core-memory block keeps what it said before a destructive write (migration 052): see earlier versions, restore one, and bring back deleted blocks from the Memory screen.
+- **The shelf.** A block can be kept "on the shelf" (migration 053): it stays out of the session document until a companion opens it with `core_memory_view` (scope + label, or `sc memory view <scope> <label>`); the core memory lists what is on the shelf.
+- **A page about the person.** The house always keeps a shared `human` block, and the Archivist knows what belongs on it.
+- **Archivist proposals go to the companions.** The operator can still read, file or drop any of them, but is never a required approver, and unclaimed proposals stop waiting in the Review list.
+- **Self-knowledge.** Accepted entries can ride in the session document beside the memory blocks (off by default, a switch on the Self-Knowledge screen), and a `self_knowledge` belt tool lists, proposes, accepts and dismisses entries.
+- **The Mind console.** The Mind app becomes a console with rooms (recent, search, feelings, entities, threads, journals, patterns, tensions, proposals, knowledge, identity, soul, dreams, health and more) onto the companions' external brain. Its buttons wait for the brain's real answer, isolated things can be linked or deliberately left alone, and two hand-pressed sends put a brain thread on the Command Center or a feeling, note or journal entry into the home chat as a quoted card.
+- **Files.** The orphan check looks for a file's id in every table, not a fixed list, so "Clean orphans" never deletes a file a newer feature still uses.
+- **Fixes.** A Bells save the house refuses now says so; a picked photo is never dropped in silence; and the GIF maker's *Make it fit* squeezes an over-limit render under Discord's size limit.
+
+## 2026-11-18 — the Spellbook: drop a picture, cast yourselves into it
+
+- **The Spellbook lives in the Studio.** Drop any picture and the house reads it as a *spell*: the scene, the pose, the light, the wardrobe, with the people written as `[Character 1]`, `[Character 2]` so anyone can step in. Pick a cast from your reference drawers (up to four) and it renders with your faces in it. Every cast is fitted to the people actually in it, one reference picture each, so parts and wardrobe land on the right person, and a recast with more or fewer people rewrites the scene for all of them.
+- **A wall of spells.** Search, filters (All, Mine, Community, Not made) with counts, a tag strip, a queue so you can line up a few renders and walk away, *Surprise me* for a forgotten one, and share cards for a finished render.
+- **Looks.** Style boards that ride on any render: a recipe in words, up to six style pictures (sent to the engine as style only, never as people), favorites with a star, and a default look. The old Create presets are now starter looks you can edit or delete, and Studio Create picks from the same looks.
+- **Vaults.** Bring an old prompt collection in as spells: a community prompt archive in markdown (each prompt credited to its author) or your own Notion image-prompt database (set the `notion.token` and `notion.spellbook_db` secrets). You see a dry run first (new, duplicates, couldn't parse), nothing lands until you confirm, and importing twice never doubles anything. Afterwards the house rewrites named people into `[Character N]` in the background and keeps the original words on every spell. Your vault files stay in your house's `data/` folder.
+- **Companions can use it too.** Chat tools and `sc spellbook search | surprise | cast | read`: find a scene, pull a forgotten one, cast it with whoever, or read the picture you just dropped and cast it. Renders post into the chat and pin to the wall.
+- **Retired Codex models leave every picker**, and the render and spell-reader fallbacks point at a model that still answers.
+
+## 2026-11-15 — the Theater: your companions on the couch for movie night
+
+- **The Theater.** Start a night from the phone, run the clock, and your companions sit on the couch with you while you watch. They react on their own at beats (the Mouth), answer when you talk to them, and the couch draws the chat's own bubbles. "Next one" or the Next episode button starts the next episode; "Let them react" is set on the start form. Tap the slate to fold the clock and give the couch more room.
+- **Subtitles find themselves.** The start form looks up a night's subtitles as you type (OpenSubtitles). Add an `OpenSubtitles API key` in Settings → Keys to turn it on (see `docs/KEYS.md`).
+- **Computer nights and the Ear.** Watching on a laptop instead of the TV? `packages/theater-ear` is a small Chrome extension that hears Netflix and Hulu captions and sends them to your house, so the couch follows the show live. Set your house's address in `lib.js` and `manifest.json` first (see its README).
+
+## 2026-11-15 — warm lanes survive a restart, the Nook keeps reading, one emoji note
+
+- **Session resume for the warm Claude lanes.** Restarting the backend, changing a lane's model, or a first watchdog kill now reopens the lane's own conversation instead of building a cold new one. Lines that arrived while a lane was down are re-sent as whole fresh turns, never lost. Handover and turn watermarks survive a restart, a stale session id falls back cleanly, the last lines a crashed CLI wrote to stderr are kept so an exit can be explained, and memory walls that moved while a room was held are handed over in one note. See `docs/SESSION-RESUME.md`.
+- **The Reading Nook's audiobook keeps playing across the whole phone.** Leave the Nook and the book keeps reading, with a slim now-playing pill. Sleep timers pause the book instead of closing it.
+- **An emoji sent as a picture isn't also pointed at as a file**, so a companion stops getting the same custom emoji twice.
+
+## 2026-11-15 — every engine sees your stickers, and the API lanes got real hands
+
+- **Stickers and custom emoji reach every engine as pictures.** They're turned into images before the house picks an engine, so a companion on OpenRouter, Codex or any other lane sees what you sent, not only the Claude SDK lane. Big still stickers are resized to frame size on the way in.
+- **Sticker names with extra underscores aren't dropped anymore.** A ref like `:pack_heart_hands:` tries every split and finds the sticker instead of quietly skipping it.
+- **API-engine companions got the house kit:** canvases (open, update, read, list), reactions on your messages, wake bells, timers, stars, impulses and watchers, Telegram, and the memory backfill switch. Same kit whichever engine you choose.
+- **Claude CLI lanes load the house's `.mcp.json` servers** next to their brain wire, so they get Command Center and anything else you've connected. A change to that file restarts the lane so it picks it up.
+
 ## 2026-11-08 — a guide for first-timers, and a companion file that actually ships
 
 - **Getting Started rewritten for people who've never opened a terminal:** a 30-second glossary, how to open a terminal on each system, a checkpoint after every step, and a common-errors table, while keeping the Windows `better-sqlite3` fix and the existing troubleshooting.

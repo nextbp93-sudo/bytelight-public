@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // The Library — books to read together, starting with Project Gutenberg's
 // public-domain catalog. A book is fetched once, split into chapters, and
 // kept as a JSON file beside the database (data/library/), so the shelf and
@@ -48,8 +49,17 @@ export interface ShelfEntry {
    *  entry so it goes wherever the book goes (and off the shelf with it).
    *  Absent until she rates it. Any book can carry one, Kindle cards too. */
   review?: BookReview;
+  /** The owner's switch that opens the whole book to companion readers. */
+  openToCompanions?: boolean;
+  /** Companion bookmarks used by the shared read-along API. */
+  companionPlaces?: Record<string, CompanionPlace>;
   /** Each companion's own bookmark (slug → place), when reading independently. */
   companionProgress?: Record<string, { chapter: number; updatedAt: string }>;
+}
+
+export interface CompanionPlace {
+  chapter: number;
+  updatedAt: string;
 }
 
 /** Her 1–5 stars and, if she wants, a few words. */
@@ -267,10 +277,11 @@ export function setProgress(id: number, chapter: number, fraction: number, root 
   return entry;
 }
 
-/** Move a book to another shelf and/or star it. Unknown shelf names are refused. */
+/** Move a book to another shelf, star it, and/or flip the owner's "Let the
+ *  companions read ahead" switch. Unknown shelf names are refused. */
 export function setShelf(
   id: number,
-  change: { shelf?: unknown; favorite?: unknown },
+  change: { shelf?: unknown; favorite?: unknown; openToCompanions?: unknown },
   root = libraryDir(),
 ): ShelfEntry | null {
   const shelf = readShelf(root);
@@ -281,6 +292,10 @@ export function setShelf(
     entry.shelf = change.shelf;
   }
   if (change.favorite !== undefined) entry.favorite = change.favorite === true;
+  if (change.openToCompanions !== undefined) {
+    if (change.openToCompanions === true) entry.openToCompanions = true;
+    else delete entry.openToCompanions;
+  }
   writeShelf(shelf, root);
   return entry;
 }
@@ -711,11 +726,17 @@ export interface ReadAlongResult {
   cutAtHerPlace: boolean;
   /** Her current 0-based chapter bookmark, or null if she hasn't started yet. */
   herChapter: number | null;
-  /** True when this chapter is past her current bookmark (or she hasn't started). */
-  aheadOfHer: boolean;
   totalParagraphs: number;
   /** Her highlights on this chapter, page order. */
   highlights: Highlight[];
+  /** The owner switched "Let the companions read ahead" on for this book. */
+  open: boolean;
+  /** Some or all of these words are past where the owner is. Only ever true on
+   *  an open book: the reader now knows something the owner doesn't, and keeps it. */
+  aheadOfHer: boolean;
+  /** Where the owner is in this book: their chapter (0-based) and whether they
+   *  have finished it (on the Finished shelf). null = not started here. */
+  herPlace: { chapter: number; finished: boolean } | null;
 }
 
 export function setCompanionProgress(
@@ -752,6 +773,19 @@ function highlightsWithin(list: Highlight[], chapter: number, visible: string[])
     .map(({ h }) => h);
 }
 
+const READER_SLUG = /^[a-z0-9_-]{1,32}$/;
+
+/** Keep a companion's place in a book. Unknown books and bad slugs are a no-op. */
+function rememberPlace(bookId: number, reader: string, chapter: number, root: string): void {
+  const shelf = readShelf(root);
+  const entry = shelf.find((e) => e.id === bookId);
+  if (!entry) return;
+  const prior = entry.companionPlaces?.[reader];
+  if (prior && prior.chapter === chapter) return;
+  entry.companionPlaces = { ...(entry.companionPlaces ?? {}), [reader]: { chapter, updatedAt: new Date().toISOString() } };
+  writeShelf(shelf, root);
+}
+
 /**
  * Shared bookshelf reading: companions may read any chapter of any shelved
  * book at their own pace (before, with, or ahead of her bookmark) and track
@@ -784,6 +818,8 @@ export function readAlong(bookId: number, chapter: number | undefined, root = li
     aheadOfHer: here === null ? true : n > here,
     totalParagraphs: all.length,
     highlights: highlightsWithin(readHighlights(bookId, root), n, all),
+    open: entry.openToCompanions === true,
+    herPlace: here === null ? null : { chapter: here, finished: entry.shelf === 'finished' },
   };
 }
 

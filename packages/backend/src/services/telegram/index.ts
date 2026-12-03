@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 // TelegramService — Gateway that routes Telegram messages through AgentService
 // Owner-only. Routes to active thread (same conversation, different window).
 // Supports: text, photos, voice messages, audio files, documents.
@@ -438,6 +439,7 @@ export class TelegramService {
    * Send a text message to the owner proactively (for outbound/autonomous messages).
    */
   async sendToOwner(text: string): Promise<void> {
+    if (typeof text !== 'string') throw new Error('Telegram text must be a string');
     const telegramConfig = getTelegramConfig();
     if (!telegramConfig.ownerChatId) {
       console.warn('[Telegram] Cannot send — owner chat ID not set');

@@ -4,10 +4,10 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { getBytelightConfig, PROJECT_ROOT } from '../../config.js';
 import { getDb } from './state.js';
-import { createThread, getThread } from './threads.js';
+import { createThread, getThread, requireThreadRoster } from './threads.js';
 import { createMessage, getMessages } from './messages.js';
 // byte-light's companion registry (services/db/rooms.ts): the row id IS the
-// slug ('companion-a', 'companion-b', 'companion-c'), so Aerie's `.slug` reads `.id` here.
+// slug ('companion-a', 'companion-b', 'companion-c'), so `.id` is the slug here.
 import { listCompanions } from './rooms.js';
 import { ownerDisplayName } from './owner-name.js';
 import { LAST_GAME_HANDOFF_KEY, type GameRoomHandoff } from '../game-handoff.js';
@@ -256,7 +256,7 @@ function ensureFleetRoomThread(): string {
     sessionType: 'v2',
     // byte-light seats a thread's roster at creation and has no primary /
     // participant split, so every companion is simply seated (see below).
-    companionIds: listCompanions().map((companion) => companion.id),
+    companionIds: requireThreadRoster(listCompanions().map((companion) => companion.id)),
   });
 
   // Everyone participates and nobody is primary — the same shape as the owner's
@@ -803,9 +803,8 @@ export function beginBattleshipCompanionResponse(
   const fleetHealth = companionView.fleetHealth
     .map((ship) => `${ship.name} ${ship.sunk ? 'SUNK' : `${ship.remaining}/${ship.length}`}`)
     .join('; ');
-  // The fire endpoint lives under /api/internal. byte-light serves it on the
-  // main port behind requireLocalhost (Aerie gives it a port of its own).
-  const port = getBytelightConfig().server.port;
+  // The fire endpoint lives under /api/internal, on the loopback internal port.
+  const port = getBytelightConfig().server.internal_port;
 
   const mustFire = game.status === 'playing' && game.turn === 'companions';
   const cast = fleetRoomCast();

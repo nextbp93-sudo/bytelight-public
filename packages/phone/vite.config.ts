@@ -1,3 +1,4 @@
+// Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -11,8 +12,14 @@ const excalidrawFontsDir = path.resolve(__dirname, '../../node_modules/@excalidr
 // production build. This follows the package's self-hosting contract without
 // committing 14 MB of generated dependency assets into Bytelight's source tree.
 function excalidrawAssets() {
+  // Follows Vite's resolved outDir, so a staged build (see scripts/build-safe.mjs)
+  // gets its fonts beside it instead of in the live dist.
+  let outDir = path.resolve(__dirname, 'dist');
   return {
     name: 'bytelight-excalidraw-assets',
+    configResolved(config: any) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
     configureServer(server: any) {
       server.middlewares.use('/excalidraw-assets', (req: any, res: any, next: () => void) => {
         try {
@@ -32,7 +39,7 @@ function excalidrawAssets() {
     },
     closeBundle() {
       if (!existsSync(excalidrawFontsDir)) return;
-      cpSync(excalidrawFontsDir, path.resolve(__dirname, 'dist/excalidraw-assets'), {recursive: true});
+      cpSync(excalidrawFontsDir, path.join(outDir, 'excalidraw-assets'), {recursive: true});
     },
   };
 }
