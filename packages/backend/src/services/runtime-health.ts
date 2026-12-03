@@ -253,7 +253,10 @@ export function getRuntimeHealth(): RuntimeHealth {
     systemCcVersion: system,
     minRequired,
     restartRequired,
-    // Same literal check the CLI lane gates itself on (heartbeat/runtime.ts).
-    cliLaneEnabled: process.env.CLAUDE_CLI_HEARTBEAT_ENABLED === 'true',
+    // Match the lane gate: an explicit environment value wins; otherwise the
+    // house-private config switch enables the authenticated subscription lane.
+    cliLaneEnabled: process.env.CLAUDE_CLI_HEARTBEAT_ENABLED !== undefined
+      ? process.env.CLAUDE_CLI_HEARTBEAT_ENABLED === 'true'
+      : getDbConfig('heartbeat.claude_cli_enabled') === 'true',
   };
 }
