@@ -54,17 +54,19 @@ function cookie(name) {
 }
 async function api(path, opts = {}) {
   csrf = cookie("corvid_csrf") || csrf;
+  const { headers: extraHeaders = {}, ...requestOptions } = opts;
   const r = await fetch("/api/" + path, {
+    ...requestOptions,
     credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       "X-CSRF-Token": csrf,
       "X-Pet-Profile": activeProfile,
-      ...opts.headers,
+      ...extraHeaders,
     },
-    ...opts,
   });
-  const d = await r.json();
+  const contentType = r.headers.get("content-type") || "";
+  const d = contentType.includes("application/json") ? await r.json() : { detail: await r.text() };
   if (!r.ok) throw Error(d.detail || "Something went wrong.");
   if (path === "bootstrap" && d.pet?.name) petName=d.pet.name;
   return personalizePayload(d);
