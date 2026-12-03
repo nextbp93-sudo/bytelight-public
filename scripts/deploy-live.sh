@@ -83,11 +83,19 @@ fi
 
 echo "Installing isolated staging dependencies"
 # npm 11 reads the checkout's dependency overrides consistently on this host.
-(cd "$STAGING" && npm exec --yes --package=npm@11.8.0 -- npm ci --include=dev --onnxruntime-node-install-cuda=skip)
 if [[ "${1:-}" == --phone ]]; then
-  (cd "$STAGING" && npm run build --workspace=packages/shared && npm run build --workspace=packages/phone)
+  (
+    cd "$STAGING"
+    npm exec --yes --package=npm@11.8.0 -- npm ci --include=dev --workspace=packages/shared --workspace=packages/phone
+    npm run build --workspace=packages/shared
+    npm run build --workspace=packages/phone
+  )
 else
-  (cd "$STAGING" && npm run build)
+  (
+    cd "$STAGING"
+    npm exec --yes --package=npm@11.8.0 -- npm ci --include=dev --onnxruntime-node-install-cuda=skip
+    npm run build
+  )
 fi
 
 for target in "${targets[@]}"; do
