@@ -27,7 +27,7 @@ def test_service_worker_is_served_at_root_scope():
     assert response.headers["content-type"].startswith("application/javascript")
     assert response.headers["cache-control"] == "no-cache"
     assert "showNotification" in response.text
-    assert "caches.delete" in response.text and "corvid-v86" in response.text
+    assert "caches.delete" in response.text and "corvid-v87" in response.text
     assert "skipWaiting" in response.text
 
 def test_den_home_exposes_five_room_navigation():
@@ -38,14 +38,14 @@ def test_den_home_exposes_five_room_navigation():
         assert f'data-room-target="{room}"' in response.text
         assert f"openDenRoom('{room}')" in response.text
     assert 'aria-label="Rooms in Rook\'s Den"' in response.text
-    assert 'href="/static/den.css?v=4"' in response.text
+    assert 'href="/static/den.css?v=5"' in response.text
     assert "body::before" in response.text and "display: none !important" in response.text
     stylesheet = client.get("/static/den.css").text
     assert "[data-den-room][hidden]" in stylesheet
     assert "display: none !important" in stylesheet
     assert 'body[data-den-mood="clearflame"]:after' not in stylesheet
     assert "clearflame-motes" not in stylesheet
-    assert '@import url("/static/den.css?v=4")' in client.get("/static/style.css").text
+    assert '@import url("/static/den.css?v=5")' in client.get("/static/style.css").text
     assert "#rook-response" in stylesheet and "position: fixed" in stylesheet
     assert 'id="rook-video"' in response.text
     assert "petRook()" not in response.text
@@ -538,7 +538,7 @@ def test_keeper_can_upload_and_clear_the_pets_own_look():
     assert client.get("/api/appearance").status_code == 401
     login=client.post("/api/session/login",json={"password":"a private test passphrase"})
     headers={"X-CSRF-Token":login.json()["csrf_token"]}
-    assert client.get("/api/appearance").json() == {"face":None,"idle":None,"call":None}
+    assert client.get("/api/appearance").json() == {"face":None,"idle":None,"call":None,"wallpaper":None}
     png=b"\x89PNG\r\n\x1a\n"+b"\x00"*64
     # CSRF and type checks
     assert client.put("/api/appearance/face",content=png,headers={"Content-Type":"image/png"}).status_code == 403
@@ -566,13 +566,17 @@ def test_profile_api_switches_state_theme_and_media_without_leaking():
     assert client.post("/api/setup",json={"name":"Rook","species_id":"corvid"},headers=write).status_code == 200
     made=client.post("/api/profiles",json={"name":"Meepers","species_id":"cat","keeper_names":["Jaclyn","Em"]},headers=write)
     assert made.status_code == 200 and made.json()["id"] == "meepers"
+    assert made.json()["theme"]["effect"] == "opal"
+    assert made.json()["theme"]["space_name"] == "Opal Grotto"
     meepers={**write,"X-Pet-Profile":"meepers"}
     themed=client.put("/api/profile",json={"name":"Meepers","keeper_names":["Jaclyn","Em"],"theme":{"ink":"#20152f","paper":"#fff1fb","accent":"#ff65cf","secondary":"#9f77ff","glow":"#b9ff74"}},headers=meepers)
     assert themed.status_code == 200 and themed.json()["theme"]["accent"] == "#ff65cf"
     png=b"\x89PNG\r\n\x1a\n"+b"meepers"*10
     uploaded=client.put("/api/appearance/face",content=png,headers={**meepers,"Content-Type":"image/png"})
     assert uploaded.status_code == 200
+    assert client.put("/api/appearance/wallpaper",content=png,headers={**meepers,"Content-Type":"image/png"}).status_code == 200
     assert client.get("/api/appearance",headers={"X-Pet-Profile":"rook"}).json()["face"] is None
     assert client.get("/api/appearance",headers={"X-Pet-Profile":"meepers"}).json()["face"] is not None
+    assert client.get("/api/appearance",headers={"X-Pet-Profile":"meepers"}).json()["wallpaper"] is not None
     assert client.get("/api/bootstrap",headers={"X-Pet-Profile":"meepers"}).json()["pet"]["name"] == "Meepers"
     assert client.get("/api/bootstrap",headers={"X-Pet-Profile":"rook"}).json()["pet"]["name"] == "Rook"

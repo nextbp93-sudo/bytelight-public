@@ -1,12 +1,12 @@
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
-      .open("corvid-v86")
+      .open("corvid-v87")
       .then((c) =>
         c.addAll([
           "/",
-          "/static/den.css?v=4",
-          "/static/app.js?v=83",
+          "/static/den.css?v=5",
+          "/static/app.js?v=84",
           "/static/icon.svg",
           "/static/rook-portrait.png",
           "/static/rook-loop.mp4",
@@ -28,7 +28,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("corvid-") && key !== "corvid-v86")
+            .filter((key) => key.startsWith("corvid-") && key !== "corvid-v87")
             .map((key) => caches.delete(key)),
         ),
       )

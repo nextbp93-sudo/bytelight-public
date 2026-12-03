@@ -168,6 +168,7 @@ PET_MEDIA_RULES = {
     "face": ({"image/png", "image/jpeg", "image/webp", "image/gif"}, 4 * 1024 * 1024),
     "idle": ({"video/mp4", "video/webm", "video/quicktime"}, 15 * 1024 * 1024),
     "call": ({"audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/ogg", "audio/wav", "audio/x-wav", "audio/webm"}, 3 * 1024 * 1024),
+    "wallpaper": ({"image/png", "image/jpeg", "image/webp", "image/gif"}, 8 * 1024 * 1024),
 }
 def _media_kind(kind: str):
     if kind not in PET_MEDIA_RULES: raise HTTPException(404, "Unknown appearance slot.")

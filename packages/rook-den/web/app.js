@@ -193,11 +193,12 @@ function renderProfiles(profiles, profile) {
   personalizeStaticCopy(profile.name);
   $("profile-name").value = profile.name || "";
   $("profile-keepers").value = (profile.keeper_names || []).join(", ");
+  $("profile-space-name").value = profile.theme?.space_name || "Den";
+  $("profile-effect").value = profile.theme?.effect || "none";
   const defaults = { ink: "#181719", paper: "#ead9bd", accent: "#c49a4e", secondary: "#427f7d", glow: "#a94b38" };
   Object.entries(defaults).forEach(([key,value]) => { const input=$("theme-"+key); if (input) input.value=(profile.theme || {})[key] || value; });
   applyProfileTheme(profile.theme || {});
   document.querySelector(".den-mark .eyebrow").textContent = `Kept by ${(profile.keeper_names || []).join(" & ") || "their people"}`;
-  document.querySelector(".den-mark h1").textContent = `${profile.name}'s Den`;
   document.querySelector(".perch .kept").childNodes[0].nodeValue = `Kept by ${(profile.keeper_names || []).join(" & ") || "their people"} `;
 }
 function personalizeStaticCopy(name) {
@@ -219,6 +220,10 @@ function applyProfileTheme(theme) {
   const root=document.documentElement;
   const map={ink:"--ink",paper:"--paper",accent:"--gold",secondary:"--teal",glow:"--ember"};
   Object.entries(map).forEach(([key,variable]) => theme[key] ? root.style.setProperty(variable,theme[key]) : root.style.removeProperty(variable));
+  document.body.dataset.profileEffect=theme.effect || "none";
+  const place=theme.space_name || "Den";
+  document.querySelector(".den-mark h1").textContent = `${petName}'s ${place}`;
+  const kicker=$("room-plaque-kicker"); if (kicker) kicker.textContent=`${petName}'s ${place}`;
   if (theme.ink) document.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme.ink);
 }
 function switchProfile(id) {
@@ -235,6 +240,7 @@ async function createMonster() {
 }
 async function saveMonsterProfile() {
   const theme={}; ["ink","paper","accent","secondary","glow"].forEach(key=>theme[key]=$("theme-"+key).value);
+  theme.effect=$("profile-effect").value; theme.space_name=$("profile-space-name").value;
   try {
     await api("profile",{method:"PUT",body:JSON.stringify({name:$("profile-name").value,keeper_names:$("profile-keepers").value.split(",").map(x=>x.trim()).filter(Boolean),theme})});
     showReply("This monster's name, people, and colors are theirs now."); load();
@@ -1537,9 +1543,12 @@ function applyAppearance(look) {
     else bird.removeAttribute("src");
     bird.load();
   }
+  if (look.wallpaper?.url) document.body.style.setProperty("--room-wallpaper",`url("${look.wallpaper.url}")`);
+  else document.body.style.removeProperty("--room-wallpaper");
   setLookState("face", look.face, "Using the Den's art");
   setLookState("idle", look.idle, "Using the Den's art");
   setLookState("call", look.call, "Using the Den's sound");
+  setLookState("wallpaper", look.wallpaper, "Using the Den's room");
 }
 async function loadAppearance() {
   try {

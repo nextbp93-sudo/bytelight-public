@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&amp;display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/static/den.css?v=4" />
+    <link rel="stylesheet" href="/static/den.css?v=5" />
     <style>
       body::before,
       body::after {
@@ -23,9 +23,10 @@
       }
     </style>
     <title>Corvid Den</title>
-    <script defer src="/static/app.js?v=83"></script>
+    <script defer src="/static/app.js?v=84"></script>
   </head>
   <body>
+    <div id="profile-atmosphere" class="profile-atmosphere" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div id="room-veil" class="room-veil" aria-hidden="true"></div>
     <main>
       <header class="den-mark">
@@ -205,12 +206,22 @@
             <span class="look-state" id="look-call-state">Using the Den's sound</span>
             <button type="button" onclick="clearLook('call')">Use default</button>
           </div>
+          <div class="look-slot" data-look-kind="wallpaper">
+            <label><b>Their room</b> <small>background picture · PNG, JPG, WebP or GIF · up to 8 MB</small>
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onchange="uploadLook('wallpaper', this)" /></label>
+            <span class="look-state" id="look-wallpaper-state">Using the Den's room</span>
+            <button type="button" onclick="clearLook('wallpaper')">Use default</button>
+          </div>
         </details>
 
         <details class="weather-picker card profile-card" data-den-room="perch">
           <summary><span><span class="eyebrow">Their Profile</span><strong>Name, people &amp; colors</strong></span><span aria-hidden="true">✺</span></summary>
           <label class="profile-field"><b>Monster name</b><input id="profile-name" maxlength="40" /></label>
           <label class="profile-field"><b>Their people</b><small>Separate names with commas</small><input id="profile-keepers" maxlength="170" /></label>
+          <label class="profile-field"><b>Name of their place</b><input id="profile-space-name" maxlength="40" placeholder="Opal Grotto" /></label>
+          <label class="profile-field"><b>Room magic</b><select id="profile-effect">
+            <option value="none">Quiet</option><option value="opal">Opal shimmer</option><option value="embers">Floating embers</option><option value="moonlit">Moonlit dust</option><option value="moss">Mosslight spores</option>
+          </select></label>
           <fieldset class="theme-grid"><legend>Their colors</legend>
             <label>Night<input id="theme-ink" type="color" /></label>
             <label>Words<input id="theme-paper" type="color" /></label>

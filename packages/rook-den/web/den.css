@@ -100,6 +100,85 @@ main {
 .theme-grid label { display: grid; gap: 5px; color: var(--muted); font-size: .72rem; text-align: center; }
 .theme-grid input[type="color"] { width: 100%; min-width: 0; height: 42px; padding: 2px; border-radius: 9px; }
 .monster-creator { width: min(92vw, 430px); }
+.profile-atmosphere {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity .45s ease, background .65s ease;
+}
+.profile-atmosphere i { position: absolute; display: none; }
+body[data-profile-effect="opal"] {
+  background-color: #281b38;
+  background-image:
+    radial-gradient(circle at 18% 8%, #ff9cda99, transparent 28rem),
+    radial-gradient(circle at 88% 38%, #8df8ff69, transparent 26rem),
+    radial-gradient(circle at 45% 86%, #baff7854, transparent 24rem),
+    linear-gradient(155deg, #21162e99, #5b376d88),
+    var(--room-wallpaper);
+  background-blend-mode: screen, screen, screen, multiply, soft-light;
+}
+body[data-profile-effect="opal"] .profile-atmosphere {
+  background:
+    linear-gradient(115deg, transparent 18%, #fff8 20%, transparent 22%) 0 0 / 240% 100%,
+    radial-gradient(circle at 50% 40%, transparent 0 32%, #f7b5e417 70%, transparent 78%);
+  animation: opal-sheen 10s ease-in-out infinite alternate;
+}
+body[data-profile-effect="opal"] .profile-atmosphere i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px 3px var(--gold), 0 0 18px 7px #ffffff80;
+  animation: opal-star 3.6s ease-in-out infinite;
+}
+body[data-profile-effect="opal"] .profile-atmosphere i:before,
+body[data-profile-effect="opal"] .profile-atmosphere i:after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 32px;
+  height: 1px;
+  transform: translate(-50%,-50%);
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+}
+body[data-profile-effect="opal"] .profile-atmosphere i:after { transform: translate(-50%,-50%) rotate(90deg); }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(1) { left: 12%; top: 19%; animation-delay: -.7s; }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(2) { left: 81%; top: 12%; animation-delay: -2.1s; }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(3) { left: 71%; top: 58%; animation-delay: -1.2s; }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(4) { left: 24%; top: 73%; animation-delay: -3s; }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(5) { left: 91%; top: 84%; animation-delay: -2.5s; }
+body[data-profile-effect="opal"] .profile-atmosphere i:nth-child(6) { left: 43%; top: 35%; animation-delay: -1.8s; }
+body[data-profile-effect="opal"] .card,
+body[data-profile-effect="opal"] .room-plaque {
+  border-color: color-mix(in srgb, var(--gold) 55%, #bffcff);
+  background: linear-gradient(145deg, #5d3d71ba, #2d254ab5 55%, #426a71a8);
+  box-shadow: inset 0 1px #fff4, 0 10px 30px #1a0d2b80, 0 0 24px color-mix(in srgb, var(--gold) 14%, transparent);
+  backdrop-filter: blur(15px) saturate(1.4);
+}
+body[data-profile-effect="opal"] .perch {
+  background:
+    radial-gradient(circle at 76% 12%, #baff7838, transparent 28%),
+    radial-gradient(circle at 16% 82%, #7df7ff42, transparent 35%),
+    linear-gradient(155deg, #8a5687d9, #332548df 60%, #426b70d4);
+}
+body[data-profile-effect="opal"] button:not(.monster-chip) {
+  color: #281b38;
+  border-color: #ffe9fa;
+  background: linear-gradient(135deg, var(--gold), #d7b1ff 55%, var(--ember));
+  box-shadow: inset 0 1px #fff9, 0 5px 15px #1d102866;
+}
+body[data-profile-effect="embers"] .profile-atmosphere { background: radial-gradient(circle at 20% 100%, #ff6b3730, transparent 45%); }
+body[data-profile-effect="moonlit"] .profile-atmosphere { background: radial-gradient(circle at 80% 0, #c8d7ff3d, transparent 40%); }
+body[data-profile-effect="moss"] .profile-atmosphere { background: radial-gradient(circle at 15% 80%, #9cff7633, transparent 38%); }
+@keyframes opal-star { 0%,100% { opacity:.15; transform:scale(.45) rotate(0); } 48% { opacity:1; transform:scale(1.15) rotate(45deg); } }
+@keyframes opal-sheen { from { background-position: 100% 0, center; } to { background-position: 0 0, center; } }
+@media (prefers-reduced-motion: reduce) {
+  body[data-profile-effect="opal"] .profile-atmosphere,
+  body[data-profile-effect="opal"] .profile-atmosphere i { animation: none; }
+}
 .room-veil {
   position: fixed;
   z-index: 80;

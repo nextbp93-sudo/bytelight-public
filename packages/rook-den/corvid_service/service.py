@@ -163,7 +163,11 @@ class PetService:
             slug=base; suffix=2
             while s.get(PetProfile,slug): slug=f"{base[:35]}-{suffix}"; suffix+=1
             now=utcnow(); keepers=[str(x).strip()[:40] for x in (keeper_names or []) if str(x).strip()][:4]
-            profile=PetProfile(id=slug,name=name,keeper_names=keepers,theme=theme or {},created_at=now,updated_at=now)
+            chosen_theme=theme or ({
+                "ink":"#281b38","paper":"#fff0fb","accent":"#ff79cf","secondary":"#8c72e8","glow":"#baff78",
+                "effect":"opal","space_name":"Opal Grotto",
+            } if name.casefold()=="meepers" else {})
+            profile=PetProfile(id=slug,name=name,keeper_names=keepers,theme=chosen_theme,created_at=now,updated_at=now)
             crow=Crow(name=name,species_id=species_id)
             s.add(profile); s.add(PetRecord(profile_id=slug,state=crow.to_state(),version=0,last_tick_at=now,updated_at=now)); s.flush()
             s.add(Activity(profile_id=slug,occurred_at=now,source="keeper",action="hatch",summary=f"{name} hatched as a {SPECIES_REGISTRY[species_id].display_name}.",details={}))
@@ -175,9 +179,10 @@ class PetService:
             if not profile: raise ValueError("That monster profile does not exist.")
             profile.name=" ".join(name.strip().split())[:40] or profile.name
             profile.keeper_names=[str(x).strip()[:40] for x in keeper_names if str(x).strip()][:4]
-            allowed={"ink","paper","accent","secondary","glow"}
-            colors={key:value for key,value in theme.items() if key in allowed and isinstance(value,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value)}
-            profile.theme=colors; profile.updated_at=utcnow()
+            colors={key:value for key,value in theme.items() if key in {"ink","paper","accent","secondary","glow"} and isinstance(value,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value)}
+            effect=theme.get("effect","none") if theme.get("effect") in {"none","opal","embers","moonlit","moss"} else "none"
+            space_name=" ".join(str(theme.get("space_name","Den")).strip().split())[:40] or "Den"
+            profile.theme={**colors,"effect":effect,"space_name":space_name}; profile.updated_at=utcnow()
             crow,record=self._load(s); crow.name=profile.name; record.state=crow.to_state(); record.version+=1; record.updated_at=utcnow()
             return {"id":profile.id,"name":profile.name,"keeper_names":profile.keeper_names,"theme":profile.theme,"pet":self.summary(crow)}
 
