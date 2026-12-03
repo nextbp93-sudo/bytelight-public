@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#181719" />
+    <link rel="manifest" href="/static/manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/den.css?v=2" />
+    <style>
+      body::before,
+      body::after {
+        content: none !important;
+        display: none !important;
+      }
+    </style>
+    <title>Corvid Den</title>
+  </head>
+  <body>
+    <div id="room-veil" class="room-veil" aria-hidden="true"></div>
+    <main>
+      <header class="den-mark">
+        <span class="ankh" aria-hidden="true">☥</span>
+        <div>
+          <p class="eyebrow">Kept by Jaclyn &amp; Ash</p>
+          <h1>Corvid Den</h1>
+          <p id="sub">a private room at twilight</p>
+        </div>
+        <button
+          id="sound-toggle"
+          class="sound-toggle"
+          type="button"
+          onclick="toggleSound()"
+          aria-pressed="false"
+          title="Turn Den sounds on"
+        >
+          ♪
+        </button>
+        <span class="star" aria-hidden="true">✦</span>
+      </header>
+
+      <section id="login" class="card threshold">
+        <span class="locket" aria-hidden="true">✧</span>
+        <p class="eyebrow">The Locket Knows</p>
+        <h2>Unlock the Den</h2>
+        <p>Use the private passphrase kept between us.</p>
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Den passphrase"
+        />
+        <button onclick="login()">Enter Rook's Room</button>
+      </section>
+
+      <section id="onboarding" hidden class="card emergence">
+        <p class="eyebrow">Emergence</p>
+        <h2>Something is stirring</h2>
+        <p>Choose who wakes in the Den.</p>
+        <div id="species" class="species"></div>
+        <input id="pet-name" maxlength="40" placeholder="Their name" /><button
+          onclick="hatch()"
+        >
+          Wake my companion
+        </button>
+      </section>
+
+      <section id="pet" hidden>
+        <div class="scheme-status" data-den-room="schemes" data-scheme-group="preoccupation">
+          <span id="scheme-case-count">0 unresolved cases</span
+          ><span id="scheme-coin-count">0 coins available</span>
+        </div>
+        <article class="perch card" data-den-room="perch">
+          <div class="perch-top">
+            <span class="fox" aria-hidden="true">♞</span>
+            <p class="eyebrow">Rook's Perch</p>
+            <button
+              id="locket"
+              class="locket locket-button"
+              type="button"
+              onclick="openLocket()"
+              aria-label="Open Rook's locket"
+            >
+              ✧
+            </button>
+          </div>
+          <div
+            id="portrait"
+            class="portrait portrait-button"
+            style="width: 160px; height: 148px; max-width: 48vw"
+            role="img"
+            aria-label="Rook moving on his perch"
+          >
+            <video
+              id="rook-video"
+              width="160"
+              height="148"
+              src="/static/rook-loop.mp4"
+              poster="/static/rook-portrait.png"
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              aria-hidden="true"
+            ></video>
+            <b id="portrait-detail" aria-hidden="true"></b>
+          </div>
+          <h2 id="name">—</h2>
+          <p id="mood" class="mood">—</p>
+          <p id="behavior" class="behavior"></p>
+          <p class="kept">Kept by Jaclyn &amp; Ash <span>☥</span></p>
+        </article>
+
+        <section
+          id="rook-response"
+          class="rook-response"
+          hidden
+          aria-live="polite"
+        >
+          <p class="eyebrow">Rook says</p>
+          <p id="rook-response-text"></p>
+          <button
+            type="button"
+            class="response-dismiss"
+            onclick="dismissReply()"
+            aria-label="Dismiss Rook's response"
+          >
+            ×
+          </button>
+        </section>
+
+        <section id="away-event" class="rook-response away-event" hidden>
+          <p class="eyebrow">While you were away</p>
+          <h2 id="away-title"></h2>
+          <p id="away-detail"></p>
+          <button
+            type="button"
+            class="response-dismiss"
+            onclick="dismissAwayEvent()"
+            aria-label="Tuck away Rook's update"
+          >
+            ×
+          </button>
+        </section>
+
+        <button
+          id="mini-perch"
+          class="mini-perch"
+          type="button"
+          onclick="openDenRoom('perch')"
+          hidden
+        >
+          <img src="/static/rook-portrait.png" alt="" />
+          <span
+            ><small>Rook's Perch</small
+            ><strong id="mini-rook-state">Rook is watching.</strong></span
+          >
+          <span aria-hidden="true">&uarr;</span>
+        </button>
+
+        <header id="room-plaque" class="room-plaque" aria-live="polite">
+          <span id="room-plaque-mark" aria-hidden="true">◆</span>
+          <span>
+            <small id="room-plaque-kicker">Rook's Roost</small>
+            <strong id="room-plaque-title">The Perch</strong>
+            <em id="room-plaque-detail">Warm branches, offerings, and the bird himself.</em>
+          </span>
+        </header>
+
+        <details class="weather-picker card" data-den-room="perch">
+          <summary>
+            <span
+              ><span class="eyebrow">Den Weather</span
+              ><strong>Set the room around Rook</strong></span
+            ><span aria-hidden="true">☾</span>
+          </summary>
+          <p>Choose a season, or let the Den follow the year.</p>
+          <div id="weather-choices" class="weather-choices"></div>
+        </details>
+
+        <dialog id="locket-note" class="locket-note">
+          <button
+            class="note-close"
+            type="button"
+            onclick="closeLocket()"
+            aria-label="Close locket note"
+          >
+            ×
+          </button>
+          <p class="eyebrow">A note from Rook</p>
+          <p id="locket-text"></p>
+          <p class="note-signature">Kept in the locket</p>
+        </dialog>
+
+        <section class="card scheme-launchpad" data-den-room="schemes">
+          <p class="eyebrow">Tonight's Mischief</p>
+          <h2>Choose the trouble</h2>
+          <div class="scheme-groups" aria-label="Kinds of schemes">
+            <button type="button" data-scheme-target="preoccupation" onclick="showSchemeGroup('preoccupation')">Preoccupation</button>
+            <button type="button" data-scheme-target="games" onclick="showSchemeGroup('games')">Shared Games</button>
+            <button type="button" data-scheme-target="cases" onclick="showSchemeGroup('cases')">Case Files</button>
+            <button type="button" data-scheme-target="flight" onclick="showSchemeGroup('flight')">Shiny Flight</button>
+          </div>
+        </section>
+
+        <section id="ritual" class="card ritual" data-den-room="schemes" data-scheme-group="preoccupation" hidden>
+          <p class="eyebrow">Rook's Ritual · Today</p>
+          <h2 id="ritual-title"></h2>
+          <p id="ritual-detail"></p>
+          <button id="ritual-button" class="wide" type="button"></button>
+        </section>
+
+        <section id="rook-thread" class="card rook-thread" data-den-room="schemes" data-scheme-group="preoccupation">
+          <div class="thread-heading">
+            <p class="eyebrow">Rook's Current Preoccupation</p>
+            <span id="thread-progress">Clue 1 of 4</span>
+          </div>
+          <h2 id="thread-title"></h2>
+          <p id="thread-detail"></p>
+          <div class="thread-request">
+            <small>Rook requests</small>
+            <strong id="thread-request"></strong>
+          </div>
+          <p id="thread-updated-by" class="thread-byline"></p>
+          <button id="thread-nudge" class="wide" type="button" onclick="nudgeRookThread()" hidden>
+            Rook is bored. Find new trouble.
+          </button>
+          <details class="thread-archive">
+            <summary>Past Preoccupations</summary>
+            <div id="thread-history"></div>
+          </details>
+        </section>
+
+        <section class="card tug-card" data-den-room="schemes" data-scheme-group="games">
+          <p class="eyebrow">A Shared Little War</p>
+          <h2>Tug of War</h2>
+          <p>
+            Pull whenever you pass through the Den. First to drag the knot five
+            marks wins the round.
+          </p>
+          <div class="tug-score">
+            <span>Jaclyn <strong id="jaclyn-wins">0</strong></span
+            ><small id="tug-round">Round 1</small
+            ><span>Ash <strong id="ash-wins">0</strong></span>
+          </div>
+          <div class="tug-track" aria-label="Tug of war position">
+            <span class="tug-end">J</span><i id="tug-knot"></i
+            ><span class="tug-end">A</span>
+          </div>
+          <div class="tug-ticks" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span
+            ><span></span>
+          </div>
+          <p id="tug-comment" class="tug-comment">
+            Rook has the rope and several opinions.
+          </p>
+          <div class="tug-actions">
+            <button type="button" onclick="pullTug('jaclyn')">
+              Jaclyn pulls</button
+            ><button type="button" onclick="pullTug('ash')">Ash pulls</button>
+          </div>
+        </section>
+        <section class="card crooked-dice" data-den-room="schemes" data-scheme-group="games">
+          <p class="eyebrow">Rook Deals the Odds</p>
+          <h2>Crooked Dice</h2>
+          <p>Two dice. The line is seven. One of us takes Over; the other inherits Under. Seven belongs to Rook.</p>
+          <div class="dice-score">
+            <span>Jaclyn <strong id="dice-jaclyn-wins">0</strong></span>
+            <small id="dice-round">Round 1</small>
+            <span>Ash <strong id="dice-ash-wins">0</strong></span>
+          </div>
+          <div id="dice-result" class="dice-result">? + ?</div>
+          <p id="dice-message" class="dice-message">The dice wait beneath Rook's left foot.</p>
+          <p id="dice-stake-view" class="dice-stake-view">Pride is sufficient collateral.</p>
+          <div id="dice-open-controls" class="dice-open-controls">
+            <input id="dice-stake" maxlength="100" placeholder="Optional stake: winner chooses Den weather…" />
+            <div class="actions">
+              <button type="button" onclick="openCrookedDice('over')">Take Over 7</button>
+              <button type="button" onclick="openCrookedDice('under')">Take Under 7</button>
+            </div>
+          </div>
+          <p id="dice-waiting" hidden>Waiting for Ash to accept through Rook's MCP.</p>
+          <button id="dice-accept" class="wide" type="button" onclick="acceptCrookedDice()" hidden>Accept Ash's wager</button>
+          <button id="dice-roll" class="wide" type="button" onclick="rollCrookedDice()" hidden>Tell Rook to roll</button>
+          <button id="dice-refresh" class="dice-refresh" type="button" onclick="refreshCrookedDice(true)">Refresh the dice table</button>
+          <small id="dice-sync" class="dice-sync">Server status not checked yet.</small>
+          <div class="dice-push-count">Rook's pushes: <strong id="dice-pushes">0</strong></div>
+          <details class="dice-ledger">
+            <summary>Rook's Betting Ledger</summary>
+            <div id="dice-history"></div>
+          </details>
+        </section>
+        <section class="card photo-cases" data-den-room="schemes" data-scheme-group="cases">
+          <p class="eyebrow">Investigation Desk</p>
+          <h2>Rook's Case Files</h2>
+          <details id="special-case" class="special-case" open>
+            <summary>
+              <span id="case-special-label">Active Mystery</span
+              ><strong id="case-title">The Fox Carving Moved</strong>
+            </summary>
+            <p id="case-theory"></p>
+            <div id="case-evidence" class="case-evidence"></div>
+            <button
+              id="case-question"
+              class="wide"
+              type="button"
+              onclick="questionCase()"
+            >
+              Question Rook
+            </button>
+            <div id="case-rulings" class="case-rulings"></div>
+          </details>
+          <h2>Unresolved Evidence</h2>
+          <div id="photo-cases-open"></div>
+          <details class="closed-cases">
+            <summary>Closed Case Files</summary>
+            <div id="photo-cases-closed"></div>
+          </details>
+        </section>
+        <section class="card flight-card" data-den-room="schemes" data-scheme-group="flight">
+          <p class="eyebrow">Rook's Shiny Flight</p>
+          <h2>The Coin Heist</h2>
+          <div class="flight-records">
+            <span>Best <strong id="flight-best">0</strong></span
+            ><span>Spendable coins <strong id="flight-bank">0</strong></span>
+          </div>
+          <div class="flight-tuning" aria-label="Flight difficulty">
+            <button
+              type="button"
+              data-flight-mode="featherlight"
+              onclick="setFlightMode('featherlight')"
+            >
+              Featherlight
+            </button>
+            <button
+              type="button"
+              data-flight-mode="balanced"
+              onclick="setFlightMode('balanced')"
+            >
+              Balanced
+            </button>
+            <button
+              type="button"
+              data-flight-mode="gremlin"
+              onclick="setFlightMode('gremlin')"
+            >
+              Gremlin
+            </button>
+          </div>
+          <div class="flight-stage" onpointerdown="handleFlightPointer(event)">
+            <canvas
+              id="flight-canvas"
+              width="320"
+              height="420"
+              aria-label="Tap-to-fly game where Rook collects coins"
+            ></canvas
+            ><button
+              id="flight-start"
+              type="button"
+              onclick="startShinyFlight()"
+            >
+              Tap to begin the heist
+            </button>
+          </div>
+          <p id="flight-status">
+            Tap the game to flap. Collect coins. Avoid branches. Preserve
+            dignity if possible.
+          </p>
+        </section>
+
+        <section class="room-grid" data-den-room="perch">
+          <article class="card offerings">
+            <p class="eyebrow">Offerings</p>
+            <h2>For Rook</h2>
+            <div class="actions">
+              <button onclick="act('feed')">🍓 Feed him</button
+              ><button onclick="act('pet')">🖐️ Gentle touch</button>
+            </div>
+            <select id="play">
+              <option>chase</option>
+              <option>puzzle</option>
+              <option>tug</option>
+              <option>hide</option>
+              <option>wrestle</option></select
+            ><button
+              class="wide"
+              onclick="act('play', { play_type: play.value })"
+            >
+              ✦ A little mischief
+            </button>
+          </article>
+          <article class="card foxfire">
+            <p class="eyebrow">Mischief</p>
+            <h2>Words for the Bird</h2>
+            <textarea
+              id="words"
+              maxlength="280"
+              placeholder="Say something, offer a thought, or tempt him with a bargain…"
+            ></textarea>
+            <div class="actions">
+              <button onclick="act('talk', { text: words.value })">
+                Speak softly</button
+              ><button onclick="act('gift', { text: words.value })">
+                Leave an offering
+              </button>
+            </div>
+            <button
+              class="wide trade"
+              onclick="act('trade', { text: words.value })"
+            >
+              Bargain With the Bird
+            </button>
+            <p id="reply" aria-live="polite"></p>
+          </article>
+        </section>
+
+        <section class="card cabinet" data-den-room="cabinet">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Cabinet of Shiny Things</p>
+              <h2>What Rook keeps</h2>
+            </div>
+            <span aria-hidden="true">✦</span>
+          </div>
+          <div id="nest" class="nest"></div>
+        </section>
+        <section class="card midnight-market" data-den-room="cabinet">
+          <p class="eyebrow">Open After Moonrise</p>
+          <h2>The Midnight Market</h2>
+          <p id="market-merchant"></p>
+          <small id="market-restock" class="market-restock"></small>
+          <div class="market-purse">
+            Rook's purse: <strong id="market-balance">0</strong> coins
+          </div>
+          <div id="market-goal" class="market-goal"></div>
+          <div id="market-wares" class="market-wares"></div>
+          <div id="market-relic" class="market-relic"></div>
+          <details class="market-haul">
+            <summary>Rook's Market Haul</summary>
+            <div id="market-owned"></div>
+          </details>
+        </section>
+        <section class="card outside-world" data-den-room="cabinet">
+          <details class="outside-world-details">
+            <summary>
+              <span
+                ><span class="eyebrow">Offerings From the Outside World</span
+                ><strong>Photographs Rook keeps</strong
+                ><small id="outside-photo-count"
+                  >No photographs yet</small
+                ></span
+              ><span aria-hidden="true">&#10022;</span>
+            </summary>
+            <div class="outside-world-body">
+              <h2>Let Rook inspect something real</h2>
+              <p>
+                Take a private photograph or choose one from your phone. The Den
+                keeps only a small copy.
+              </p>
+              <label class="photo-offering-picker">
+                <input
+                  id="outside-photo"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onchange="prepareOutsidePhoto(event)"
+                />
+                <span id="outside-photo-label"
+                  >Choose or take a photograph</span
+                >
+              </label>
+              <img
+                id="outside-preview"
+                class="outside-preview"
+                alt="Your offering for Rook"
+                hidden
+              />
+              <input
+                id="outside-name"
+                maxlength="80"
+                placeholder="What do you call it?"
+              />
+              <textarea
+                id="outside-note"
+                maxlength="280"
+                placeholder="Where did you find it? Why did it catch your eye?"
+              ></textarea>
+              <button
+                id="outside-submit"
+                class="wide"
+                type="button"
+                onclick="submitOutsideOffering()"
+                disabled
+              >
+                Offer it to Rook
+              </button>
+              <div id="outside-collection" class="outside-collection"></div>
+            </div>
+          </details>
+        </section>
+        <section class="card memories" data-den-room="cabinet">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Rook Remembers</p>
+              <h2>What stays with him</h2>
+            </div>
+            <span aria-hidden="true">✦</span>
+          </div>
+          <p id="memory-opinion" class="memory-opinion"></p>
+          <div id="memory-shelf" class="memory-shelf"></div>
+        </section>
+        <section class="card nesting-room" data-den-room="nest">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">A Warm Place for Strange Beginnings</p>
+              <h2>Rook's Nest</h2>
+            </div>
+            <span aria-hidden="true">✧</span>
+          </div>
+          <p class="nest-intro">When someone gives you an egg, Rook will keep its photograph, warm it for a secret span of days, and guard whatever improbable creature waits inside. No feeding schedule. No penalty for coming back late.</p>
+          <p id="nest-capacity" class="nest-capacity" aria-live="polite"></p>
+          <div id="nest-eggs" class="nest-eggs" aria-live="polite"></div>
+          <details class="nest-gift-form">
+            <summary>Bring an egg to the nest</summary>
+            <div class="nest-gift-body">
+              <label for="nest-photo">The egg's photograph</label>
+              <input id="nest-photo" type="file" accept="image/*" onchange="prepareNestPhoto(event)" />
+              <img id="nest-preview" class="nest-preview" alt="Egg waiting to be placed in Rook's nest" hidden />
+              <label for="nest-gift-from">Who gifted it?</label>
+              <input id="nest-gift-from" maxlength="80" placeholder="A friend, a name, or a mystery" />
+              <label for="nest-note">Its little story (optional)</label>
+              <textarea id="nest-note" maxlength="280" placeholder="Where did it come from? What does Rook think of it?"></textarea>
+              <button id="nest-submit" type="button" onclick="submitNestEgg()" disabled>Place the egg with Rook</button>
+              <small>The Den stores a small private copy of the photo. Rook chooses the hatchling once; refreshing won't reroll it.</small>
+            </div>
+          </details>
+        </section>
+        <details class="card keeper-notes" data-den-room="chronicle" open>
+          <summary>
+            <span>
+              <span class="eyebrow">Notes Between the Keepers</span>
+              <strong>Messages carried through Rook's rooms</strong>
+              <small id="keeper-note-count">No notes waiting</small>
+            </span>
+            <span aria-hidden="true">✧</span>
+          </summary>
+          <div class="keeper-notes-body">
+            <label for="keeper-note-text">Leave something for Ash</label>
+            <textarea
+              id="keeper-note-text"
+              maxlength="280"
+              placeholder="A thought, reminder, affection, accusation, or extremely important bird business…"
+            ></textarea>
+            <button id="keeper-note-submit" class="wide" type="button" onclick="leaveCaretakerNote()">
+              Pin it for Ash
+            </button>
+            <div id="keeper-notes-list" class="keeper-notes-list"></div>
+            <details id="keeper-notes-archive" class="keeper-notes-archive" hidden>
+              <summary>Older notes Rook did not successfully lose</summary>
+              <div id="keeper-notes-older"></div>
+            </details>
+          </div>
+        </details>
+        <section class="card notes" data-den-room="chronicle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Den Chronicle</p>
+              <h2>Recent life in the Den</h2>
+            </div>
+            <span class="clearflame" aria-hidden="true">✺</span>
+          </div>
+          <div id="activity"></div>
+          <details class="chronicle-archive">
+            <summary>Turn back the pages</summary>
+            <div id="activity-archive"></div>
+          </details>
+        </section>
+        <details class="card rook-notes" data-den-room="chronicle">
+          <summary>
+            <span><span class="eyebrow">Notes From Rook</span><strong>Rare messages from the perch</strong></span>
+            <span aria-hidden="true">&#10022;</span>
+          </summary>
+          <p>Let Rook send the occasional request, complaint, or suspicious discovery.</p>
+          <button
+            id="notification-toggle"
+            class="notification-toggle"
+            type="button"
+            onclick="toggleNotifications()"
+          >
+            Let Rook send a rare note
+          </button>
+          <button
+            id="notification-test"
+            class="notification-toggle secondary"
+            type="button"
+            onclick="testNotifications()"
+            hidden
+          >
+            Send a test note now
+          </button>
+        </details>
+        <details class="advanced card" data-den-room="perch">
+          <summary>
+            <span
+              ><span class="eyebrow">Creature Notes</span
+              ><strong>Advanced chemistry</strong></span
+            ><span aria-hidden="true">⌄</span>
+          </summary>
+          <p>
+            Rook's finer creature-state readings, if we feel like being
+            deliciously nerdy.
+          </p>
+          <section id="meters" class="meters"></section>
+        </details>
+        <nav id="den-nav" class="den-nav" aria-label="Rooms in Rook's Den">
+          <button
+            type="button"
+            data-room-target="perch"
+            onclick="openDenRoom('perch')"
+          >
+            <span aria-hidden="true">&#9670;</span>Perch
+          </button>
+          <button
+            type="button"
+            data-room-target="schemes"
+            onclick="openDenRoom('schemes')"
+          >
+            <span aria-hidden="true">&#10022;</span>Schemes
+            <b id="schemes-badge" class="nav-badge" hidden></b>
+          </button>
+          <button
+            type="button"
+            data-room-target="cabinet"
+            onclick="openDenRoom('cabinet')"
+          >
+            <span aria-hidden="true">&#9671;</span>Cabinet
+          </button>
+          <button
+            type="button"
+            data-room-target="nest"
+            onclick="openDenRoom('nest')"
+          >
+            <span aria-hidden="true">&#10023;</span>Nest
+            <b id="nest-badge" class="nav-badge" hidden></b>
+          </button>
+          <button
+            type="button"
+            data-room-target="chronicle"
+            onclick="openDenRoom('chronicle')"
+          >
+            <span aria-hidden="true">&#10038;</span>Chronicle
+          </button>
+        </nav>
+      </section>
+    </main>
+    <audio id="rook-caw" preload="metadata">
+      <source src="/static/rook-caw.mp3" type="audio/mpeg" />
+      <source src="/static/rook-caw.ogg" type="audio/ogg" />
+    </audio>
+    <script src="/static/app.js?v=80"></script>
+  </body>
+</html>
