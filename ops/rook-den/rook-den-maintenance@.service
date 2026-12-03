@@ -1,0 +1,26 @@
+[Unit]
+Description=Rook maintenance (%i)
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=rook
+Group=rook
+WorkingDirectory=/opt/rook-den/current
+EnvironmentFile=/etc/rook-den/rook-den.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=CORVID_STATE_DIR=/var/lib/rook-den/state
+StateDirectory=rook-den
+ExecStart=/usr/local/libexec/rook-den/rook-maintenance %i
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+TimeoutStartSec=15min

@@ -1,74 +1,172 @@
 #!/bin/bash
 set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+cd /
 
-# Root-owned narrow deployment door for the independently sandboxed Rook service.
 repo=/home/bytelight/workspace/bytelight
-package="$repo/packages/rook-den"
 root=/opt/rook-den
-releases="$root/releases"
-health=http://127.0.0.1:8000/health
+releases=$root/releases
+venvs=$root/venvs
+backups=/var/backups/rook-den
+web=rook-den.service
+worker=rook-den-scheduler.service
 
-die() { printf 'Rook deploy refused: %s\n' "$*" >&2; exit 1; }
-[ "$(id -u)" -eq 0 ] || die "run through the authorized sudo door"
-[ -d "$repo/.git" ] || die "writable checkout is missing"
-[ -f "$package/alembic.ini" ] || die "Rook package is missing"
+die() { printf 'Rook maintenance failed: %s\n' "$*" >&2; exit 1; }
+as_bytelight() {
+  runuser -u bytelight -- env -i PATH="$PATH" HOME=/home/bytelight "$@"
+}
+as_rook() {
+  runuser -u rook -- env -i PATH="$PATH" HOME=/var/lib/rook-den "$@"
+}
+git_bl() { as_bytelight /usr/bin/git -C "$repo" "$@"; }
+commit_head() {
+  local commit
+  commit=$(git_bl rev-parse --verify HEAD^{commit})
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "unexpected checkout commit ID"
+  printf '%s\n' "$commit"
+}
 
-cd "$repo"
-git diff --quiet && git diff --cached --quiet || die "commit or discard repository changes first"
-commit=$(git rev-parse --verify HEAD)
-short=$(git rev-parse --short=12 HEAD)
-release="$releases/$short"
-previous=$(readlink -f "$root/current" || true)
+health() {
+  curl -fsS --max-time 3 http://127.0.0.1:8000/health
+}
 
-mkdir -p "$releases"
-if [ ! -d "$release" ]; then
-  staging=$(mktemp -d "$releases/.rook-$short.XXXXXX")
-  trap 'rm -rf "$staging"' EXIT
-  git archive "$commit:packages/rook-den" | tar -x -C "$staging"
-  chown -R root:root "$staging"
-  chmod -R go-w "$staging"
-  mv "$staging" "$release"
-  trap - EXIT
-fi
+wait_healthy() {
+  local response
+  for attempt in {1..30}; do
+    if response=$(health 2>/dev/null) && [[ "$response" == *'"ok":true'* ]] &&
+      systemctl is-active --quiet "$web" && systemctl is-active --quiet "$worker"; then
+      printf '%s\n' "$response"
+      return
+    fi
+    sleep 1
+  done
+  return 1
+}
 
-printf 'Backing up Rook before %s...\n' "$short"
-backup_marker=$(mktemp)
-touch "$backup_marker"
-if ! systemctl start rook-den-backup.service; then
-  rm -f "$backup_marker"
-  die "the protected Rook backup service failed"
-fi
-if ! find /var/backups/rook-den -maxdepth 1 -type f -name 'rook-*.dump' -newer "$backup_marker" -print -quit | grep -q .; then
-  rm -f "$backup_marker"
-  die "the backup service returned without producing a fresh dump"
-fi
-rm -f "$backup_marker"
+logs() {
+  journalctl --no-pager -n 100 -u "$web" -u "$worker" -u rook-den-backup.service -u 'rook-den-maintenance@*.service'
+}
 
-if [ -n "$previous" ] && ! cmp -s "$previous/requirements.txt" "$release/requirements.txt"; then
-  die "dependencies changed; owner review is required before altering the protected virtual environment"
-fi
+backup() {
+  systemctl start rook-den-backup.service &&
+    systemctl show rook-den-backup.service -p Result --value | grep -qx success
+}
 
-ln -sfn "$release" "$root/current.new"
-mv -Tf "$root/current.new" "$root/current"
+maintenance() { systemctl start "rook-den-maintenance@$1.service"; }
 
-printf 'Restarting Rook and the lifecycle scheduler...\n'
-if ! systemctl restart rook-den.service rook-den-scheduler.service; then
-  if [ -n "$previous" ] && [ -d "$previous" ]; then
-    ln -sfn "$previous" "$root/current.rollback"
-    mv -Tf "$root/current.rollback" "$root/current"
-    systemctl restart rook-den.service rook-den-scheduler.service || true
+restart_and_check() {
+  systemctl restart "$web" "$worker" && wait_healthy
+}
+
+select_release() {
+  ln -sfn -- "$1" "$root/current.next"
+  mv -Tf -- "$root/current.next" "$root/current"
+}
+
+prepare_release() {
+  local commit=$1 release="$releases/$1" stage digest digest_line venv
+  # Moving the prepared app is the last step and is atomic on this filesystem.
+  [[ ! -d "$release/app" ]] || return 0
+  install -d -o root -g root -m 0755 "$release"
+  stage=$(mktemp -d "$release/.build.XXXXXXXX")
+  chmod 0755 "$stage"
+  # Even archive extraction and package setup run without root privileges.
+  # Root owns the parent, so the app directory itself cannot be swapped for a link.
+  install -d -o rook -g rook -m 0755 "$stage/app"
+  if ! git_bl archive "$commit:packages/rook-den" |
+    as_rook /usr/bin/tar --no-same-owner --no-same-permissions -xf - -C "$stage/app"; then
+    rm -rf -- "$stage"
+    die "could not extract committed Rook source"
   fi
-  die "restart failed; previous release was selected again"
-fi
-
-for _ in $(seq 1 20); do
-  if response=$(curl -fsS --max-time 3 "$health" 2>/dev/null) && grep -q '"ok":true' <<<"$response"; then
-    printf 'Rook %s is live and healthy: %s\n' "$short" "$response"
-    printf '%s\n' "$commit" > "$root/LIVE_COMMIT"
-    exit 0
+  if ! as_rook /usr/bin/test -f "$stage/app/alembic.ini" ||
+    ! as_rook /usr/bin/test -f "$stage/app/requirements.txt" ||
+    ! as_rook /usr/bin/test ! -e "$stage/app/.venv" ||
+    as_rook /usr/bin/test -L "$stage/app/.venv"; then
+    rm -rf -- "$stage"
+    die "Rook source is incomplete or contains a committed virtualenv"
   fi
-  sleep 1
-done
+  digest_line=$(as_rook /usr/bin/sha256sum "$stage/app/requirements.txt")
+  digest=${digest_line%% *}
+  [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || die "invalid requirements checksum"
+  venv="$venvs/$digest"
+  if [[ ! -f "$venvs/.$digest.ready" ]]; then
+    install -d -o rook -g rook -m 0755 "$venv"
+    if ! as_rook /usr/bin/python3 -m venv --clear "$venv" ||
+      ! as_rook /bin/sh -c 'cd -- "$1" && exec "$2" -m pip --disable-pip-version-check --no-cache-dir install -r requirements.txt' sh "$stage/app" "$venv/bin/python" ||
+      ! as_rook "$venv/bin/python" -m pip check; then
+      rm -rf -- "$stage" "$venv"
+      die "Python dependency installation failed"
+    fi
+    touch "$venvs/.$digest.ready"
+  fi
+  as_rook /usr/bin/ln -s -- "$venv" "$stage/app/.venv"
+  mv -T -- "$stage/app" "$release/app"
+  rmdir -- "$stage"
+}
 
-journalctl -u rook-den.service -n 30 --no-pager >&2 || true
-die "health verification failed"
+deploy() {
+  local commit previous
+  commit=$(commit_head)
+  previous=$(readlink -e -- "$root/current")
+  [[ "$previous" == "$releases/"* ]] || die "current release is outside the Rook release directory"
+  prepare_release "$commit"
+  backup || die "pre-deploy backup failed"
+  select_release "$releases/$commit/app"
+  if ! restart_and_check; then
+    printf 'Release %s failed health checks. Selecting the previous release.\n' "$commit" >&2
+    select_release "$previous"
+    restart_and_check || logs >&2
+    die "check Rook logs and the pre-deploy backup before retrying"
+  fi
+  printf '%s\n' "$commit" > "$root/LIVE_COMMIT"
+  printf 'Rook deployed at %s\n' "$commit"
+}
+
+offline_maintenance() {
+  local operation=$1 status=0
+  systemctl stop "$worker" "$web"
+  if ! backup; then
+    status=1
+  else
+    maintenance "$operation" || status=$?
+  fi
+  systemctl start "$web" "$worker" && wait_healthy || die "check Rook service logs"
+  (( status == 0 )) || die "maintenance unit failed, see logs"
+}
+
+[[ "$(id -u)" -eq 0 ]] || die "run through sudo"
+action=${1:-deploy}
+case "$action" in
+  restore)
+    [[ $# == 2 && "$2" =~ ^rook-[0-9]{8}T[0-9]{6}Z\.dump$ ]] || die "specify one Rook backup basename"
+    ;;
+  deploy|migrate|restart|backup|backups|logs|health|plan)
+    [[ $# -le 1 ]] || die "unexpected argument"
+    ;;
+  *) die "use deploy, migrate, restart, backup, backups, restore, logs, health, or plan" ;;
+esac
+case "$action" in
+  health) health; exit ;;
+  logs) logs; exit ;;
+  backups)
+    as_rook /usr/bin/find "$backups" -maxdepth 1 -type f -name 'rook-*.dump' -printf '%f\n' | sort -r
+    exit ;;
+  plan)
+    printf 'Checkout commit: %s\n' "$(commit_head)"
+    printf 'Active release: %s\n' "$(readlink -- "$root/current")"
+    exit ;;
+esac
+
+exec 9>"$root/.maintenance.lock"
+flock -n 9 || die "another Rook maintenance command is running"
+case "$action" in
+  deploy) deploy ;;
+  backup) backup ;;
+  migrate) offline_maintenance migrate ;;
+  restart) restart_and_check ;;
+  restore)
+    maintenance "check-$2" || die "backup could not be read"
+    offline_maintenance "restore-$2"
+    ;;
+esac

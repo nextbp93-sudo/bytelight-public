@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+[[ "$(id -un)" == rook ]] || { echo "Rook runtime must run as rook." >&2; exit 1; }
+
+python=/opt/rook-den/current/.venv/bin/python
+# Releases deployed before the maintenance door use the original environment.
+if [[ ! -e /opt/rook-den/current/.venv && ! -L /opt/rook-den/current/.venv ]]; then
+  python=/opt/rook-den/venv/bin/python
+fi
+
+case "${1:-}" in
+  web)
+    exec "$python" -m uvicorn corvid_service.app:app --host 127.0.0.1 --port 8000 \
+      --proxy-headers --forwarded-allow-ips=127.0.0.1
+    ;;
+  scheduler) exec "$python" -m corvid_service.scheduler ;;
+  migrate) exec "$python" -m alembic upgrade head ;;
+  *) echo "Unknown Rook runtime operation." >&2; exit 2 ;;
+esac

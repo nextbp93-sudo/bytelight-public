@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+[[ "$(id -un)" == rook ]] || { echo "Rook maintenance must run as rook." >&2; exit 1; }
+
+operation=${1:-}
+case "$operation" in
+  migrate) exec /usr/local/libexec/rook-den/rook-runtime migrate ;;
+  check-rook-*) exec /usr/bin/python3 /usr/local/libexec/rook-den/rook-db.py check "${operation#check-}" ;;
+  restore-rook-*) exec /usr/bin/python3 /usr/local/libexec/rook-den/rook-db.py restore "${operation#restore-}" ;;
+  *) echo "Unknown Rook maintenance operation." >&2; exit 2 ;;
+esac
