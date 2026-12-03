@@ -204,6 +204,11 @@ const EMOJIS = ['❤️', '👍', '🔥', '😂', '😮'];
 // `?.` so the bubble also renders outside Vite (components/room-table-faces.test.ts).
 const ELEVENLABS_API_KEY = import.meta.env?.VITE_ELEVENLABS_API_KEY || "";
 
+
+// 20ms of 8kHz mono silence; used to unlock iOS audio inside a tap.
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
+
 export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, onReroll, rerollRemoves, onReply, onCopy, copyText, onJumpToReply, themeConfig, themeMode, elevenLabsApiKey, contacts, voiceRoster, isPrivateTab, onMediaLoad, customEmojis, voice, groupPos = 'only', userAvatar, userAvatarColor, centered }: MessageBubbleProps) {
   const [showReactions, setShowReactions] = useState(false);
   const [showCustomReactions, setShowCustomReactions] = useState(false);
@@ -457,6 +462,16 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
 
     if (isUser) return;
 
+    // iOS Safari only lets an <audio> element start playing inside the tap
+    // that asked for it. The read-aloud render can take many seconds, so by
+    // the time its URL arrives the gesture has expired and play() is silently
+    // refused. Create the element now and unlock it with a 20ms silent clip
+    // while the tap is still live; the same element then plays the real file.
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = SILENT_WAV_DATA_URI;
+    audio.play().then(() => audio.pause()).catch(() => { /* unlock is best-effort */ });
+
     setIsLoadingAudio(true);
     try {
       // Voice notes already have a generated audio file — content is the
@@ -499,7 +514,9 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
         audioUrl = data.url;
       }
 
-      const audio = new Audio(audioUrl);
+      audio.pause();
+      audio.src = audioUrl;
+      audio.currentTime = 0;
 
       audio.onended = () => {
         setIsPlaying(false);
