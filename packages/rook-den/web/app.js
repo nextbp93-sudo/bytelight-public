@@ -246,7 +246,10 @@ async function createMonster() {
     const result=await api("profiles",{method:"POST",body:JSON.stringify({name:$("new-monster-name").value, species_id:speciesId, keeper_names:$("new-monster-keepers").value.split(",").map(x=>x.trim()).filter(Boolean), temperament:$("new-monster-temperament").value})});
     activeProfile=result.id; localStorage.setItem("monster-profile",activeProfile); document.cookie=`corvid_pet_profile=${encodeURIComponent(activeProfile)}; path=/; SameSite=Strict`;
     const face=$("new-monster-face").files[0];
-    if (speciesId === "custom_monster" && face) await api("appearance/face",{method:"PUT",headers:{"Content-Type":face.type},body:face});
+    if (speciesId === "custom_monster" && face) {
+      const slot=face.type.startsWith("video/") ? "idle" : "face";
+      await api(`appearance/${slot}`,{method:"PUT",headers:{"Content-Type":face.type},body:face});
+    }
     closeMonsterCreator(); outsideOfferingsCache=null; photoCasesCache=null; load();
   } catch(error) { alert(error.message); }
 }
