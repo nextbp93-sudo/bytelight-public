@@ -61,6 +61,15 @@ describe('evaluateLimitWarnings', () => {
     assert.equal(warnings.length, 0);
   });
 
+  test('a stale reading whose window already reset never warns (no re-fire loop)', () => {
+    let state = {};
+    for (let sweep = 0; sweep < 3; sweep++) {
+      const out = evaluateLimitWarnings([win(100, { lane: 'codex', kind: 'primary', resetsAt: PAST })], state, 80);
+      assert.equal(out.warnings.length, 0);
+      state = out.state;
+    }
+  });
+
   test('ISO colons in resetsAt survive the key round-trip (no false prune)', () => {
     const first = evaluateLimitWarnings([win(85)], {}, 80);
     const { state } = evaluateLimitWarnings([win(85)], first.state, 80);

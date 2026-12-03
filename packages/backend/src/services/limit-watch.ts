@@ -19,6 +19,7 @@ import { getClaudeUsage, getCodexUsage } from './subscription-usage.js';
 import { registry } from './registry.js';
 import type { PushService } from './push.js';
 import type { ElevenLabsUsage } from './elevenlabs-usage.js';
+import { getBytelightConfig } from '../config.js';
 
 const SWEEP_MS = 10 * 60_000;
 const STATE_KEY = 'limit_watch.state';
@@ -57,8 +58,17 @@ export function evaluateLimitWarnings(
 ): { warnings: LimitWarning[]; state: WarnState } {
   const next: WarnState = { ...state };
   const warnings: LimitWarning[] = [];
+  const nowMs = Date.now();
   for (const w of windows) {
     if (!Number.isFinite(w.percent)) continue;
+    // A reading whose window has already reset is a stale snapshot (a meter
+    // nobody has re-read since). Warning on it would re-fire every sweep,
+    // because the prune below forgets past-reset keys — the Dec 3 66-ping
+    // night. Stay quiet until a fresh reading arrives.
+    if (w.resetsAt) {
+      const reset = new Date(w.resetsAt).getTime();
+      if (Number.isFinite(reset) && reset <= nowMs) continue;
+    }
     for (const tier of [threshold, ESCALATION_TIER]) {
       if (tier < threshold) continue;
       if (w.percent < tier) continue;
@@ -144,7 +154,14 @@ function formatReset(resetsAt: string | null): string {
   if (!resetsAt) return '';
   const date = new Date(resetsAt);
   if (Number.isNaN(date.getTime())) return '';
-  return ` — resets ${date.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+  let timeZone: string | undefined;
+  try { timeZone = getBytelightConfig().identity.timezone || undefined; } catch { timeZone = undefined; }
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  try {
+    return ` — resets ${date.toLocaleString('en-US', { ...opts, timeZone })}`;
+  } catch {
+    return ` — resets ${date.toLocaleString('en-US', opts)}`;
+  }
 }
 
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
