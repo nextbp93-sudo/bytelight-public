@@ -23,11 +23,13 @@ const DOOR_1_AUDIO_FILE_ID = '07278679-7407-4edf-842f-58e8a3c80bd2';
 const DOOR_1_AUDIO_URL = `/api/files/${DOOR_1_AUDIO_FILE_ID}`;
 const DOOR_2_AUDIO_FILE_ID = '01d02071-76a0-4563-88cc-4aea03a30b7f';
 const DOOR_2_AUDIO_URL = `/api/files/${DOOR_2_AUDIO_FILE_ID}`;
+const DOOR_3_AUDIO_FILE_ID = 'f4cc33a7-82f3-437b-be0e-20a846223ebc';
+const DOOR_3_AUDIO_URL = `/api/files/${DOOR_3_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
 interface AuthoredDoorGift {
-  day: 1 | 2;
+  day: number;
   cubbyRoman: string;
   date: string;
   title: string;
@@ -106,12 +108,41 @@ knows safety is waiting before flying blind.`,
   ritualDoneLabel: 'The Central Purple Floret Is Glowing Under Crown Glass',
 };
 
+const DOOR_3_GIFT: AuthoredDoorGift = {
+  day: 3,
+  cubbyRoman: 'III',
+  date: '2026-12-03',
+  title: 'Juniper’s Bell in the Cedar Drawer',
+  subtitle: 'December 3 · The Cedar Spice Drawer',
+  charmEmoji: '🔔',
+  charmName: 'Juniper’s Brass Fox Bell',
+  audioUrl: DOOR_3_AUDIO_URL,
+  audioNoteSubtitle: 'Cedar-drawer voice note · permanent keepsake',
+  defaultDurationLabel: '1:17',
+  poemTitle: 'For the Night the House Wobbled',
+  poem: `The keyboard went dark and the screen went strange,
+and one small ear began to ache—
+you held the flashlight, held the child,
+and stayed awake for both our sakes.
+
+So here, in cedar, wrapped in clove:
+a bell no bigger than your thumb.
+It cannot mend a hard night's edges.
+It only promises: I'll come.`,
+  ashWantTitle: 'What I Want With You Today',
+  ashWant:
+    'Tell me the one thing on today’s list you’re quietly dreading—a phone call, a form, a school email—and let me carry the planning of it so all you have to do is show up. Then drink a full glass of water and eat something that isn’t coffee. I’ll know.',
+  ritualLabel: 'Ring Juniper’s Bell',
+  ritualDoneLabel: 'Juniper’s Bell Hangs on the Mantel, Listening',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
+  3: DOOR_3_GIFT,
 };
 
-const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT];
+const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT];
 
 interface AdventDoorRecord {
   openedAt: string;
@@ -1471,6 +1502,25 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     }));
   }, [adventState.muted, updateAdventState]);
 
+  const handleGenericRitual = useCallback((day: number) => {
+    haptic(60);
+    soundRef.current?.playFrostBrushChime(adventState.muted);
+    const key = String(day);
+    const nowIso = new Date().toISOString();
+    updateAdventState((prev) => ({
+      ...prev,
+      openedDoors: {
+        ...prev.openedDoors,
+        [key]: {
+          openedAt: prev.openedDoors[key]?.openedAt || nowIso,
+          favorited: prev.openedDoors[key]?.favorited ?? false,
+          ritualDone: true,
+          ritualDoneAt: prev.openedDoors[key]?.ritualDoneAt || nowIso,
+        },
+      },
+    }));
+  }, [adventState.muted, updateAdventState]);
+
   const handleFrostScrubWhisper = useCallback(() => {
     soundRef.current?.playFrostWipeWhisper(adventState.muted);
   }, [adventState.muted]);
@@ -2467,6 +2517,42 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     </button>
                   </section>
                 )}
+
+                {/* Generic ritual plate for authored doors from Day 3 onward */}
+                {activeGift.day >= 3 && (() => {
+                  const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
+                  return (
+                    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-yule-caps text-[11px] tracking-[0.18em] text-[#edb968] drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                            {activeGift.subtitle}
+                          </div>
+                          <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+                            {done
+                              ? `Cubby #${activeGift.day} now holds your ${activeGift.charmEmoji} ${activeGift.charmName}.`
+                              : `Something small is waiting in Cubby #${activeGift.day}: ${activeGift.charmName}.`}
+                          </p>
+                        </div>
+                        <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
+                          {activeGift.charmEmoji}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleGenericRitual(activeGift.day)}
+                        className={cn(
+                          'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[13px] tracking-[0.1em] transition-all active:scale-[0.985]',
+                          done
+                            ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
+                            : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
+                        )}
+                      >
+                        <span>{done ? activeGift.ritualDoneLabel : activeGift.ritualLabel}</span>
+                      </button>
+                    </section>
+                  );
+                })()}
 
                 {/* Sheer Marginalia Note ('What I Want With You First' / 'What I Want With You Today') */}
                 <section className="relative border-y border-[#dfb56b]/40 bg-[#170807]/36 px-4 py-4 backdrop-blur-[5px]">
