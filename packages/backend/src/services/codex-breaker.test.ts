@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  holdCodex, codexHold, releaseCodexHold, holdFromText, resetStampToMs, passCodexBrake,
+  holdCodex, holdCodexAccount, codexHold, releaseCodexHold, holdFromText, resetStampToMs, passCodexBrake,
   CODEX_WAIT_IN_PLACE_MS,
 } from './codex-breaker.js';
 
@@ -61,4 +61,42 @@ test('while held, a Codex turn is answered with the hold and nothing is sent', a
   assert.match(error.message, /Codex asked us to wait/);
   assert.equal(events.at(-1).type, 'done');
   releaseCodexHold();
+});
+
+test('a fresh account read can lift a stale Codex usage hold with credits', async () => {
+  releaseCodexHold();
+  try {
+    holdCodexAccount(Date.now() + 600_000, 'old account limit');
+    const status = {
+      limitId: 'codex', rateLimitReachedType: null,
+      primary: { usedPercent: 100 }, secondary: { usedPercent: 22 }, credits: { hasCredits: true },
+    };
+    let reads = 0;
+    const read = async () => { reads += 1; return status; };
+    assert.deepEqual(await Promise.all([passCodexBrake('UTC', read), passCodexBrake('UTC', read)]), [null, null]);
+    assert.equal(reads, 1);
+    assert.equal(codexHold(), null);
+  } finally {
+    releaseCodexHold();
+  }
+});
+
+test('a fresh refusal, missing metadata, or a separate retry timer keeps the hold', async () => {
+  for (const rateLimitReachedType of ['rate_limit_reached', undefined, null]) {
+    releaseCodexHold();
+    try {
+      holdCodexAccount(Date.now() + 600_000, 'account limit');
+      if (rateLimitReachedType === null) holdCodex(Date.now() + 300_000, 'separate Retry-After');
+      let reads = 0;
+      const read = async () => {
+        reads += 1;
+        return { limitId: 'codex', rateLimitReachedType, primary: { usedPercent: 100 }, credits: { hasCredits: true } };
+      };
+      assert.match((await passCodexBrake('UTC', read)) ?? '', /account limit/);
+      assert.match((await passCodexBrake('UTC', read)) ?? '', /account limit/);
+      assert.equal(reads, rateLimitReachedType === null ? 0 : 1);
+    } finally {
+      releaseCodexHold();
+    }
+  }
 });

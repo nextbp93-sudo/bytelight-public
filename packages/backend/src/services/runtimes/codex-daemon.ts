@@ -56,7 +56,9 @@ import { codexOperatingContract } from './codex-operating-contract.js';
 import { splitCoreMemoryFromOrientation } from '../memory-blocks.js';
 import { BYTELIGHT_CODEX_SOCKET } from '../codex-app-server-config.js';
 import { errMessage } from '../../util/errors.js';
-import { holdCodex, resetStampToMs, passCodexBrake, CODEX_DEFAULT_HOLD_MS } from '../codex-breaker.js';
+import {
+  codexHasCredits, holdCodex, holdCodexAccount, resetStampToMs, passCodexBrake, CODEX_DEFAULT_HOLD_MS,
+} from '../codex-breaker.js';
 import type { TurnAudience } from '../turn-audience.js';
 import { laneTagFor } from '../heartbeat/constants.js';
 import { selectOtherLaneReplies, nextOtherLaneMark, renderOtherLaneBlock, speakerName } from '../heartbeat/other-lane-net.js';
@@ -776,31 +778,25 @@ function normalizeDaemonNotification(
     // The daemon rides a `rateLimits` object — carrying a rolling-window
     // `resetsAt` — on ROUTINE updates (every thread/tokenCount, normal turns)
     // even at low utilization. `resetsAt` is TELEMETRY, not a limit signal:
-    // gating on its presence emitted a `rate_limit` every turn, permanently
-    // re-arming the frontend's 30s auto-clear and pinning a false
-    // "Rate limited (unknown) — waiting for reset..." banner. So the reset
-    // time can NEVER be the trigger. Mirror the Claude SDK semantics: only
-    // raise the alarm on a GENUINE limit — utilization at/beyond exhaustion
-    // (>= 100), OR an explicit limit status if the daemon ever sends one
-    // (it currently sends none). When we do emit, we still pass `resetsAt`
-    // through so a real banner can show the true reset time.
+    // gating on its presence emitted a false rate-limit banner every turn.
+    // A full included allowance also isn't a refusal if the Codex account
+    // has credits. An explicit provider restriction still takes precedence.
     const isExhausted = typeof utilization === 'number' && utilization >= 100;
     const hasLimitStatus =
       statusRaw === 'rejected' || statusRaw === 'limited' || statusRaw === 'blocked';
-    // The Codex brake (codex-breaker.ts): a genuine limit holds every
-    // Codex request until the reset Codex named. It reads
-    // `rateLimitReachedType`, and also takes its own exhausted /
-    // limit-status signals above, never the routine `resetsAt` telemetry alone.
-    const reachedType = typeof rl.rateLimitReachedType === 'string' ? rl.rateLimitReachedType : '';
-    if (reachedType || isExhausted || hasLimitStatus) {
+    const rawReachedType = rl.rateLimitReachedType ?? rl.rate_limit_reached_type;
+    const reachedType = typeof rawReachedType === 'string' ? rawReachedType : '';
+    const bucket = rl.limitId ?? rl.limit_id ?? 'codex';
+    const hasAccountCredits = bucket === 'codex' && codexHasCredits(rl.credits);
+    if (reachedType || hasLimitStatus || (isExhausted && !hasAccountCredits)) {
       const now = Date.now();
-      holdCodex(
+      const hold = bucket === 'codex' && !hasLimitStatus
+        && (!reachedType || reachedType === 'rate_limit_reached') ? holdCodexAccount : holdCodex;
+      hold(
         resetStampToMs(resetsRaw) ?? now + CODEX_DEFAULT_HOLD_MS,
         `Codex reported its ${reachedType || windowInfo?.limitName || 'usage'} limit reached.`,
         now,
       );
-    }
-    if (isExhausted || hasLimitStatus) {
       events.push({
         type: 'rate_limit',
         status: typeof statusRaw === 'string' ? statusRaw : undefined,
@@ -961,8 +957,14 @@ export class InteractiveCodexRuntime implements AgentRuntime {
     // claude-cli lane (heartbeat/runtime.ts:291).
     yield { type: 'start', runtimeId: this.id, modelRef: input.modelRef };
 
-    // Nothing leaves while Codex has asked us to wait (codex-breaker.ts).
-    const held = await passCodexBrake(houseTimezone());
+    // An owner retry may refresh a stale account hold using the warm CLI's
+    // authenticated metadata call. This does not start a model turn.
+    const usageConnection = input.tier === 'interactive' && !input.isAutonomous
+      && input.audience?.kind !== 'guest' && this.initialized ? this.connection : null;
+    const held = await passCodexBrake(houseTimezone(), usageConnection ? async () => {
+      const read = await usageConnection.send('account/rateLimits/read', {}, 5000);
+      return read.result?.rateLimitsByLimitId?.codex ?? read.result?.rateLimits;
+    } : undefined);
     if (held) {
       yield { type: 'error', message: held, recoverable: true };
       yield { type: 'done', finishReason: 'error' };

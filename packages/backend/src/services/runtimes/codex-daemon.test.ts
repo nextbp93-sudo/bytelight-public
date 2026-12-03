@@ -801,6 +801,49 @@ describe('InteractiveCodexRuntime — live activity (Slice 1)', () => {
     assertSingleTerminal(events);
   });
 
+  test('a full included window with credits does not block the next Codex turn', async () => {
+    scriptActivityTurn(conn, [[{
+      method: 'thread/tokenCount',
+      params: {
+        threadId: 'daemon-thread-1',
+        rateLimits: {
+          limitId: 'codex', primary: { usedPercent: 100, resetsAt: Date.now() + 600_000 },
+          rateLimitReachedType: null, credits: { hasCredits: true },
+        },
+      },
+    }]], FINAL);
+    const runtime = new InteractiveCodexRuntime(FAST);
+    const first = await collect(runtime.runTurn(buildInput()));
+    assert.ok(!first.some((event) => event.type === 'rate_limit'));
+    await collect(runtime.runTurn(buildInput()));
+    assert.equal(conn.calls('turn/start').length, 2);
+    assert.equal(conn.calls('account/rateLimits/read').length, 0);
+  });
+
+  test('the warm CLI rereads a provider account hold before an owner retries', async () => {
+    const rateLimits = {
+      limitId: 'codex', primary: { usedPercent: 100, resetsAt: Date.now() + 600_000 },
+      rateLimitReachedType: 'rate_limit_reached', credits: { hasCredits: true },
+    };
+    scriptActivityTurn(conn, [[{
+      method: 'thread/tokenCount',
+      params: { threadId: 'daemon-thread-1', rateLimits },
+    }]], FINAL);
+    const original = conn.respond;
+    conn.respond = (method, params) => method === 'account/rateLimits/read'
+      ? { result: { rateLimits: { ...rateLimits, rateLimitReachedType: null } } }
+      : original(method, params);
+    const runtime = new InteractiveCodexRuntime(FAST);
+    const first = await collect(runtime.runTurn(buildInput()));
+    assert.ok(first.some((event) => event.type === 'rate_limit'));
+    await collect(runtime.runTurn(buildInput({ tier: 'autonomous', isAutonomous: true })));
+    assert.equal(conn.calls('account/rateLimits/read').length, 0);
+    assert.equal(conn.calls('turn/start').length, 1);
+    await collect(runtime.runTurn(buildInput()));
+    assert.equal(conn.calls('account/rateLimits/read').length, 1);
+    assert.equal(conn.calls('turn/start').length, 2);
+  });
+
   test('exhaustion (utilization >= 100) WITH a reset time preserves resetsAt in the payload', async () => {
     // When the limit is genuine, the real reset time rides along so the
     // banner can show when access returns. resetsAt is preserved as payload,

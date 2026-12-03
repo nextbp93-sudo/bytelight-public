@@ -4,11 +4,8 @@
 // When Codex says slow down (a 429, a usage limit, a rate-limit notice with a
 // reset time on it), each room, wake and Studio job used to find out on its
 // own and try again on its own, so one limit turned into a run of refusals.
-// A rule from another house's own logs (Oct 21 2026): meter the exit,
-// not the rooms. So the first thing to hear a limit sets the brake here, every
-// Codex request checks it before it leaves, and nothing goes out until the
-// time Codex named has passed. Built at their word, Oct 22 2026: 'You can do the
-// Codex brakes.'
+// An account usage hold can also lift when a fresh account read confirms that
+// Codex has cleared the restriction. Separate retry timers still run in full.
 
 /** When a limit names no time at all, how long everything waits anyway. */
 export const CODEX_DEFAULT_HOLD_MS = 60_000;
@@ -16,28 +13,73 @@ export const CODEX_DEFAULT_HOLD_MS = 60_000;
 export const CODEX_WAIT_IN_PLACE_MS = 90_000;
 /** Never trust a parsed time further out than this; a bad parse should not lock Codex for days. */
 const CODEX_MAX_HOLD_MS = 8 * 60 * 60 * 1000;
+const ACCOUNT_RECHECK_MS = 60_000;
 
-let heldUntil = 0;
-let heldWhy = '';
+type Hold = { until: number; why: string };
+let requestHold: Hold | null = null;
+let accountHold: Hold | null = null;
+let nextAccountCheck = 0;
+let accountCheck: Promise<void> | null = null;
+
+function extendHold(current: Hold | null, until: number, why: string, now: number): Hold | null {
+  const capped = Math.min(until, now + CODEX_MAX_HOLD_MS);
+  if (!Number.isFinite(capped) || capped <= now || (current && capped <= current.until)) return current;
+  console.warn(`[CodexBrake] holding every Codex request until ${new Date(capped).toISOString()}: ${why}`);
+  return { until: capped, why };
+}
 
 /** Hold every Codex request until `until` (epoch ms). Only ever moves later. */
 export function holdCodex(until: number, why: string, now: number = Date.now()): void {
-  const capped = Math.min(until, now + CODEX_MAX_HOLD_MS);
-  if (capped <= now || capped <= heldUntil) return;
-  heldUntil = capped;
-  heldWhy = why;
-  console.warn(`[CodexBrake] holding every Codex request until ${new Date(capped).toISOString()}: ${why}`);
+  requestHold = extendHold(requestHold, until, why, now);
+}
+
+export function holdCodexAccount(until: number, why: string, now: number = Date.now()): void {
+  accountHold = extendHold(accountHold, until, why, now);
+}
+
+export function codexHasCredits(credits: unknown): boolean {
+  if (!credits || typeof credits !== 'object') return false;
+  const data = credits as Record<string, unknown>;
+  return data.unlimited === true || data.hasCredits === true || data.has_credits === true;
+}
+
+function accountCanResume(snapshot: unknown): boolean {
+  if (!snapshot || typeof snapshot !== 'object') return false;
+  const state = snapshot as Record<string, unknown>;
+  if ((state.limitId != null && state.limitId !== 'codex') || state.rateLimitReachedType !== null) return false;
+  const primary = state.primary as { usedPercent?: unknown } | null;
+  const secondary = state.secondary as { usedPercent?: unknown } | null;
+  const primaryUsage = primary?.usedPercent;
+  const secondaryUsage = secondary?.usedPercent ?? 0;
+  if (typeof primaryUsage !== 'number' || !Number.isFinite(primaryUsage)
+    || typeof secondaryUsage !== 'number' || !Number.isFinite(secondaryUsage)) return false;
+  return codexHasCredits(state.credits) || (primaryUsage < 100 && secondaryUsage < 100);
+}
+
+async function recheckAccount(readAccount: () => Promise<unknown>): Promise<void> {
+  if (accountCheck) return accountCheck;
+  const hold = accountHold;
+  if (!hold || Date.now() < nextAccountCheck) return;
+  nextAccountCheck = Date.now() + ACCOUNT_RECHECK_MS;
+  accountCheck = Promise.resolve().then(readAccount).then((snapshot) => {
+    if (accountHold === hold && accountCanResume(snapshot)) accountHold = null;
+  }).catch(() => {
+    // An unavailable or failed usage lookup leaves the last known hold in force.
+  }).finally(() => { accountCheck = null; });
+  await accountCheck;
 }
 
 /** The hold in force, or null when Codex is free to use. */
-export function codexHold(now: number = Date.now()): { until: number; why: string } | null {
-  return heldUntil > now ? { until: heldUntil, why: heldWhy } : null;
+export function codexHold(now: number = Date.now()): Hold | null {
+  const hold = (requestHold?.until ?? 0) >= (accountHold?.until ?? 0) ? requestHold : accountHold;
+  return hold && hold.until > now ? hold : null;
 }
 
 /** For tests. */
 export function releaseCodexHold(): void {
-  heldUntil = 0;
-  heldWhy = '';
+  requestHold = null;
+  accountHold = null;
+  nextAccountCheck = 0;
 }
 
 /** Epoch ms from a reset stamp in whatever shape it came: seconds, ms or an ISO string. */
@@ -100,13 +142,15 @@ export function codexHoldMessage(hold: { until: number; why: string }, timeZone:
  * Before a Codex request leaves: wait out a short hold in place, or answer
  * with the hold when it is long. Resolves to null when the request may go.
  */
-export async function passCodexBrake(timeZone: string = 'UTC'): Promise<string | null> {
-  const hold = codexHold();
-  if (!hold) return null;
-  const wait = hold.until - Date.now();
-  if (wait <= CODEX_WAIT_IN_PLACE_MS) {
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, wait)));
-    return null;
+export async function passCodexBrake(timeZone: string = 'UTC', readAccount?: () => Promise<unknown>): Promise<string | null> {
+  const now = Date.now();
+  if (readAccount && accountHold && accountHold.until > now && (!requestHold || requestHold.until <= now)) {
+    await recheckAccount(readAccount);
   }
-  return codexHoldMessage(hold, timeZone);
+  for (let hold = codexHold(); hold; hold = codexHold()) {
+    const wait = hold.until - Date.now();
+    if (wait > CODEX_WAIT_IN_PLACE_MS) return codexHoldMessage(hold, timeZone);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, wait)));
+  }
+  return null;
 }
