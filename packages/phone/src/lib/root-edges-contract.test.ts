@@ -15,6 +15,6 @@ test('the app root uses the keyboard-aware pixel height, not stale viewport unit
   assert.match(app, /--app-height/);
   assert.match(app, /focusout/);
   assert.match(app, /visualViewport/);
-  assert.match(app, /visual\.height \+ visual\.offsetTop/);
-  assert.doesNotMatch(app, /textEntryFocused\(\) && visual\s*\? visual/);
+  assert.match(app, /Math\.round\(window\.innerHeight\)/);
+  assert.doesNotMatch(app, /visualViewport\?\.height|visual\.height|offsetTop/);
 });
