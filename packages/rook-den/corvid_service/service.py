@@ -155,7 +155,7 @@ class PetService:
             rows=list(s.scalars(select(PetProfile).order_by(PetProfile.created_at)))
             return [{"id":p.id,"name":p.name,"keeper_names":p.keeper_names,"theme":p.theme} for p in rows]
 
-    def create_profile(self, name: str, species_id: str, keeper_names: list[str] | None=None, theme: dict | None=None):
+    def create_profile(self, name: str, species_id: str, keeper_names: list[str] | None=None, theme: dict | None=None, temperament: str="mischievous"):
         if species_id not in SPECIES_REGISTRY: raise ValueError("That species is not available.")
         name=" ".join(name.strip().split())
         base=re.sub(r"[^a-z0-9]+","-",name.casefold()).strip("-")[:32] or "monster"
@@ -167,8 +167,20 @@ class PetService:
                 "ink":"#281b38","paper":"#fff0fb","accent":"#ff79cf","secondary":"#8c72e8","glow":"#baff78",
                 "effect":"opal","space_name":"Opal Grotto",
             } if name.casefold()=="meepers" else {})
+            if species_id == "custom_monster":
+                chosen_theme={**chosen_theme,"temperament":temperament}
             profile=PetProfile(id=slug,name=name,keeper_names=keepers,theme=chosen_theme,created_at=now,updated_at=now)
             crow=Crow(name=name,species_id=species_id)
+            if species_id == "custom_monster":
+                temperament_chemistry={
+                    "mischievous":{"dopamine":.52,"boredom":.22,"curiosity_trait":.68},
+                    "cuddly":{"oxytocin":.42,"trust":.28,"loneliness":.25},
+                    "curious":{"curiosity_trait":.82,"dopamine":.44,"wariness":.12},
+                    "shy":{"wariness":.38,"trust":.1,"cortisol":.14},
+                    "wild":{"adrenaline":.35,"dopamine":.48,"glucose":.78},
+                }[temperament]
+                for chemical,level in temperament_chemistry.items():
+                    crow.biochem.chemicals[chemical].level=level
             s.add(profile); s.add(PetRecord(profile_id=slug,state=crow.to_state(),version=0,last_tick_at=now,updated_at=now)); s.flush()
             s.add(Activity(profile_id=slug,occurred_at=now,source="keeper",action="hatch",summary=f"{name} hatched as a {SPECIES_REGISTRY[species_id].display_name}.",details={}))
             return {"id":slug,"name":name,"keeper_names":keepers,"theme":profile.theme,"pet":self.summary(crow)}
@@ -182,7 +194,8 @@ class PetService:
             colors={key:value for key,value in theme.items() if key in {"ink","paper","accent","secondary","glow"} and isinstance(value,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",value)}
             effect=theme.get("effect","none") if theme.get("effect") in {"none","opal","embers","moonlit","moss"} else "none"
             space_name=" ".join(str(theme.get("space_name","Den")).strip().split())[:40] or "Den"
-            profile.theme={**colors,"effect":effect,"space_name":space_name}; profile.updated_at=utcnow()
+            temperament=profile.theme.get("temperament")
+            profile.theme={**colors,"effect":effect,"space_name":space_name,**({"temperament":temperament} if temperament else {})}; profile.updated_at=utcnow()
             crow,record=self._load(s); crow.name=profile.name; record.state=crow.to_state(); record.version+=1; record.updated_at=utcnow()
             return {"id":profile.id,"name":profile.name,"keeper_names":profile.keeper_names,"theme":profile.theme,"pet":self.summary(crow)}
 

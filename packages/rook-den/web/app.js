@@ -96,7 +96,15 @@ function species(list) {
     )
     .join("");
   const creator=$("new-monster-species");
-  if (creator) creator.innerHTML=list.map((s)=>`<option value="${escapeHTML(s.id)}">${s.emoji} ${escapeHTML(s.name)}</option>`).join("");
+  if (creator) {
+    creator.innerHTML=list.map((s)=>`<option value="${escapeHTML(s.id)}">${s.emoji} ${escapeHTML(s.name)}</option>`).join("");
+    creator.onchange=toggleCustomMonsterFields; toggleCustomMonsterFields();
+  }
+}
+function toggleCustomMonsterFields() {
+  const custom=$("new-monster-species")?.value === "custom_monster";
+  $("new-monster-temperament-wrap").hidden=!custom;
+  $("new-monster-face-wrap").hidden=!custom;
 }
 function choose(id) {
   selected = id;
@@ -234,8 +242,12 @@ function openMonsterCreator() { $("monster-creator").showModal(); }
 function closeMonsterCreator() { $("monster-creator").close(); }
 async function createMonster() {
   try {
-    const result=await api("profiles",{method:"POST",body:JSON.stringify({name:$("new-monster-name").value, species_id:$("new-monster-species").value, keeper_names:$("new-monster-keepers").value.split(",").map(x=>x.trim()).filter(Boolean)})});
-    activeProfile=result.id; localStorage.setItem("monster-profile",activeProfile); document.cookie=`corvid_pet_profile=${encodeURIComponent(activeProfile)}; path=/; SameSite=Strict`; closeMonsterCreator(); outsideOfferingsCache=null; photoCasesCache=null; load();
+    const speciesId=$("new-monster-species").value;
+    const result=await api("profiles",{method:"POST",body:JSON.stringify({name:$("new-monster-name").value, species_id:speciesId, keeper_names:$("new-monster-keepers").value.split(",").map(x=>x.trim()).filter(Boolean), temperament:$("new-monster-temperament").value})});
+    activeProfile=result.id; localStorage.setItem("monster-profile",activeProfile); document.cookie=`corvid_pet_profile=${encodeURIComponent(activeProfile)}; path=/; SameSite=Strict`;
+    const face=$("new-monster-face").files[0];
+    if (speciesId === "custom_monster" && face) await api("appearance/face",{method:"PUT",headers:{"Content-Type":face.type},body:face});
+    closeMonsterCreator(); outsideOfferingsCache=null; photoCasesCache=null; load();
   } catch(error) { alert(error.message); }
 }
 async function saveMonsterProfile() {

@@ -68,6 +68,7 @@ class Login(BaseModel): password: str = Field(min_length=8, max_length=256)
 class Setup(BaseModel): name: str = Field(min_length=1,max_length=40,pattern=r"^[^<>]{1,40}$"); species_id: str
 class ProfileCreate(Setup):
     keeper_names: list[str] = Field(default_factory=list,max_length=4)
+    temperament: str = Field(default="mischievous",pattern="^(mischievous|cuddly|curious|shy|wild)$")
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=1,max_length=40,pattern=r"^[^<>]{1,40}$")
     keeper_names: list[str] = Field(default_factory=list,max_length=4)
@@ -146,7 +147,7 @@ def bootstrap(request: Request):
 @app.post("/api/profiles")
 def create_profile(body:ProfileCreate,request:Request):
     identity(request); csrf(request)
-    try:return pet_service.create_profile(body.name,body.species_id,body.keeper_names)
+    try:return pet_service.create_profile(body.name,body.species_id,body.keeper_names,temperament=body.temperament)
     except Exception as e: pet_error(e)
 @app.put("/api/profile")
 def update_profile(body:ProfileUpdate,request:Request):

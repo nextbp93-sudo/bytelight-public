@@ -580,3 +580,28 @@ def test_profile_api_switches_state_theme_and_media_without_leaking():
     assert client.get("/api/appearance",headers={"X-Pet-Profile":"meepers"}).json()["wallpaper"] is not None
     assert client.get("/api/bootstrap",headers={"X-Pet-Profile":"meepers"}).json()["pet"]["name"] == "Meepers"
     assert client.get("/api/bootstrap",headers={"X-Pet-Profile":"rook"}).json()["pet"]["name"] == "Rook"
+
+def test_custom_monster_keeps_its_real_species_temperament_and_face():
+    settings.owner_password=PasswordHash.recommended().hash("a private test passphrase")
+    settings.session_secret="testing-only-secret"
+    from corvid_service.app import app
+    client=TestClient(app)
+    login=client.post("/api/session/login",json={"password":"a private test passphrase"})
+    write={"X-CSRF-Token":login.json()["csrf_token"]}
+    assert client.post("/api/setup",json={"name":"Rook","species_id":"corvid"},headers=write).status_code == 200
+
+    rejected=client.post("/api/profiles",json={"name":"Fake","species_id":"custom_monster","temperament":"secretly-a-cat"},headers=write)
+    assert rejected.status_code == 422
+
+    made=client.post("/api/profiles",json={"name":"Meepers","species_id":"custom_monster","keeper_names":["Jaclyn","Em"],"temperament":"wild"},headers=write)
+    assert made.status_code == 200
+    assert made.json()["pet"]["species_id"] == "custom_monster"
+    assert made.json()["theme"]["temperament"] == "wild"
+    assert made.json()["pet"]["chemistry"]["adrenaline"] == pytest.approx(.35)
+
+    meepers={**write,"X-Pet-Profile":"meepers"}
+    png=b"\x89PNG\r\n\x1a\n"+b"real-monster-face"*8
+    assert client.put("/api/appearance/face",content=png,headers={**meepers,"Content-Type":"image/png"}).status_code == 200
+    updated=client.put("/api/profile",json={"name":"Meepers","keeper_names":["Jaclyn","Em"],"theme":{"ink":"#281b38"}},headers=meepers)
+    assert updated.json()["theme"]["temperament"] == "wild"
+    assert client.get("/api/appearance/face",headers={"X-Pet-Profile":"meepers"}).content == png
