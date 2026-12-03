@@ -41,7 +41,7 @@ set +a
 [ -n "${DATABASE_URL:-}" ] || die "DATABASE_URL is missing"
 
 printf 'Backing up Rook before %s...\n' "$short"
-runuser -u rook -- env DATABASE_URL="$DATABASE_URL" "$repo/ops/rook-den/pg-backup.sh"
+env DATABASE_URL="$DATABASE_URL" /bin/sh "$repo/ops/rook-den/pg-backup.sh"
 
 if [ -n "$previous" ] && ! cmp -s "$previous/requirements.txt" "$release/requirements.txt"; then
   die "dependencies changed; owner review is required before altering the protected virtual environment"
