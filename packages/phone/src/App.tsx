@@ -1807,6 +1807,15 @@ export default function App() {
   // maps across in effectiveType); after that the root is always font-sans,
   // whose stack is her Text font.
   const activeFontFamily = theme.type ? 'font-sans' : (appSettings.fontFamily === 'font-serif' || appSettings.fontFamily === 'font-mono' ? 'font-sans' : (appSettings.fontFamily || activeTheme.fontFamily));
+  // Appearance Studio may emit a later direct `font-family` rule for its body
+  // typography. An explicit System Font choice is the owner's final override,
+  // so pin it inline at the root instead of only changing --font-body (which a
+  // later direct declaration can bypass).
+  const systemFontOverride = appSettings.fontFamily === 'font-serif'
+    ? fontStack('Fraunces')
+    : appSettings.fontFamily === 'font-mono'
+      ? monoStack('JetBrains Mono')
+      : undefined;
 
   // Bubble handlers read through a ref at call time so the memoized bubble
   // list below never holds stale closures (handleReact closes over messages,
@@ -2173,7 +2182,7 @@ export default function App() {
         activeFontFamily
       )}
       data-theme-mode={theme.mode}
-      style={{ height: 'var(--app-height, 100%)', paddingBottom: 'var(--sab)' }}
+      style={{ height: 'var(--app-height, 100%)', paddingBottom: 'var(--sab)', fontFamily: systemFontOverride }}
     >
       {customThemeStyles && <style>{customThemeStyles}</style>}
       <AppearanceRuntime appearance={theme.appearance} section={showSettings ? 'settings' : osState} legacyMotion={theme.fx?.motion} />
