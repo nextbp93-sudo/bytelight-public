@@ -70,3 +70,11 @@ describe('weekly maintenance wake registration', () => {
     assert.match(digest, /NEVER append this wake's output to core-memory blocks/);
   });
 });
+
+describe('every built-in bell has words to say', () => {
+  it('each DEFAULT_TASKS wake type has a default prompt, so no bell rings into "Unknown wake type"', () => {
+    const prompts = getDefaultWakePrompts('Owner');
+    const missing = DEFAULT_TASKS.map((t: { wakeType: string }) => t.wakeType).filter((w: string) => !prompts[w]);
+    assert.deepEqual(missing, []);
+  });
+});
