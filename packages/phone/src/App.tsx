@@ -2137,9 +2137,15 @@ export default function App() {
         || (el instanceof HTMLElement && el.isContentEditable);
     };
     const syncAppHeight = () => {
-      const visual = window.visualViewport?.height;
-      const height = textEntryFocused() && visual
-        ? visual
+      const visual = window.visualViewport;
+      // On iOS the keyboard can pan the visual viewport downward. Its
+      // `height` alone is only the visible strip, not the distance from the
+      // layout viewport's top to the keyboard. Because our frame is anchored
+      // at top:0, include offsetTop or the whole app collapses into that strip
+      // (composer at the top, black page beneath, no usable message scroll).
+      const visibleBottom = visual ? visual.height + visual.offsetTop : 0;
+      const height = textEntryFocused() && visibleBottom
+        ? Math.min(window.innerHeight, visibleBottom)
         : window.innerHeight;
       root.style.setProperty('--app-height', `${Math.round(height)}px`);
     };
