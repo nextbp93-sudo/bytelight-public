@@ -20,7 +20,9 @@ test('a Title-tagged font never appears in the Text list, and vice versa', () =>
 });
 
 test('her Type card wins; before it, old presets and System Font carry over', () => {
-  assert.deepEqual(effectiveType({ title: 'Sunday Burn' }, 'Soft Occult', 'font-mono'), { title: 'Sunday Burn' });
+  assert.deepEqual(effectiveType({ title: 'Sunday Burn', text: 'Inter' }, 'Soft Occult', 'font-serif'), { title: 'Sunday Burn', text: 'Fraunces' });
+  assert.deepEqual(effectiveType({ title: 'Sunday Burn', text: 'Inter' }, 'Soft Occult', 'font-mono'), { title: 'Sunday Burn', text: 'JetBrains Mono' });
+  assert.deepEqual(effectiveType({ title: 'Sunday Burn', text: 'Inter' }, 'Soft Occult', 'font-sans'), { title: 'Sunday Burn', text: 'Inter' });
   assert.deepEqual(effectiveType(undefined, 'Soft Occult'), { title: 'Fraunces', text: 'Fraunces', code: 'JetBrains Mono' });
   assert.deepEqual(effectiveType(undefined, null, 'font-serif'), { text: 'Fraunces' }); // the fake Playfair becomes a real serif
   assert.deepEqual(effectiveType(undefined, null, 'font-mono'), { text: 'JetBrains Mono' });

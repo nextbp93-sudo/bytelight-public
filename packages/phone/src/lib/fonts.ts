@@ -66,7 +66,16 @@ export function codeChoices(user: UserFont[]): string[] {
  * JetBrains Mono.
  */
 export function effectiveType(type: TypeSettings | undefined, legacyPreset?: string | null, legacySystemFont?: string | null): TypeSettings {
-  if (type) return type;
+  // Settings still exposes the small System Font switch alongside the newer
+  // per-role Type card. A saved Serif/Mono choice is an explicit user action,
+  // so it must replace the body role even when an older theme already carries
+  // `type`; previously `type` returned early and made the switch look saved
+  // while the page stayed on its previous (often mono) face.
+  if (type) {
+    if (legacySystemFont === 'font-serif') return { ...type, text: 'Fraunces' };
+    if (legacySystemFont === 'font-mono') return { ...type, text: 'JetBrains Mono' };
+    return type;
+  }
   const preset = TYPOGRAPHY_PRESETS.find((p) => p.name === legacyPreset);
   if (preset) return { title: preset.heading, text: preset.body, code: preset.mono };
   if (legacySystemFont === 'font-serif') return { text: 'Fraunces' };

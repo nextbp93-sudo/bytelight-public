@@ -47,7 +47,7 @@ import { thinNudgeForTurn } from './thin-nudge.js';
 import { selectOtherLaneReplies, nextOtherLaneMark, renderOtherLaneBlock, clampForDelivery, speakerName } from './other-lane-net.js';
 // Re-exported so existing callers and tests keep one import site.
 export { OTHER_LANE_REPLY_CAP, selectOtherLaneReplies, nextOtherLaneMark } from './other-lane-net.js';
-import { getHeartbeatSession, type HeartbeatSession } from './supervisor.js';
+import { claudeCliHeartbeatEnabled, getHeartbeatSession, type HeartbeatSession } from './supervisor.js';
 import { parseOutboxLine } from './outbox-line.js';
 import { measureDelivery, MEMORY_OPEN, MEMORY_CLOSE, DELIVERY_CAP } from './provision.js';
 import {
@@ -182,14 +182,13 @@ const POLL_MS = 500;
  *  whole thread, which an unknown mark would otherwise make it. */
 export const MISSED_INBOUND_CAP = 10;
 const MAX_UNRESOLVED = 8;
+const FEATURE_FLAG_ENV = 'CLAUDE_CLI_HEARTBEAT_ENABLED';
 
 // H1 inert default — flag must be explicitly set to 'true' to enable any
 // supervisor activity. Anything else (undefined, 'false', '0', anything)
 // keeps the lane fully off.
-const FEATURE_FLAG_ENV = 'CLAUDE_CLI_HEARTBEAT_ENABLED';
-
 function isHeartbeatEnabled(): boolean {
-  return process.env[FEATURE_FLAG_ENV] === 'true';
+  return claudeCliHeartbeatEnabled();
 }
 
 // Routing helper (for a future slice). Lets the heartbeat lane choose the

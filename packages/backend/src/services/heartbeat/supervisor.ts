@@ -40,6 +40,31 @@ import { getSecret } from '../secrets.js';
 import { heldBaseline, lastInjectedClaudeMd, planHold } from './held-instructions.js';
 
 const IS_WIN = process.platform === 'win32';
+const FEATURE_FLAG_ENV = 'CLAUDE_CLI_HEARTBEAT_ENABLED';
+
+/**
+ * The environment flag remains the operator-level override. Houses that wire
+ * the subscription lane from their own private settings can enable it without
+ * editing a root-owned systemd unit; absent both switches, the safe default is
+ * still inert.
+ */
+export function claudeCliHeartbeatEnabled(): boolean {
+  const env = process.env[FEATURE_FLAG_ENV];
+  if (env !== undefined) return env === 'true';
+  try { return getConfig('heartbeat.claude_cli_enabled') === 'true'; }
+  catch { return false; }
+}
+
+/** Resolve the authenticated subscription CLI without relying on systemd PATH. */
+export function claudeCliExecutable(): string {
+  const configured = process.env.CLAUDE_CLI_PATH?.trim();
+  const candidates = [
+    configured,
+    join(PROJECT_ROOT, 'node_modules', '@anthropic-ai', 'claude-agent-sdk-linux-x64', 'claude'),
+    join(homedir(), '.local', 'bin', IS_WIN ? 'claude.exe' : 'claude'),
+  ].filter((v): v is string => !!v);
+  return candidates.find((candidate) => existsSync(candidate)) || (IS_WIN ? 'claude.cmd' : 'claude');
+}
 const WATCHDOG_TIMEOUT = (parseInt(process.env.HEARTBEAT_WATCHDOG_TIMEOUT || '300', 10)) * 1000;
 // A session with work in hand — a tool call that started and hasn't reported
 // back, or declared background work — gets a longer leash than a silent one.
@@ -1807,7 +1832,7 @@ export class HeartbeatSession {
       trailingArgs: laneMcpArgs(this.dir),
     });
     // TODO(H1b): normalize [1m] bracket before spawn (shell glob)
-    const child = spawn('claude', args, {
+    const child = spawn(claudeCliExecutable(), args, {
       cwd: this.dir,
       env,
       shell: IS_WIN, // the claude.cmd shim needs a shell on Windows
