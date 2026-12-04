@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#17101e" />
+  <title>Monster House</title>
+  <link rel="stylesheet" href="/static/house.css" />
+</head>
+<body>
+  <div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <section id="lock" class="lock" hidden>
+    <form id="lock-form">
+      <small>THE LITTLE STRANGE ONES LIVE HERE</small>
+      <h1>Monster House</h1>
+      <label>Passphrase<input name="password" type="password" autocomplete="current-password" required minlength="8" /></label>
+      <button class="primary">Let me in</button>
+      <p id="lock-error" class="lock-error" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="house" hidden>
+    <header class="house-header">
+      <div>
+        <small id="room-name">A room of their own</small>
+        <h1 id="monster-name">Monster House</h1>
+      </div>
+      <button id="add-monster" class="round" aria-label="Welcome another monster" hidden>＋</button>
+    </header>
+    <nav id="profiles" class="profiles" aria-label="Monster profiles" hidden></nav>
+
+    <main class="room">
+      <!-- HOME -->
+      <section data-tab="home" class="tab">
+        <section class="portrait-card">
+          <div id="portrait" class="portrait">
+            <div id="fallback-face" class="fallback-face"><span>☁</span><b>ᵔᴥᵔ</b></div>
+          </div>
+          <div class="identity">
+            <p id="kept-by">Kept by their people</p>
+            <div class="mood"><i></i><span id="mood">curious</span></div>
+          </div>
+        </section>
+        <section class="reply" id="reply" aria-live="polite">The House is listening.</section>
+        <section class="actions" aria-label="Care actions">
+          <button data-action="feed"><span>✦</span>Feed</button>
+          <button data-action="cuddle"><span>♡</span>Cuddle</button>
+          <button data-action="play"><span>✺</span>Play</button>
+          <button data-action="talk"><span>◌</span>Talk</button>
+        </section>
+        <section class="panel">
+          <header><div><small>WHAT'S MOVING INSIDE</small><h3>Chemistry</h3></div><b id="bond">Bond 0</b></header>
+          <div id="chemistry" class="chemistry"></div>
+        </section>
+      </section>
+
+      <!-- PLAY -->
+      <section data-tab="play" class="tab" hidden>
+        <section class="panel" id="tug-panel">
+          <header><div><small>FIRST TO THE MARK</small><h3>Tug of War</h3></div><b id="tug-round">Round 1</b></header>
+          <div class="scoreline"><span id="tug-left">—</span><span id="tug-score">0 – 0</span><span id="tug-right">—</span></div>
+          <div class="rope"><div class="rope-line"></div><div id="tug-knot" class="knot">✦</div></div>
+          <p id="tug-comment" class="game-comment"></p>
+          <button id="tug-pull" class="primary">Pull!</button>
+        </section>
+
+        <section class="panel" id="dice-panel">
+          <header><div><small>OVER OR UNDER SEVEN</small><h3>Crooked Dice</h3></div><b id="dice-round">Round 1</b></header>
+          <div class="scoreline"><span id="dice-left">—</span><span id="dice-score">0 – 0 · 0 pushes</span><span id="dice-right">—</span></div>
+          <div class="dice-face" id="dice-result">? + ?</div>
+          <p id="dice-message" class="game-comment"></p>
+          <p id="dice-stake-view" class="stake"></p>
+          <div id="dice-open" class="dice-controls">
+            <input id="dice-stake" maxlength="100" placeholder="Stake (optional): dishes, a foot rub, glory…" />
+            <div class="two"><button data-side="under">Take under 7</button><button data-side="over">Take over 7</button></div>
+          </div>
+          <button id="dice-accept" class="primary" hidden>Accept the wager</button>
+          <p id="dice-waiting" class="waiting" hidden>Waiting for the other side to accept…</p>
+          <button id="dice-roll" class="primary" hidden>Roll</button>
+          <button id="dice-refresh" class="ghost">Check the table</button>
+          <div id="dice-history" class="list"></div>
+        </section>
+      </section>
+
+      <!-- KEEPSAKES -->
+      <section data-tab="keepsakes" class="tab" hidden>
+        <article class="panel">
+          <header><div><small>THINGS WORTH KEEPING</small><h3>Treasures</h3></div><button id="add-treasure" class="tiny" aria-label="Keep a treasure">＋</button></header>
+          <div id="treasures" class="list empty">Nothing tucked away yet.</div>
+        </article>
+        <article class="panel">
+          <header><div><small>THEIR LIFE, NOT A TEMPLATE</small><h3>History</h3></div></header>
+          <div id="history" class="list"></div>
+        </article>
+      </section>
+
+      <!-- CUSTOMIZE -->
+      <section data-tab="customize" class="tab" hidden>
+        <section class="panel appearance">
+          <header><div><small>MAKE THEM LOOK LIKE THEMSELVES</small><h3>Appearance</h3></div></header>
+          <label>Portrait or GIF<input id="face-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /></label>
+          <label>Moving portrait (short video)<input id="idle-file" type="file" accept="video/mp4,video/webm,video/quicktime" /></label>
+          <label>Room wallpaper<input id="wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /></label>
+        </section>
+        <form class="panel room-form" id="room-form">
+          <header><div><small>THEIR OWN FOUR WALLS</small><h3>Room</h3></div></header>
+          <label>Room name<input name="name" maxlength="40" /></label>
+          <div class="swatches">
+            <label>Accent<input type="color" name="accent" /></label>
+            <label>Glow<input type="color" name="glow" /></label>
+            <label>Ink<input type="color" name="ink" /></label>
+            <label>Surface<input type="color" name="surface" /></label>
+          </div>
+          <button class="primary">Save the room</button>
+        </form>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="Rooms">
+      <button data-go="home" class="active"><span>☁</span>Home</button>
+      <button data-go="play"><span>⚄</span>Play</button>
+      <button data-go="keepsakes"><span>✧</span>Keepsakes</button>
+      <button data-go="customize"><span>✎</span>Customize</button>
+    </nav>
+  </div>
+
+  <dialog id="welcome-dialog">
+    <form id="welcome-form" method="dialog">
+      <button class="close" value="cancel" aria-label="Close">×</button>
+      <small>A NEW LITTLE LIFE</small><h2>Welcome another monster</h2>
+      <label>Their name<input name="name" required maxlength="40" /></label>
+      <label>Their people<input name="keepers" placeholder="Separate names with commas" /></label>
+      <label>Their temperament<select name="temperament"><option>mischievous</option><option>cuddly</option><option>curious</option><option>shy</option><option>wild</option></select></label>
+      <label>Creature kind<input name="kind" value="custom_monster" pattern="[a-z0-9_-]+" /></label>
+      <button class="primary" value="default">Welcome them home</button>
+    </form>
+  </dialog>
+  <dialog id="treasure-dialog">
+    <form id="treasure-form" method="dialog">
+      <button class="close" value="cancel" aria-label="Close">×</button>
+      <small>FOR THE HOARD</small><h2>Keep a treasure</h2>
+      <label>What is it?<input name="name" required maxlength="80" /></label>
+      <label>The story<textarea name="note" maxlength="280"></textarea></label>
+      <button class="primary" value="default">Tuck it away</button>
+    </form>
+  </dialog>
+  <dialog id="talk-dialog">
+    <form id="talk-form" method="dialog">
+      <button class="close" value="cancel" aria-label="Close">×</button>
+      <small>JUST BETWEEN YOU</small><h2 id="talk-title">Say something</h2>
+      <label>What do you tell them?<textarea name="text" maxlength="280"></textarea></label>
+      <button class="primary" value="default">Tell them</button>
+    </form>
+  </dialog>
+  <script src="/static/house.js" defer></script>
+</body>
+</html>
