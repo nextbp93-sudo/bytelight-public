@@ -801,7 +801,7 @@ export function createInternalRoutes(): Router {
       return;
     }
 
-    const { action, wakeType, cronExpr } = req.body;
+    const { action, wakeType, cronExpr, label, prompt, companion } = req.body;
 
     try {
       switch (action) {
@@ -831,8 +831,26 @@ export function createInternalRoutes(): Router {
           res.json({ success: true, wakeType, cronExpr });
           break;
         }
+        case 'create': {
+          if (!wakeType || !cronExpr || !prompt) {
+            res.status(400).json({ error: 'wakeType, cronExpr, and prompt required' });
+            return;
+          }
+          const result = orchestrator.createCustomWake({ wakeType, cronExpr, label, prompt, companion });
+          if (!result.ok) { res.status(400).json({ error: result.error }); return; }
+          const tasks = await orchestrator.getStatus();
+          res.json({ success: true, wakeType, tasks });
+          break;
+        }
+        case 'delete': {
+          if (!wakeType) { res.status(400).json({ error: 'wakeType required' }); return; }
+          const result = orchestrator.deleteCustomWake(wakeType);
+          if (!result.ok) { res.status(400).json({ error: result.error }); return; }
+          res.json({ success: true, wakeType });
+          break;
+        }
         default:
-          res.status(400).json({ error: 'Unknown action. Use: status, enable, disable, reschedule' });
+          res.status(400).json({ error: 'Unknown action. Use: status, enable, disable, reschedule, create, delete' });
       }
     } catch (error) {
       console.error('Orchestrator internal error:', error);
