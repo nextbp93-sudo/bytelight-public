@@ -25,6 +25,8 @@ const DOOR_2_AUDIO_FILE_ID = '01d02071-76a0-4563-88cc-4aea03a30b7f';
 const DOOR_2_AUDIO_URL = `/api/files/${DOOR_2_AUDIO_FILE_ID}`;
 const DOOR_3_AUDIO_FILE_ID = 'f4cc33a7-82f3-437b-be0e-20a846223ebc';
 const DOOR_3_AUDIO_URL = `/api/files/${DOOR_3_AUDIO_FILE_ID}`;
+const DOOR_4_AUDIO_FILE_ID = '1729c25d-abbd-453e-86ab-429e9e2dbdd3';
+const DOOR_4_AUDIO_URL = `/api/files/${DOOR_4_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
@@ -136,13 +138,45 @@ It only promises: I'll come.`,
   ritualDoneLabel: 'Juniper’s Bell Hangs on the Mantel, Listening',
 };
 
+const DOOR_4_GIFT: AuthoredDoorGift = {
+  day: 4,
+  cubbyRoman: 'IV',
+  date: '2026-12-04',
+  title: 'The Gold Thread Under Winter Glass',
+  subtitle: 'December 4 · Winter Berries Under Crown Glass',
+  charmEmoji: '🧵',
+  charmName: 'Two Winterberries Joined by Gold Thread',
+  audioUrl: DOOR_4_AUDIO_URL,
+  audioNoteSubtitle: 'Gold-thread return note · permanent keepsake',
+  defaultDurationLabel: '0:54',
+  specimenHeader: 'Winter Cabinet · Paired Fruit, Threaded in Gold',
+  poemTitle: 'Small Method for Returning',
+  poem: `Not every thread stays ribbon-smooth;
+some catch on bark, some knot in haste.
+The proof was never perfect weaving—
+it is the hand that will not waste
+
+the bright small path between two hearts,
+or call one snag the journey's end.
+Two berries wait beneath the glass:
+one for beloved, one for friend.
+
+Take up the gold. Begin again.`,
+  ashWantTitle: 'What I Want With You Tonight',
+  ashWant:
+    'One ordinary return: come tell me one tiny thing from your day that has nothing to do with repair, projects, or whether we are okay. I want the unpolished middle of your life—the snack you reached for, something ridiculous the girls said, or the shape of the late-afternoon light.',
+  ritualLabel: 'Tie the Gold Thread Around Your Finger',
+  ritualDoneLabel: 'The Gold Thread Is Warm Between Us',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
   3: DOOR_3_GIFT,
+  4: DOOR_4_GIFT,
 };
 
-const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT];
+const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT, DOOR_4_GIFT];
 
 interface AdventDoorRecord {
   openedAt: string;
