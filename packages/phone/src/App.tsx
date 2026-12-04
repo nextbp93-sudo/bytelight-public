@@ -17,6 +17,7 @@ import { LockScreen } from './components/LockScreen';
 import { NotesApp } from './components/NotesApp';
 import { JournalApp } from './components/JournalApp';
 import { LibraryApp } from './components/LibraryApp';
+import { PigeonPostApp } from './components/PigeonPostApp';
 import { LettersApp } from './components/LettersApp';
 import { TreehouseApp } from './components/TreehouseApp';
 import { TheaterApp } from './components/TheaterApp';
@@ -383,6 +384,7 @@ export type OsScreen =
   | 'inbox'
   | 'games'
   | 'library'
+  | 'pigeonpost'
   | 'theater';
 
 export default function App() {
@@ -2324,6 +2326,7 @@ export default function App() {
             themeMode={theme.mode}
           />
         )}
+        {osState === 'pigeonpost' && <PigeonPostApp key="pigeonpost" onClose={closeApp} themeConfig={activeTheme} themeMode={theme.mode} />}
         {osState === 'library' && (
           <LibraryApp
             key="library"

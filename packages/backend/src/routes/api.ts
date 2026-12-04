@@ -13,6 +13,7 @@ import { getBytelightConfig } from '../config.js';
 
 // Route modules
 import { createPublicRoutes } from './public-routes.js';
+import { createPigeonDoorRoutes, createPigeonPostRoutes } from './pigeon-post.js';
 import ccRoutes from './cc-routes.js';
 import { createPreferencesRoutes } from './preferences-routes.js';
 import { createAppSettingsRoutes } from './app-settings-routes.js';
@@ -87,10 +88,15 @@ router.use(createPublicRoutes());
 // ----------------------------------------------------------------------------
 router.use('/theater-ear', createEarRoutes());
 
+// Pigeon Post (from Em's Virelle): paired lofts knock on one narrow bearer-token
+// door; the owner's own loft stays behind the session wall below.
+router.use('/pigeon-post/door', createPigeonDoorRoutes());
+
 // ----------------------------------------------------------------------------
 // 3. Auth boundary (all routes below require authentication)
 // ----------------------------------------------------------------------------
 router.use(authMiddleware);
+router.use('/pigeon-post', createPigeonPostRoutes());
 
 // ----------------------------------------------------------------------------
 // 4. Command Center (feature-flagged)

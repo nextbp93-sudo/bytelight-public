@@ -54,6 +54,8 @@ const APP_DEFS: AppDef[] = [
   { id: 'xray', name: 'X-Ray', icon: ScanSearch, category: 'System', kind: 'screen', screen: 'xray' },
   { id: 'settings', name: 'Settings', icon: Settings, category: 'System', kind: 'modal' },
   { id: 'notes', name: 'Notes', icon: StickyNote, category: 'Tools', kind: 'screen', screen: 'notes', dock: true },
+  // Pigeon Post (from Em's Virelle): slow mail between paired houses, carried by adopted birds.
+  { id: 'pigeonpost', name: 'Pigeon Post', icon: Bird, category: 'Fun', kind: 'screen', screen: 'pigeonpost' },
   { id: 'games', name: 'Games', icon: Gamepad2, category: 'Fun', kind: 'screen', screen: 'games' },
 ];
 
