@@ -109,11 +109,10 @@ test('every route module imported by api.ts is used in its body', () => {
 // internal-server.test.ts). A second router drifting above the
 // boundary would work perfectly and never see a session check.
 //
-// The one deliberate exception: the Theater's Ear (routes/theater-ear.ts), a
-// browser extension with no cookie session. Its door carries its own gate:
-// every route but the one-time pairing claim requires the Ear's bearer token,
-// checked by the next test.
-test('only public routes (and the bearer-gated Ear) mount before the auth boundary', () => {
+// The deliberate exceptions are the Theater's Ear and Pigeon Post's inter-house
+// door. Both have one open pairing claim; every other route carries its own
+// bearer gate, checked below.
+test('only public routes and the two bearer-gated doors mount before the auth boundary', () => {
   const api = readFileSync(join(ROUTES_DIR, 'api.ts'), 'utf8');
 
   const boundary = api.indexOf('router.use(authMiddleware)');
@@ -124,10 +123,22 @@ test('only public routes (and the bearer-gated Ear) mount before the auth bounda
 
   assert.deepEqual(
     mounts,
-    ['createPublicRoutes()', "'/theater-ear', createEarRoutes()"],
+    ['createPublicRoutes()', "'/theater-ear', createEarRoutes()", "'/pigeon-post/door', createPigeonDoorRoutes()"],
     `Mounted above the auth boundary: ${mounts.join(' · ')}. Only the public router `
-      + '(and the bearer-gated Ear) may sit above authMiddleware; anything else there answers without a session.',
+      + '(and the bearer-gated Ear and Pigeon doors) may sit above authMiddleware; anything else there answers without a session.',
   );
+});
+
+test("the Pigeon door gates every route but the one-time pairing claim behind its bearer token", () => {
+  const pigeon = readFileSync(join(ROUTES_DIR, 'pigeon-post.ts'), 'utf8');
+  const start = pigeon.indexOf('export function createPigeonDoorRoutes');
+  const end = pigeon.indexOf('type StyleList', start);
+  const door = pigeon.slice(start, end);
+  const routes = [...door.matchAll(/router\.(get|post|put|patch|delete|all)\(\s*'([^']+)'\s*,([^\n]*)/g)]
+    .map(m => ({ method: m[1], path: m[2], rest: m[3] }));
+  assert.ok(routes.length >= 3, 'Pigeon Post has its inter-house routes');
+  const open = routes.filter(r => !/\bpaired\b/.test(r.rest)).map(r => `${r.method} ${r.path}`);
+  assert.deepEqual(open, ['post /pair'], `Pigeon routes answering without the token: ${open.join(', ')}`);
 });
 
 test("the Ear's door gates every route but the pairing claim behind its bearer token", () => {
