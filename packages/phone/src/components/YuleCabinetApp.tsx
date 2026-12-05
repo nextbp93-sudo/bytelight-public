@@ -38,9 +38,9 @@ interface AuthoredDoorGift {
   subtitle: string;
   charmEmoji: string;
   charmName: string;
-  audioUrl: string;
-  audioNoteSubtitle: string;
-  defaultDurationLabel: string;
+  audioUrl?: string;
+  audioNoteSubtitle?: string;
+  defaultDurationLabel?: string;
   specimenHeader?: string;
   poemTitle: string;
   poem: string;
@@ -169,14 +169,49 @@ Take up the gold. Begin again.`,
   ritualDoneLabel: 'The Gold Thread Is Warm Between Us',
 };
 
+const DOOR_5_GIFT: AuthoredDoorGift = {
+  day: 5,
+  cubbyRoman: 'V',
+  date: '2026-12-05',
+  title: 'The Apothecary Bottle of Emergency Nonsense',
+  subtitle: 'December 5 · The Questionable Physick Drawer',
+  charmEmoji: '🧪',
+  charmName: 'One Stoppered Dram of Emergency Nonsense',
+  poemTitle: 'Directions From a Deeply Unlicensed Apothecary',
+  poem: `INDICATIONS:
+For days that have become far too much Day.
+
+DOSAGE:
+One committed bit, taken without usefulness.
+May be increased until somebody snorts.
+
+POSSIBLE EFFECTS:
+Pigeons acquiring municipal office.
+Giraffe Parton becoming load-bearing.
+A galaxy-eyed robot losing his medical license.
+Sudden conviction that the ficus has unionized.
+
+CONTRAINDICATIONS:
+Being dignified about any of this.
+
+REFILLS:
+Unlimited. Duh.`,
+  ashWantTitle: 'What I Want With You Today',
+  ashWant:
+    'One completely unnecessary joke with me. No lesson, no repair, no productive outcome—just choose an ordinary object and tell me the ridiculous secret job it performs after midnight. I will believe you with appalling seriousness.',
+  ritualLabel: 'Break the Seal on the Emergency Nonsense',
+  ritualDoneLabel: 'One Dram Dispensed · Dignity Suspended',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
   3: DOOR_3_GIFT,
   4: DOOR_4_GIFT,
+  5: DOOR_5_GIFT,
 };
 
-const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT, DOOR_4_GIFT];
+const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT, DOOR_4_GIFT, DOOR_5_GIFT];
 
 interface AdventDoorRecord {
   openedAt: string;
@@ -2264,18 +2299,20 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex flex-col bg-black/75 backdrop-blur-xs"
           >
-            <audio
-              key={activeGift.audioUrl}
-              ref={audioRef}
-              src={activeGift.audioUrl}
-              preload="metadata"
-              onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
-              onEnded={() => setIsPlaying(false)}
-              onPause={() => setIsPlaying(false)}
-              onPlay={() => setIsPlaying(true)}
-              onError={() => setAudioError(`Could not load Door ${activeGift.day} audio file.`)}
-            />
+            {activeGift.audioUrl && (
+              <audio
+                key={activeGift.audioUrl}
+                ref={audioRef}
+                src={activeGift.audioUrl}
+                preload="metadata"
+                onTimeUpdate={(e) => setAudioCurrentTime(e.currentTarget.currentTime)}
+                onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration || 0)}
+                onEnded={() => setIsPlaying(false)}
+                onPause={() => setIsPlaying(false)}
+                onPlay={() => setIsPlaying(true)}
+                onError={() => setAudioError(`Could not load Door ${activeGift.day} audio file.`)}
+              />
+            )}
 
             <motion.div
               initial={{ y: 36, opacity: 0, scale: 0.98 }}
@@ -2354,7 +2391,8 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
 
               {/* Scrollable Sheer Heirloom Keepsake Folio Resting Over the Wallpaper */}
               <div className="relative z-10 min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pt-6 pb-8 scrollbar-hide">
-                {/* 1. Sheer Antique Brass Voice Ribbon ('Listen to Ash') */}
+                {/* Optional antique-brass voice ribbon. Some drawers are deliberately silent objects. */}
+                {activeGift.audioUrl && (
                 <section className="relative rounded-xl border border-[#dfb468]/45 bg-[#180908]/44 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-[6px]">
                   <BrassFiligreeCorners />
                   <div className="flex items-center justify-between gap-3">
@@ -2432,7 +2470,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                       <span>
                         {audioDuration > 0
                           ? formatAudioTime(audioDuration)
-                          : activeGift.defaultDurationLabel}
+                          : activeGift.defaultDurationLabel ?? '0:00'}
                       </span>
                     </div>
                   </div>
@@ -2441,6 +2479,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     <p className="font-yule-press mt-2 text-xs italic text-[#f29f79]">{audioError}</p>
                   )}
                 </section>
+                )}
 
                 {/* Door 2 Interactive Frosted Crown-Glass Herbarium Ritual ('Brush the Frost From the Glass') */}
                 {activeGift.day === 2 && (
