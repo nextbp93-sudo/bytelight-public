@@ -1,5 +1,7 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { migrateAppIds, APPS } from './apps';
 
@@ -44,4 +46,10 @@ test('every room uses its real painterly artwork path or an intentional icon fal
       : `/room-icons/${app.id}.png`;
     assert.equal(app.artIcon, expected, `${app.id} artwork path drifted`);
   }
+});
+
+test('Pigeon Post has Jaclyn\'s real room artwork, not a broken-image fallback', () => {
+  const pigeon = APPS.find((app) => app.id === 'pigeonpost');
+  assert.equal(pigeon?.artIcon, '/room-icons/pigeonpost.png');
+  assert.ok(existsSync(fileURLToPath(new URL('../../public/room-icons/pigeonpost.png', import.meta.url))), 'Pigeon Post artwork is missing');
 });
