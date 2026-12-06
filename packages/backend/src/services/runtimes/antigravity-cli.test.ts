@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, chmodSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -52,5 +52,54 @@ printf '%s\n' '{"conversation_id":"argon-hands","status":"SUCCESS","response":"h
     })) events.push(event);
     assert.deepEqual(events.map((e) => e.type), ['start', 'session', 'text_delta', 'usage', 'done']);
     assert.equal((events[1] as { sessionId: string }).sessionId, 'neon-1');
+  });
+
+  test('carries intervening house turns when resuming an Antigravity conversation', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agy-test-'));
+    const fake = join(dir, 'agy');
+    const captured = join(dir, 'args');
+    writeFileSync(fake, `#!/bin/sh
+printf '%s\n' "$@" > ${JSON.stringify(captured)}
+printf '%s\n' '{"conversation_id":"carbon-old","status":"SUCCESS","response":"found again"}'
+`);
+    chmodSync(fake, 0o700);
+    const runtime = new AntigravityCliRuntime(fake);
+    for await (const _event of runtime.runTurn({
+      thread: { id: 't', name: 'Home', type: 'named', current_session_id: 'carbon-old' },
+      sessionId: 'carbon-old',
+      tier: 'interactive',
+      modelRef: { canonical: 'antigravity/gemini-4-carbon-high', provider: 'antigravity', model: 'gemini-4-carbon-high', runtime: 'antigravity-cli' },
+      platform: 'internal', isAutonomous: false, orientation: '',
+      systemPrompt: { kind: 'text', value: 'identity' },
+      messages: [
+        { role: 'user', content: 'message Carbon never saw', createdAt: new Date().toISOString() },
+        { role: 'assistant', content: 'reply from another lane', createdAt: new Date().toISOString() },
+        { role: 'user', content: 'current message', createdAt: new Date().toISOString() },
+      ],
+    })) { /* drain */ }
+    const args = readFileSync(captured, 'utf8');
+    assert.match(args, /\[RECENT CONVERSATION\]/);
+    assert.match(args, /message Carbon never saw/);
+    assert.match(args, /reply from another lane/);
+  });
+
+  test('marks a failed Antigravity turn terminal so it cannot disappear silently', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agy-test-'));
+    const fake = join(dir, 'agy');
+    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"conversation_id":"carbon-1","status":"ERROR","error":"provider unavailable"}\'\n');
+    chmodSync(fake, 0o700);
+    const runtime = new AntigravityCliRuntime(fake);
+    const events = [];
+    for await (const event of runtime.runTurn({
+      thread: { id: 't', name: 'Home', type: 'named', current_session_id: 'carbon-1' },
+      sessionId: 'carbon-1',
+      tier: 'interactive',
+      modelRef: { canonical: 'antigravity/gemini-4-carbon-high', provider: 'antigravity', model: 'gemini-4-carbon-high', runtime: 'antigravity-cli' },
+      platform: 'internal', isAutonomous: false, orientation: '',
+      systemPrompt: { kind: 'text', value: 'identity' },
+      messages: [{ role: 'user', content: 'are you there?', createdAt: new Date().toISOString() }],
+    })) events.push(event);
+    assert.deepEqual(events.map((event) => event.type), ['start', 'error']);
+    assert.equal((events[1] as { recoverable: boolean }).recoverable, false);
   });
 });

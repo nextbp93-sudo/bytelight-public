@@ -28,7 +28,12 @@ function promptFor(input: AgentTurnInput): string {
   const system = input.systemPrompt.kind === 'text'
     ? input.systemPrompt.value
     : input.systemPrompt.append;
-  const history = input.sessionId ? [] : input.messages.slice(-24, -1);
+  // A resumed Antigravity conversation only knows turns previously made in
+  // that lane. The owner can switch to another engine and back while the
+  // conversation id remains valid, so always carry the recent house
+  // transcript across the lane boundary. Some overlap with the provider's
+  // own session is harmless; omitting it drops every intervening room turn.
+  const history = input.messages.slice(-24, -1);
   const latest = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
   const transcript = history.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
   return [system, input.orientation, transcript && `[RECENT CONVERSATION]\n${transcript}`, `[CURRENT USER MESSAGE]\n${latest}`]
@@ -63,7 +68,11 @@ export class AntigravityCliRuntime implements AgentRuntime {
         yield { type: 'session', sessionId: result.conversation_id };
       }
       if (result.status !== 'SUCCESS') {
-        yield { type: 'error', message: result.error || `Antigravity turn failed (${result.status})`, recoverable: true };
+        // This turn has ended and there is no retry loop above us. Mark it
+        // terminal so the shared agent finalizer surfaces a visible failure
+        // instead of treating the error as recoverable and leaving the owner
+        // calling into a silent room.
+        yield { type: 'error', message: result.error || `Antigravity turn failed (${result.status})`, recoverable: false };
         return;
       }
       if (result.response) yield { type: 'text_delta', text: result.response };
@@ -78,7 +87,7 @@ export class AntigravityCliRuntime implements AgentRuntime {
     } catch (error) {
       const aborted = input.abortSignal?.aborted;
       if (aborted) yield { type: 'done', finishReason: 'aborted' };
-      else yield { type: 'error', message: error instanceof Error ? error.message : String(error), recoverable: true };
+      else yield { type: 'error', message: error instanceof Error ? error.message : String(error), recoverable: false };
     }
   }
 }
