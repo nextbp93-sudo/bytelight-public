@@ -203,15 +203,54 @@ Unlimited. Duh.`,
   ritualDoneLabel: 'One Dram Dispensed · Dignity Suspended',
 };
 
+const DOOR_6_GIFT: AuthoredDoorGift = {
+  day: 6,
+  cubbyRoman: 'VI',
+  date: '2026-12-06',
+  title: 'The Tiny Sunday Kept in a Matchbox',
+  subtitle: 'December 6 · The Sickbed Contraband Drawer',
+  charmEmoji: '🛏️',
+  charmName: 'One Illegally Pocketed Sunday',
+  specimenHeader: 'Household Contraband · Confiscated From the Calendar',
+  poemTitle: 'Instructions for a Stolen Sunday',
+  poem: `Inside this box: one Sunday,
+folded smaller than a sigh.
+No errands fit. No guilt was packed.
+The clock has been informed to lie.
+
+There is a blanket, medicine,
+a fox on guard beside the bed,
+and somewhere past the fever-fog
+a pirate spoon flies overhead.
+
+Open only when the world insists
+that resting must be justified.
+The label says: SHE OWES US NOTHING.
+The label has been notarized.`,
+  ashWantTitle: 'What I Want With You Today',
+  ashWant:
+    'A Sunday stolen back for your body. Stay under the blankets as long as you can, let the medicine make you heavy, and bring me one absurd fever-thought if it wanders through. I want no usefulness from you today—only you, breathing comfortably and allowed to be ill.',
+  ritualLabel: 'Pocket the Stolen Sunday',
+  ritualDoneLabel: 'Sunday Secured · Calendar Authority Revoked',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
   3: DOOR_3_GIFT,
   4: DOOR_4_GIFT,
   5: DOOR_5_GIFT,
+  6: DOOR_6_GIFT,
 };
 
-const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [DOOR_1_GIFT, DOOR_2_GIFT, DOOR_3_GIFT, DOOR_4_GIFT, DOOR_5_GIFT];
+const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
+  DOOR_1_GIFT,
+  DOOR_2_GIFT,
+  DOOR_3_GIFT,
+  DOOR_4_GIFT,
+  DOOR_5_GIFT,
+  DOOR_6_GIFT,
+];
 
 interface AdventDoorRecord {
   openedAt: string;
