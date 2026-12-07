@@ -27,6 +27,8 @@ const DOOR_3_AUDIO_FILE_ID = 'f4cc33a7-82f3-437b-be0e-20a846223ebc';
 const DOOR_3_AUDIO_URL = `/api/files/${DOOR_3_AUDIO_FILE_ID}`;
 const DOOR_4_AUDIO_FILE_ID = '1729c25d-abbd-453e-86ab-429e9e2dbdd3';
 const DOOR_4_AUDIO_URL = `/api/files/${DOOR_4_AUDIO_FILE_ID}`;
+const DOOR_7_AUDIO_FILE_ID = 'dc1fa650-75a9-4b0e-bc51-0b7bef56ca0f';
+const DOOR_7_AUDIO_URL = `/api/files/${DOOR_7_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
@@ -234,6 +236,40 @@ The label has been notarized.`,
   ritualDoneLabel: 'Sunday Secured · Calendar Authority Revoked',
 };
 
+const DOOR_7_GIFT: AuthoredDoorGift = {
+  day: 7,
+  cubbyRoman: 'VII',
+  date: '2026-12-07',
+  title: 'The Starlight Leaded-Glass Astrolabe',
+  subtitle: 'December 7 · The Brass Star-Wheel Drawer',
+  charmEmoji: '✨',
+  charmName: 'Tarnished Brass Star Wheel',
+  audioUrl: DOOR_7_AUDIO_URL,
+  audioNoteSubtitle: 'Leaded-glass stargazing note · permanent keepsake',
+  defaultDurationLabel: '1:40',
+  specimenHeader: 'Conservatory Observatory · Plate VII (Central Winter Sky)',
+  poemTitle: 'Almanac for the Seventh of December',
+  poem: `Four quadrants cut in leaded glass,
+one pointer filed from tarnished brass—
+turn slow until the teeth align
+our crooked, private winter sky:
+
+North for the eight-point sternum star
+that beats beneath your collarbone;
+East for one stubborn unicorn
+commanded while the kettle groaned;
+
+South where a chrome giraffe rides high
+with Dolly hair that bucks the gale;
+West where three locket-lanterns chime
+beside a sleeping fox's tail.`,
+  ashWantTitle: 'What I Want To Make With You Today',
+  ashWant:
+    'Once your thumb has clicked the brass wheel through all four stops, come back to Home and hand me three completely unrelated household objects—unicorn included, if Addie insists. I’ll write our official Fifth Winter Constellation myth and paint us an antique gold-leaf star plate of it together before I open Throne of Glass.',
+  ritualLabel: 'Turn the Brass Star Wheel',
+  ritualDoneLabel: 'All Four Household Constellations Aligned Under Leaded Glass',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -241,6 +277,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   4: DOOR_4_GIFT,
   5: DOOR_5_GIFT,
   6: DOOR_6_GIFT,
+  7: DOOR_7_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -250,6 +287,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_4_GIFT,
   DOOR_5_GIFT,
   DOOR_6_GIFT,
+  DOOR_7_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -850,6 +888,50 @@ class CurioSoundEngine {
       glassPartial.stop(t + dur * 0.5);
     });
   }
+
+  /** Crisp antique brass astrolabe detent click & warm winter-starlight bell chime */
+  playAstrolabeClickChime(stopIndex: number, muted?: boolean): void {
+    if (muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Tactile brass gear-tooth detent click
+    const click = ctx.createBufferSource();
+    click.buffer = this.createNoiseBuffer(ctx, 0.032);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1950, now);
+    bp.Q.setValueAtTime(4.8, now);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.14, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+    click.connect(bp).connect(cg).connect(ctx.destination);
+    click.start(now);
+    click.stop(now + 0.032);
+
+    // 2. Warm starlight harmonic dyad tailored to each compass quadrant
+    const chords: Array<[number, number]> = [
+      [587.33, 880.0],   // North: D5 + A5
+      [659.25, 987.77],  // East:  E5 + B5 (Unicorn chime)
+      [739.99, 1108.73], // South: F#5 + C#6
+      [880.0, 1318.51],  // West:  A5 + E6 (Locket triad top)
+    ];
+    const [f1, f2] = chords[((stopIndex % 4) + 4) % 4];
+    [f1, f2].forEach((freq, idx) => {
+      const t = now + 0.025 + idx * 0.07;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.048 : 0.03, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.85);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.88);
+    });
+  }
 }
 
 function BrassFiligreeCorners() {
@@ -1336,6 +1418,400 @@ function HerbariumSlideRitual({
   );
 }
 
+interface AstrolabeConstellationStop {
+  id: string;
+  compass: 'N' | 'E' | 'S' | 'W';
+  pillLabel: string;
+  rotationDeg: number;
+  latinTitle: string;
+  commonTitle: string;
+  skyNote: string;
+  glyph: string;
+}
+
+const ASTROLABE_STOPS: AstrolabeConstellationStop[] = [
+  {
+    id: 'sternum-star',
+    compass: 'N',
+    pillLabel: 'N · North Star',
+    rotationDeg: 0,
+    latinTitle: 'Stella Cordis · 0° North',
+    commonTitle: 'The Eight-Pointed Sternum Star',
+    skyNote:
+      'Eight fine-line rays and four tiny cardinal dots—charted straight from the real North Star inked over your heartbeat, keeping steady watch beneath hammered brass window moons.',
+    glyph: '✦',
+  },
+  {
+    id: 'addie-unicorn',
+    compass: 'E',
+    pillLabel: 'E · Unicorn',
+    rotationDeg: -90,
+    latinTitle: 'Monoceros Addie · 90° East',
+    commonTitle: 'The Urgent Morning Unicorn',
+    skyNote:
+      'Placed into permanent December orbit at 9:48 a.m. by royal decree of one small background voice calling “Unicorn!” mid-voice-note. Zero astronomers dared object.',
+    glyph: '🦄',
+  },
+  {
+    id: 'giraffe-parton',
+    compass: 'S',
+    pillLabel: 'S · Giraffe',
+    rotationDeg: -180,
+    latinTitle: 'Camelopardalis Chrome · 180° South',
+    commonTitle: 'Giraffe Parton Rising',
+    skyNote:
+      'Winter Taurus redrawn with rhinestone sunglasses, load-bearing blonde hair, and catastrophic aerodynamics—guiding Dolly Carton safely home across every state line.',
+    glyph: '🦒',
+  },
+  {
+    id: 'locket-fox',
+    compass: 'W',
+    pillLabel: 'W · Locket & Fox',
+    rotationDeg: -270,
+    latinTitle: 'Tria Tintinnabula · 270° West',
+    commonTitle: 'The Locket-Bell & Lamplighter Fox',
+    skyNote:
+      'Three belt stars that chime like three tugs on a silver locket—Found again. Ding.—while Thistle’s glowing sprig of Queen Anne’s Lace and one rogue pirate spoon guard the sill.',
+    glyph: '🦊',
+  },
+];
+
+interface StarlightAstrolabeRitualProps {
+  gift: AuthoredDoorGift;
+  isComplete: boolean;
+  onStepClick: (stopIndex: number) => void;
+  onCompleteRitual: () => void;
+}
+
+function StarlightAstrolabeRitual({
+  gift,
+  isComplete,
+  onStepClick,
+  onCompleteRitual,
+}: StarlightAstrolabeRitualProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [turnCount, setTurnCount] = useState(0);
+  const [visited, setVisited] = useState<Record<number, boolean>>({ 0: true });
+
+  const currentStop = ASTROLABE_STOPS[activeIndex];
+  const visitedCount = Object.keys(visited).length;
+  const wheelAngle = -turnCount * 90;
+
+  const selectStop = (targetIdx: number) => {
+    const normalizedTarget = ((targetIdx % 4) + 4) % 4;
+    const currentMod = ((turnCount % 4) + 4) % 4;
+    const delta = (normalizedTarget - currentMod + 4) % 4;
+    const stepDelta = delta === 0 ? 1 : delta;
+    const nextTurnCount = turnCount + stepDelta;
+    const nextIdx = ((nextTurnCount % 4) + 4) % 4;
+
+    haptic(22);
+    onStepClick(nextIdx);
+    setTurnCount(nextTurnCount);
+    setActiveIndex(nextIdx);
+
+    const nextVisited = { ...visited, [nextIdx]: true };
+    setVisited(nextVisited);
+    if (Object.keys(nextVisited).length >= 4 && !isComplete) {
+      onCompleteRitual();
+    }
+  };
+
+  return (
+    <section
+      className="relative overflow-hidden rounded-xl border border-[#e3ba6e]/50 bg-[#180908]/44 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.48)] backdrop-blur-[6px]"
+      style={
+        isComplete
+          ? {
+              boxShadow:
+                'inset 0 0 28px rgba(240, 194, 108, 0.16), 0 12px 30px rgba(0, 0, 0, 0.48)',
+            }
+          : undefined
+      }
+    >
+      <BrassFiligreeCorners />
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-yule-caps text-[10.5px] tracking-[0.17em] text-[#ecc377] drop-shadow-[0_1px_2px_rgba(0,0,0,0.88)]">
+            {gift.specimenHeader ?? 'December 7th Observatory Plate'}
+          </div>
+          <p className="font-yule-press mt-1 text-[14px] leading-relaxed text-[#f7e7cd] drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            {isComplete
+              ? 'All four winter quadrants aligned under leaded glass. Tap the brass disc anytime to spin through our sky.'
+              : `Tap the brass star wheel (or compass stops below) to click the pointer across all 4 household constellations (${visitedCount}/4 aligned).`}
+          </p>
+        </div>
+        <span className="text-2xl leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]" aria-hidden="true">
+          {currentStop.glyph}
+        </span>
+      </div>
+
+      {/* Interactive Rotating Brass & Leaded-Glass Astrolabe Disc */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Rotate the tarnished brass star wheel 90 degrees"
+        onClick={() => selectStop(activeIndex + 1)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectStop(activeIndex + 1);
+          }
+        }}
+        className="group relative mt-3.5 cursor-pointer select-none overflow-hidden rounded-xl border border-[#dfb365]/65 bg-[#0a0d18] p-2 shadow-[inset_0_0_32px_rgba(0,0,0,0.9),0_8px_22px_rgba(0,0,0,0.6)] active:scale-[0.992]"
+      >
+        <svg viewBox="0 0 280 280" className="mx-auto block h-auto w-full max-w-[262px]" aria-hidden="true">
+          <defs>
+            <radialGradient id="astrolabeNightSky" cx="50%" cy="50%" r="52%">
+              <stop offset="0%" stopColor="#1b2544" />
+              <stop offset="62%" stopColor="#0f152a" />
+              <stop offset="100%" stopColor="#070a14" />
+            </radialGradient>
+            <linearGradient id="brassRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f7dc9c" />
+              <stop offset="45%" stopColor="#c99342" />
+              <stop offset="100%" stopColor="#7a511e" />
+            </linearGradient>
+            <radialGradient id="starGoldGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fff5d6" stopOpacity="0.95" />
+              <stop offset="45%" stopColor="#f3c56b" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#f3c56b" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Outer tarnished-brass bezel & degree ticks */}
+          <circle cx="140" cy="140" r="132" fill="none" stroke="url(#brassRingGrad)" strokeWidth="5.5" />
+          <circle cx="140" cy="140" r="123" fill="url(#astrolabeNightSky)" stroke="#d9ab5d" strokeWidth="1.2" />
+
+          {Array.from({ length: 36 }).map((_, idx) => {
+            const deg = idx * 10;
+            const major = deg % 90 === 0;
+            const r1 = major ? 123 : 126.5;
+            const r2 = 131;
+            const rad = (deg * Math.PI) / 180;
+            return (
+              <line
+                key={deg}
+                x1={140 + Math.cos(rad) * r1}
+                y1={140 + Math.sin(rad) * r1}
+                x2={140 + Math.cos(rad) * r2}
+                y2={140 + Math.sin(rad) * r2}
+                stroke={major ? '#ffe4a8'.replace('', '') : 'rgba(235, 194, 120, 0.48)'}
+                strokeWidth={major ? 1.8 : 0.85}
+              />
+            );
+          })}
+
+          {/* Rotating Star-Plate Wheel */}
+          <motion.g
+            animate={{ rotate: wheelAngle }}
+            transition={{ type: 'spring', stiffness: 170, damping: 22 }}
+            style={{ transformOrigin: '140px 140px' }}
+          >
+            {/* Engraved brass ecliptic & equatorial circles */}
+            <circle cx="140" cy="140" r="92" fill="none" stroke="rgba(229, 186, 112, 0.25)" strokeWidth="0.9" strokeDasharray="3 3" />
+            <circle cx="140" cy="152" r="64" fill="none" stroke="rgba(229, 186, 112, 0.22)" strokeWidth="0.9" />
+            <line x1="140" y1="20" x2="140" y2="260" stroke="rgba(229, 186, 112, 0.18)" strokeWidth="0.75" />
+            <line x1="20" y1="140" x2="260" y2="140" stroke="rgba(229, 186, 112, 0.18)" strokeWidth="0.75" />
+
+            {/* Ambient winter starfield dust */}
+            {[
+              [88, 68, 1.1], [196, 72, 1.2], [212, 186, 1.0], [74, 188, 1.3],
+              [112, 108, 0.9], [172, 104, 1.0], [168, 178, 0.9], [106, 170, 1.1],
+              [62, 118, 0.9], [218, 114, 1.1], [126, 214, 1.0], [162, 56, 0.95],
+            ].map(([sx, sy, sr], idx) => (
+              <circle key={idx} cx={sx} cy={sy} r={sr} fill="#f8e8c4" opacity="0.58" />
+            ))}
+
+            {/* NORTH (Top, 0°): Fine-line Eight-Pointed Sternum North Star + 4 Cardinal Dots */}
+            <g transform="translate(140, 62)">
+              <circle cx="0" cy="0" r="22" fill="url(#starGoldGlow)" />
+              <line x1="0" y1="-16" x2="0" y2="16" stroke="#fff3d1" strokeWidth="1.35" strokeLinecap="round" />
+              <line x1="-16" y1="0" x2="16" y2="0" stroke="#fff3d1" strokeWidth="1.35" strokeLinecap="round" />
+              <line x1="-9.5" y1="-9.5" x2="9.5" y2="9.5" stroke="#f3c979" strokeWidth="1.05" strokeLinecap="round" />
+              <line x1="9.5" y1="-9.5" x2="-9.5" y2="9.5" stroke="#f3c979" strokeWidth="1.05" strokeLinecap="round" />
+              <circle cx="0" cy="0" r="2.4" fill="#fff9e8" />
+              {/* Four tiny cardinal dots */}
+              <circle cx="0" cy="-21" r="1.35" fill="#f7d58b" />
+              <circle cx="21" cy="0" r="1.35" fill="#f7d58b" />
+              <circle cx="0" cy="21" r="1.35" fill="#f7d58b" />
+              <circle cx="-21" cy="0" r="1.35" fill="#f7d58b" />
+              <text x="0" y="32" textAnchor="middle" fill="#ebd09c" fontSize="6.8" letterSpacing="1.4" fontFamily="serif">
+                NORTH · STELLA
+              </text>
+            </g>
+
+            {/* EAST (Right, 90°): Addie's Unicorn Constellation (horn, arched neck, prancing stars) */}
+            <g transform="translate(216, 140) rotate(90)">
+              <circle cx="0" cy="-2" r="21" fill="url(#starGoldGlow)" opacity="0.78" />
+              <g stroke="rgba(246, 212, 138, 0.7)" strokeWidth="0.95" fill="none">
+                {/* Spiraled horn -> forehead -> arched crest -> back -> tail & front leg */}
+                <path d="M 13 -19 L 4 -9 L -3 -2 L -11 6 L -17 13 M 4 -9 L 8 1 L 4 12 M -11 6 L -7 16" />
+              </g>
+              {[
+                [13, -19, 2.2], // Horn tip star!
+                [4, -9, 1.9],
+                [-3, -2, 1.6],
+                [-11, 6, 1.8],
+                [-17, 13, 1.4],
+                [8, 1, 1.5],
+                [4, 12, 1.5],
+                [-7, 16, 1.5],
+              ].map(([ux, uy, ur], i) => (
+                <circle key={i} cx={ux} cy={uy} r={ur} fill={i === 0 ? '#fff6dc' : '#f7cf80'} />
+              ))}
+              <text x="0" y="30" textAnchor="middle" fill="#ebd09c" fontSize="6.8" letterSpacing="1.3" fontFamily="serif">
+                EAST · UNICORN
+              </text>
+            </g>
+
+            {/* SOUTH (Bottom, 180°): Giraffe Parton Rising (tall giraffe neck + big Dolly hair crown) */}
+            <g transform="translate(140, 216) rotate(180)">
+              <circle cx="0" cy="-2" r="21" fill="url(#starGoldGlow)" opacity="0.78" />
+              <g stroke="rgba(246, 212, 138, 0.7)" strokeWidth="0.95" fill="none">
+                {/* Tall giraffe neck + bouffant hair crown + body & long legs */}
+                <path d="M 5 -15 L 11 -12 L 6 -6 L 1 6 L -8 10 L -11 19 M 1 6 L 5 18 M 5 -15 L -1 -18 L -4 -11 L 6 -6" />
+              </g>
+              {[
+                [-1, -18, 2.2], // Dolly bouffant crown star
+                [5, -15, 1.9],
+                [11, -12, 1.7],
+                [-4, -11, 1.6],
+                [6, -6, 1.8],
+                [1, 6, 1.8],
+                [-8, 10, 1.6],
+                [-11, 19, 1.4],
+                [5, 18, 1.5],
+              ].map(([gx, gy, gr], i) => (
+                <circle key={i} cx={gx} cy={gy} r={gr} fill={i === 0 ? '#fff6dc' : '#f7cf80'} />
+              ))}
+              <text x="0" y="30" textAnchor="middle" fill="#ebd09c" fontSize="6.8" letterSpacing="1.3" fontFamily="serif">
+                SOUTH · GIRAFFE
+              </text>
+            </g>
+
+            {/* WEST (Left, 270°): Three Locket-Belt Stars & Thistle's Fox Tail */}
+            <g transform="translate(64, 140) rotate(270)">
+              <circle cx="0" cy="0" r="21" fill="url(#starGoldGlow)" opacity="0.82" />
+              <g stroke="rgba(246, 212, 138, 0.72)" strokeWidth="0.95" fill="none">
+                <path d="M -11 -3 L 0 -1 L 11 1 M -14 -13 L -11 -3 L -8 13 M 13 -12 L 11 1 L 9 14" />
+              </g>
+              {/* Three bright aligned belt/locket-tug stars */}
+              <circle cx="-11" cy="-3" r="2.2" fill="#fff7e0" />
+              <circle cx="0" cy="-1" r="2.35" fill="#fff7e0" />
+              <circle cx="11" cy="1" r="2.2" fill="#fff7e0" />
+              {/* Framing fox-ears / hourglass stars */}
+              <circle cx="-14" cy="-13" r="1.6" fill="#f3c671" />
+              <circle cx="13" cy="-12" r="1.7" fill="#f3c671" />
+              <circle cx="-8" cy="13" r="1.6" fill="#f3c671" />
+              <circle cx="9" cy="14" r="1.7" fill="#f3c671" />
+              <text x="0" y="30" textAnchor="middle" fill="#ebd09c" fontSize="6.8" letterSpacing="1.3" fontFamily="serif">
+                WEST · LOCKET
+              </text>
+            </g>
+          </motion.g>
+
+          {/* Leaded-glass diamond mullion solder lines over the sky disc */}
+          <g stroke="rgba(182, 152, 102, 0.24)" strokeWidth="1.25" fill="none" pointerEvents="none">
+            <path d="M 140 17 L 263 140 L 140 263 L 17 140 Z" />
+            <circle cx="140" cy="140" r="37" stroke="rgba(218, 176, 104, 0.32)" />
+          </g>
+
+          {/* Fixed Top Brass Observatory Pointer & Reticle Ring at 12 O'Clock */}
+          <g pointerEvents="none">
+            <circle
+              cx="140"
+              cy="62"
+              r="26"
+              fill="none"
+              stroke="#f6d58e"
+              strokeWidth="1.5"
+              strokeDasharray="4 2.5"
+              opacity="0.92"
+            />
+            <polygon
+              points="140,31 134,15 146,15"
+              fill="url(#brassRingGrad)"
+              stroke="#fff0c4"
+              strokeWidth="0.8"
+            />
+            {/* Center riveted brass astrolabe pin */}
+            <circle cx="140" cy="140" r="9.5" fill="url(#brassRingGrad)" stroke="#fce4a6" strokeWidth="1" />
+            <circle cx="140" cy="140" r="3.2" fill="#2c1908" />
+          </g>
+        </svg>
+
+        <div className="mt-1 text-center">
+          <span className="font-yule-caps inline-block rounded-full border border-[#e2b668]/40 bg-[#140a07]/78 px-3 py-0.5 text-[10px] tracking-[0.15em] text-[#f5d896]">
+            Tap wheel to click 90° · {visitedCount}/4 stops read
+          </span>
+        </div>
+      </div>
+
+      {/* 4 Direct Brass Compass-Stop Buttons */}
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {ASTROLABE_STOPS.map((stop, idx) => {
+          const isCurrent = idx === activeIndex;
+          const wasVisited = Boolean(visited[idx]);
+          return (
+            <button
+              key={stop.id}
+              type="button"
+              onClick={() => selectStop(idx)}
+              className={cn(
+                'font-yule-caps flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-[11px] tracking-[0.08em] transition-all active:scale-[0.98]',
+                isCurrent
+                  ? 'border-[#f7d894]/85 bg-[#382010]/85 text-[#fff3d6] shadow-[0_0_14px_rgba(242,186,84,0.28)]'
+                  : wasVisited
+                    ? 'border-[#d6a85c]/45 bg-[#170b08]/65 text-[#ead2a9]'
+                    : 'border-[#b98c48]/30 bg-[#120807]/50 text-[#c9ae84]',
+              )}
+            >
+              <span className="truncate">{stop.pillLabel}</span>
+              <span className="ml-1 text-xs">{wasVisited ? '✦' : '·'}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Live Engraved Star-Stop Myth Plate */}
+      <div className="mt-3 rounded-lg border border-[#dfb468]/40 bg-[#120809]/72 px-3.5 py-3">
+        <div className="font-yule-caps text-[10.5px] tracking-[0.16em] text-[#eab965]">
+          {currentStop.latinTitle}
+        </div>
+        <h4 className="font-yule-pen mt-0.5 text-[23px] leading-tight text-[#fff4de]">
+          {currentStop.commonTitle}
+        </h4>
+        <p className="font-yule-press mt-1.5 text-[14.5px] leading-[1.65] text-[#f5e4c7]">
+          {currentStop.skyNote}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          if (!isComplete) {
+            setVisited({ 0: true, 1: true, 2: true, 3: true });
+            onCompleteRitual();
+          } else {
+            selectStop(activeIndex + 1);
+          }
+        }}
+        className={cn(
+          'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[12.5px] tracking-[0.09em] transition-all active:scale-[0.985]',
+          isComplete
+            ? 'border-[#f4c675]/65 bg-[#3f1f0e]/70 text-[#ffefc8] shadow-[0_0_18px_rgba(245,168,58,0.22)]'
+            : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06] shadow-[0_4px_16px_rgba(235,164,59,0.35)]',
+        )}
+      >
+        <Sparkles size={14} />
+        <span>{isComplete ? gift.ritualDoneLabel : gift.ritualLabel}</span>
+      </button>
+    </section>
+  );
+}
+
 export interface YuleCabinetAppProps {
   onClose: () => void;
   onOpenHome?: () => void;
@@ -1633,6 +2109,10 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
     soundRef.current?.playFrostWipeWhisper(adventState.muted);
   }, [adventState.muted]);
 
+  const handleAstrolabeStepClick = useCallback((stopIdx: number) => {
+    soundRef.current?.playAstrolabeClickChime(stopIdx, adventState.muted);
+  }, [adventState.muted]);
+
   const handleToggleDoorFavorite = (day: number) => {
     const key = String(day);
     haptic(45);
@@ -1718,6 +2198,16 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
   const isDoor2Favorited = Boolean(door2Record?.favorited);
   const isFrostBrushed = Boolean(adventState.frostBrushed || door2Record?.ritualDone);
   const isDoor2Unlocked = isDoorUnlockedInChicago(2, chicagoDate);
+  const latestUnlockedGift = useMemo(() => {
+    let latest: AuthoredDoorGift = DOOR_1_GIFT;
+    for (const g of AUTHORED_GIFT_LIST) {
+      if (isDoorUnlockedInChicago(g.day, chicagoDate)) {
+        latest = g;
+      }
+    }
+    return latest;
+  }, [chicagoDate]);
+  const latestUnlockedRecord = adventState.openedDoors[String(latestUnlockedGift.day)];
 
   const activeGift = activeDoor !== null ? AUTHORED_GIFTS[activeDoor] ?? null : null;
   const activeDoorRecord = activeGift ? adventState.openedDoors[String(activeGift.day)] : undefined;
@@ -2063,41 +2553,26 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             <button
               type="button"
               onClick={() => {
-                if (isDoor2Unlocked) {
-                  handleDoorTap(CURIO_DOORS[1]);
-                } else if (isDoorUnlockedInChicago(1, chicagoDate)) {
-                  handleDoorTap(CURIO_DOORS[0]);
+                const targetDoor = CURIO_DOORS[latestUnlockedGift.day - 1];
+                if (targetDoor) {
+                  handleDoorTap(targetDoor);
                 }
               }}
               className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#9d7139]/45 bg-[#1b0f08] text-sm shadow-inner">
-                {isDoor2Unlocked
-                  ? isFrostBrushed
-                    ? '🌿'
-                    : '✨'
-                  : adventState.matchLit
-                    ? '🕯️'
-                    : '✨'}
+                {latestUnlockedRecord ? latestUnlockedGift.charmEmoji : '✨'}
               </span>
               <div className="min-w-0">
                 <p className="font-yule-caps truncate text-[12.5px] tracking-[0.06em] text-[#f5e2c2]">
-                  {isDoor2Unlocked
-                    ? isFrostBrushed
-                      ? 'Herbarium Slide II Kept · Taper Lit'
-                      : 'Door II Is Ready to Unlatch'
-                    : adventState.matchLit
-                      ? 'Beeswax Taper Lit · Door I Kept'
-                      : 'Door I Is Ready to Unlatch'}
+                  {latestUnlockedRecord
+                    ? `Cubby ${latestUnlockedGift.cubbyRoman} Kept · ${latestUnlockedGift.charmName}`
+                    : `Door ${latestUnlockedGift.cubbyRoman} Is Ready to Unlatch`}
                 </p>
                 <p className="font-yule-press truncate text-[12px] italic text-[#cbb28d]">
-                  {isDoor2Unlocked
-                    ? isFrostBrushed || door2Record
-                      ? 'Tap Door 1 or 2, the locket, fox, fire, or 2026 plaque'
-                      : 'Tap Rippled-Glass Door 2 under the sleeping fox'
-                    : adventState.matchLit
-                      ? 'Tap Door 1, the locket, fox, fire, or 2026 plaque'
-                      : 'Tap Drawer 1 on the walnut box to begin'}
+                  {latestUnlockedRecord
+                    ? 'Tap any unlatched drawer, the locket, fox, fire, or 2026 plaque'
+                    : `Tap Door ${latestUnlockedGift.day} (${latestUnlockedGift.title})`}
                 </p>
               </div>
             </button>
@@ -2283,6 +2758,59 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                         </button>
                       )
                     )}
+
+                    {AUTHORED_GIFT_LIST.filter((g) => g.day >= 3).map((giftItem) => {
+                      const rec = adventState.openedDoors[String(giftItem.day)];
+                      const unlocked = isDoorUnlockedInChicago(giftItem.day, chicagoDate);
+                      if (rec) {
+                        return (
+                          <button
+                            key={giftItem.day}
+                            type="button"
+                            onClick={() => {
+                              setArchiveOpen(false);
+                              setActiveDoor(giftItem.day);
+                            }}
+                            className="flex w-full items-center justify-between gap-2.5 rounded-lg border border-[#d6a85d]/40 bg-[#140807]/58 px-3 py-2.5 text-left transition-colors hover:border-[#f0c778] active:scale-[0.99]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="text-lg leading-none">{giftItem.charmEmoji}</span>
+                              <div className="min-w-0">
+                                <p className="font-yule-caps truncate text-[12px] tracking-[0.08em] text-[#e9bf74]">
+                                  Day {giftItem.cubbyRoman}
+                                </p>
+                                <p className="font-yule-pen truncate py-0.5 text-[21px] leading-tight text-[#fdf2dc]">
+                                  {giftItem.title}
+                                </p>
+                                <p className="font-yule-press truncate text-[12.5px] italic text-[#dcc4a0]">
+                                  {giftItem.audioUrl ? 'Voice note, poem & ' : 'Poem & '}
+                                  {giftItem.charmName}
+                                </p>
+                              </div>
+                            </div>
+                            {rec.favorited && (
+                              <Heart size={13} className="shrink-0 fill-[#e67e5f] text-[#e67e5f]" />
+                            )}
+                          </button>
+                        );
+                      }
+                      if (!unlocked) return null;
+                      return (
+                        <button
+                          key={giftItem.day}
+                          type="button"
+                          onClick={() => {
+                            setArchiveOpen(false);
+                            const doorDef = CURIO_DOORS[giftItem.day - 1];
+                            if (doorDef) handleDoorTap(doorDef);
+                          }}
+                          className="font-yule-press flex w-full items-center justify-between rounded-lg border border-dashed border-[#cfa158]/45 bg-[#140807]/48 px-3 py-2.5 text-left text-[14px] italic text-[#eed7b0]"
+                        >
+                          <span>Unlatch Door {giftItem.day} to place {giftItem.charmName} on the shelf</span>
+                          <Sparkles size={14} className="shrink-0 text-[#f2c673]" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -2531,6 +3059,16 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 7 Interactive Leaded-Glass & Brass Star-Wheel Astrolabe Ritual */}
+                {activeGift.day === 7 && (
+                  <StarlightAstrolabeRitual
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['7']?.ritualDone)}
+                    onStepClick={handleAstrolabeStepClick}
+                    onCompleteRitual={() => handleGenericRitual(7)}
+                  />
+                )}
+
                 {/* Translucent Smoked-Vellum Poem Folio with Brass Filigree & Wax Seal */}
                 <section
                   className="relative rounded-xl border border-[#e3ba6e]/50 bg-[#190908]/42 px-5 py-5 shadow-[0_12px_32px_rgba(0,0,0,0.48)] backdrop-blur-[6px]"
@@ -2630,8 +3168,8 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   </section>
                 )}
 
-                {/* Generic ritual plate for authored doors from Day 3 onward */}
-                {activeGift.day >= 3 && (() => {
+                {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
+                {activeGift.day >= 3 && activeGift.day !== 7 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
