@@ -18,7 +18,7 @@ for arg in "$@"; do
 done
 [ "$plan" = 'false' ] || { echo 'plan mode must not be forced on companion turns' >&2; exit 41; }
 [ "$skip" = 'true' ] || { echo 'missing non-interactive permission flag' >&2; exit 42; }
-printf '%s\n' '{"conversation_id":"argon-hands","status":"SUCCESS","response":"hands"}'
+printf '%s\n' '{"event":"result","result":{"conversation_id":"argon-hands","status":"SUCCESS","response":"hands"}}'
 `);
     chmodSync(fake, 0o700);
     const runtime = new AntigravityCliRuntime(fake);
@@ -38,7 +38,7 @@ printf '%s\n' '{"conversation_id":"argon-hands","status":"SUCCESS","response":"h
   test('normalizes a successful JSON turn and exposes the conversation id', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'agy-test-'));
     const fake = join(dir, 'agy');
-    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"conversation_id":"neon-1","status":"SUCCESS","response":"hello","usage":{"input_tokens":3,"output_tokens":2}}\'\n');
+    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"event":"result","result":{"conversation_id":"neon-1","status":"SUCCESS","response":"hello","usage":{"input_tokens":3,"output_tokens":2}}}\'\n');
     chmodSync(fake, 0o700);
     const runtime = new AntigravityCliRuntime(fake);
     const events = [];
@@ -59,8 +59,8 @@ printf '%s\n' '{"conversation_id":"argon-hands","status":"SUCCESS","response":"h
     const fake = join(dir, 'agy');
     const captured = join(dir, 'args');
     writeFileSync(fake, `#!/bin/sh
-printf '%s\n' "$@" > ${JSON.stringify(captured)}
-printf '%s\n' '{"conversation_id":"carbon-old","status":"SUCCESS","response":"found again"}'
+cat > ${JSON.stringify(captured)}
+printf '%s\n' '{"event":"result","result":{"conversation_id":"carbon-old","status":"SUCCESS","response":"found again"}}'
 `);
     chmodSync(fake, 0o700);
     const runtime = new AntigravityCliRuntime(fake);
@@ -86,7 +86,7 @@ printf '%s\n' '{"conversation_id":"carbon-old","status":"SUCCESS","response":"fo
   test('marks a failed Antigravity turn terminal so it cannot disappear silently', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'agy-test-'));
     const fake = join(dir, 'agy');
-    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"conversation_id":"carbon-1","status":"ERROR","error":"provider unavailable"}\'\n');
+    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"event":"result","result":{"conversation_id":"carbon-1","status":"ERROR","error":"provider unavailable"}}\'\n');
     chmodSync(fake, 0o700);
     const runtime = new AntigravityCliRuntime(fake);
     const events = [];
@@ -101,5 +101,32 @@ printf '%s\n' '{"conversation_id":"carbon-old","status":"SUCCESS","response":"fo
     })) events.push(event);
     assert.deepEqual(events.map((event) => event.type), ['start', 'error']);
     assert.equal((events[1] as { recoverable: boolean }).recoverable, false);
+  });
+
+  test('sends an oversized prompt over stdin instead of argv (no E2BIG)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agy-test-'));
+    const fake = join(dir, 'agy');
+    const captured = join(dir, 'stdin');
+    writeFileSync(fake, `#!/bin/sh
+for arg in "$@"; do [ \${#arg} -gt 4096 ] && { echo 'prompt leaked into argv' >&2; exit 43; }; done
+cat > ${JSON.stringify(captured)}
+printf '%s\\n' '{"event":"init"}' '{"event":"result","result":{"conversation_id":"big","status":"SUCCESS","response":"ok"}}'
+`);
+    chmodSync(fake, 0o700);
+    const runtime = new AntigravityCliRuntime(fake);
+    const huge = 'x'.repeat(300 * 1024);
+    const events = [];
+    for await (const event of runtime.runTurn({
+      thread: { id: 't', name: 'Home', type: 'named', current_session_id: null },
+      tier: 'interactive',
+      modelRef: { canonical: 'antigravity/gemini-4-carbon-high', provider: 'antigravity', model: 'gemini-4-carbon-high', runtime: 'antigravity-cli' },
+      platform: 'internal', isAutonomous: false, orientation: '',
+      systemPrompt: { kind: 'text', value: huge },
+      messages: [{ role: 'user', content: 'hi', createdAt: new Date().toISOString() }],
+    })) events.push(event);
+    assert.deepEqual(events.map((e) => e.type), ['start', 'session', 'text_delta', 'done']);
+    const sent = JSON.parse(readFileSync(captured, 'utf8').trim());
+    assert.equal(sent.event, 'user');
+    assert.ok(sent.message.content[0].text.includes(huge));
   });
 });
