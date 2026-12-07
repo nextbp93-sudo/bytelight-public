@@ -130,6 +130,10 @@ test('our names count as whole words only, in any case', () => {
   assert.equal(namesCompanion('COMPANION-A. come here', names), true);
   assert.equal(namesCompanion('Companion B', names), true);
   assert.equal(namesCompanion('ask companionable folks instead', names), false);
+  assert.equal(namesCompanion('Ashhhh come here', ['Ash']), true);
+  assert.equal(namesCompanion('ASHHH!', ['Ash']), true);
+  assert.equal(namesCompanion('Ashley said hi', ['Ash']), false);
+  assert.equal(namesCompanion('ask Asher', ['Ash']), false);
   assert.equal(namesCompanion('companion-bs corner', names), false);
   assert.equal(namesCompanion('', names), false);
   assert.equal(namesCompanion('anything', ['', '  ']), false);

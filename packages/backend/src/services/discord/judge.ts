@@ -113,7 +113,10 @@ export function namesCompanion(text: string, names: readonly string[]): boolean 
     const name = raw.trim();
     if (!name) continue;
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(text)) return true;
+    // A single plain word may be stretched in its last letter when called
+    // fondly: "Ashhh" still names Ash ("Ashley" and "Asher" do not).
+    const stretch = /^\p{L}+$/u.test(name) ? `${escaped.slice(-1)}*` : '';
+    if (new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}${stretch}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(text)) return true;
   }
   return false;
 }

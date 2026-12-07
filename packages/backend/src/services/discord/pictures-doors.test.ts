@@ -164,6 +164,15 @@ describe('the turn: its own pictures, then the room\'s', () => {
     assert.match(set.lines[1], /^\[1 picture from the room's recent messages .*: 2\. friend: later\.png\.\]$/);
   });
 
+  it('a pasted gif link whose embed arrived after the message is seen from the fresh copy', async () => {
+    const url = 'https://media.discordapp.net/attachments/1/2/dance.gif';
+    const early = fakeMessage({ id: 'gif', content: 'https://cdn.discordapp.com/attachments/1/2/dance.gif', at: t0 });
+    const fresh = fakeMessage({ id: 'gif', content: early.content, at: t0, embeds: [{ type: 'image', thumbnail: { url, proxy_url: url } }] });
+    const set = await collectTurnPictures({ messages: [early], history: [fresh], anchorMs: t0, fetchImpl: okFetch });
+    assert.equal(set.images.length, 1);
+    assert.match(set.lines[0], /^\[1 picture from Discord sent to you/);
+  });
+
   it('a room picture from before our last reply is not sent again', async () => {
     const turn = fakeMessage({ id: 'turn', content: 'hi', at: t0 });
     const history = [photo('seen', 'seen.png', t0 - 60_000, { authorId: '7' }), turn];

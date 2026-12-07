@@ -552,7 +552,18 @@ export interface TurnPictureSet {
  * Both open at the same time. The lines count only what is actually sent.
  */
 export async function collectTurnPictures(input: TurnPictureInput): Promise<TurnPictureSet> {
-  const ownRefs = input.messages.flatMap((m) => picturesOfMessage(m));
+  // A link pasted on its own (a Discord CDN gif, an image URL) gets its embed
+  // a moment AFTER the message is created, so the batch's copy can have no
+  // picture while the freshly fetched history copy of the same message does.
+  // Prefer whichever copy actually carries pictures.
+  const freshById = new Map<string, PictureMessage>();
+  for (const h of input.history ?? []) if (typeof h.id === 'string') freshById.set(h.id, h);
+  const ownRefs = input.messages.flatMap((m) => {
+    const refs = picturesOfMessage(m);
+    if (refs.length > 0 || typeof m.id !== 'string') return refs;
+    const fresh = freshById.get(m.id);
+    return fresh ? picturesOfMessage(fresh) : refs;
+  });
   const reserved = Math.max(0, input.reserved ?? 0);
   const ownMax = MAX_IMAGES_PER_TURN;
   const roomBudget = Math.max(0, Math.min(MAX_ROOM_PICTURES, MAX_IMAGES_PER_TURN - Math.min(ownRefs.length, ownMax) - reserved));
