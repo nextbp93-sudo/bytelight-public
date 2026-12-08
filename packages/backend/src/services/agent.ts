@@ -72,6 +72,7 @@ import { sidecarProviderFor } from './agent/sidecar.js';
 // (thread > companion > system > config) — tag wiring template
 // stable-pre-rollback-2026-06-20 agent.ts:20/651.
 import { resolveModelForTurn } from './agent/model-resolution.js';
+import { availableWakeEngines, isProviderExhausted, isQuotaError, markProviderExhausted, type WakeEngine } from './agent/wake-failover.js';
 import { DEFAULT_LOCAL_BRAIN_ID, getLocalBrainId, isLocalBrain } from './local-brain.js';
 import { buildAgentTurnInput } from './agent/turn-input.js';
 import { attachImagesToLatestUserMessage } from './agent/attachment-images.js';
@@ -1099,7 +1100,27 @@ export class AgentService {
     }
     return queryQueue.enqueue(PRIORITIES.autonomous, async () => {
       const lane = ownerId ? this.wakeLaneFor(ownerId) : null;
-      return this._processQuery(threadId, prompt, true, undefined, lane ? { lane: { companionId: lane } } : undefined);
+      const laneOpts = lane ? { lane: { companionId: lane } } : undefined;
+      // Wake failover (Jaclyn, 2026-12-08): GPT → Claude → Neon. Skip any
+      // engine already known to be out of quota; on a fresh quota wall,
+      // retry silently on the next one. The last engine tried surfaces its
+      // error normally so a fully spent chain is never invisible.
+      const engines = availableWakeEngines();
+      if (engines.length === 0) {
+        console.warn('[WakeFailover] every wake engine is spent — using the configured autonomous model');
+        return this._processQuery(threadId, prompt, true, undefined, laneOpts);
+      }
+      for (let i = 0; i < engines.length; i++) {
+        const engine = engines[i];
+        const reply = await this._processQuery(threadId, prompt, true, undefined, {
+          ...(laneOpts ?? {}),
+          wakeEngine: engine,
+          quotaFailover: i < engines.length - 1,
+        });
+        if (!isProviderExhausted(engine.provider)) return reply;
+        console.warn(`[WakeFailover] ${engine.provider}/${engine.model} out of quota — trying the next engine`);
+      }
+      return '';
     }, AUTONOMOUS_QUEUE_TIMEOUT_MS);
   }
 
@@ -1143,6 +1164,12 @@ export class AgentService {
      *  in its prompt (the codexHistoryBeforeTurn freeze). */
     lane?: { companionId: string; historyBefore?: string };
     audience?: TurnAudience;
+    /** Wake failover: run this autonomous turn on this engine instead of the
+     *  configured autonomous model. */
+    wakeEngine?: WakeEngine;
+    /** Wake failover: a quota error ends the turn silently (another engine
+     *  will be tried) instead of persisting a ⚠ message. */
+    quotaFailover?: boolean;
     passLeavesNothing?: boolean;
   }, _retryWithoutResume = false): Promise<string> {
     ensureInit();
@@ -1256,11 +1283,20 @@ export class AgentService {
     // with zero applicable rows the resolved model is byte-identical to
     // the pre-5a getConfiguredModel output (parity-pinned by
     // agent.model-resolution-parity.test.ts).
-    const { tierConfig, model, modelRef: modelRefForTurn, tier } = resolveModelForTurn({
+    const resolvedForTurn = resolveModelForTurn({
       isAutonomous,
       threadId,
       ...(laneCompanionId ? { companionId: laneCompanionId } : {}),
     });
+    const wakeEngine = isAutonomous ? platformOpts?.wakeEngine : undefined;
+    const tierConfig = wakeEngine
+      ? { ...resolvedForTurn.tierConfig, provider: wakeEngine.provider, model: wakeEngine.model, effort: wakeEngine.effort }
+      : resolvedForTurn.tierConfig;
+    const model = tierConfig.model;
+    const modelRefForTurn = wakeEngine
+      ? normalizeModelRef(`${wakeEngine.provider}/${wakeEngine.model}`)
+      : resolvedForTurn.modelRef;
+    const tier = resolvedForTurn.tier;
     // A companion's own lane rides Claude CLI: the SDK lane resumes one
     // session per thread and cannot hold two heads in it (sdk maps to the warm
     // CLI lane for the room).
@@ -1938,6 +1974,13 @@ export class AgentService {
               // (resetSafetyTimer) remains the backstop if a runtime ever
               // hangs instead of terminating.
               console.error(`[Agent] Runtime error (recoverable=${event.recoverable}): ${event.message}`);
+              if (isAutonomous && isQuotaError(event.message)) {
+                markProviderExhausted(tierConfig.provider, event.message);
+                if (platformOpts?.quotaFailover && !fullResponse.trim()) {
+                  endedSilently = true;
+                  break;
+                }
+              }
               if (!event.recoverable) {
                 // Mirror the auth_required degrade shape so finalization
                 // persists this as the companion/system message the same way.
@@ -2262,7 +2305,14 @@ export class AgentService {
         return this._processQuery(threadId, content, isAutonomous, threadMeta, platformOpts, true);
       }
 
-      fullResponse = fullResponse || `[Agent error: ${errMsg}]`;
+      if (isAutonomous && isQuotaError(errMsg)) {
+        markProviderExhausted(tierConfig.provider, errMsg);
+      }
+      if (isAutonomous && platformOpts?.quotaFailover && isQuotaError(errMsg) && !fullResponse.trim()) {
+        endedSilently = true;
+      } else {
+        fullResponse = fullResponse || `[Agent error: ${errMsg}]`;
+      }
     } finally {
       // Reconnect catch-up: turn is over (or retrying) — stop replaying it.
       // Runs before the stream_end broadcast below; a socket connecting in
