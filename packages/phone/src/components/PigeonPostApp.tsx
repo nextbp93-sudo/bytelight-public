@@ -22,8 +22,8 @@ const POSTSCRIPT_KEY = 'bytelight.pigeon.postscript';
 type BirdCard = { id: string; name: string; traits: PigeonTraits };
 type MyBird = BirdCard & { state: 'home' | 'flying-out' | 'visiting' | 'flying-home'; with: string | null; dueAt: number | null; portrait: string | null; painting: boolean; paintFailed: boolean; canPaint: boolean };
 type Taste = { days: number; verdict: 'loved' | 'fine' | 'hated'; line: string };
-type Guest = { letterId: string; from: string; bird: BirdCard; portrait: string | null; body: string; signer: string; arrivedAt: number; read: boolean; trinket: string | null; picture?: boolean; shown?: boolean };
-type InboxItem = { id: string; kind: 'letter' | 'reply'; from: string; body: string; signer: string; arrivedAt: number; snack: string | null; taste: Taste | null; trinket: string | null; birdName: string; picture?: boolean; shown?: boolean };
+type Guest = { letterId: string; from: string; bird: BirdCard; portrait: string | null; body: string; signer: string; arrivedAt: number; read: boolean; trinket: string | null; picture?: boolean; shown?: boolean; turnedAway?: string[] };
+type InboxItem = { id: string; kind: 'letter' | 'reply'; from: string; body: string; signer: string; arrivedAt: number; snack: string | null; taste: Taste | null; trinket: string | null; birdName: string; picture?: boolean; shown?: boolean; turnedAway?: string[] };
 type SentItem = { id: string; kind: 'letter' | 'reply'; to: string; body: string; sentAt: number; arrivesAt: number; snack: string | null; taste: Taste | null; picture?: boolean };
 export type PigeonState = {
   canPostscript?: boolean; canShow?: boolean; canPicture?: boolean; notice?: string;
@@ -107,7 +107,6 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
   const field = cn('w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none', colors.panelBorder, colors.textMain);
   const button = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50';
   const primary = { background: colors.accent, color: 'var(--bytelight-on-accent)' } as const;
-  const Section = ({ title, children }: { title: string; children: ReactNode }) => <section className="space-y-2"><h3 className={cn('text-[11px] font-semibold uppercase tracking-widest', colors.textMuted)}>{title}</h3>{children}</section>;
 
   let body: ReactNode = <p className={cn('p-6 text-sm', colors.textMuted)}>Climbing up to the loft…</p>;
   if (state && !state.loft.ready) body = <LoftSetup card={card} field={field} button={button} primary={primary} muted={colors.textMuted} busy={busy} onSave={(name, url) => run(() => pigeon('/loft', post({ name, url }, 'PUT')))} />;
@@ -121,16 +120,16 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
     <div className="space-y-5 p-4">
       {tab === 'Loft' && <>
         <LoftScene name={state.loft.name} home={state.birds.filter((b) => b.state === 'home').length} away={state.birds.length - state.birds.filter((b) => b.state === 'home').length} guests={state.guests.length} />
-        {state.incoming.length > 0 && <Section title="In the air">
+        {state.incoming.length > 0 && <Section muted={colors.textMuted} title="In the air">
           {state.incoming.map((f, i) => <div key={i} className={cn(card, 'text-sm')}>Something is flying toward you from <strong>{f.from}</strong>. It lands {until(f.arrivesAt)}.</div>)}
         </Section>}
-        {state.guests.length > 0 && <Section title={`Pecking at ${state.loft.name}`}>
+        {state.guests.length > 0 && <Section muted={colors.textMuted} title={`Pecking at ${state.loft.name}`}>
           {state.guests.map((g) => <GuestCard key={g.letterId} guest={g} card={card} field={field} button={button} primary={primary} muted={colors.textMuted} busy={busy}
             onRead={() => { if (!g.read) void pigeon(`/letters/${g.letterId}/read`, post({})).then(setState).catch(() => {}); }}
             canShow={!!state.canShow} canPostscript={!!state.canPostscript} canPicture={!!state.canPicture} onShow={() => show(g.letterId)}
             onSendHome={(snack, reply, extras) => run(() => pigeon(`/guests/${g.letterId}/send-home`, post({ snack, body: reply, ...extras })), () => fly('depart'), writing(!!extras.postscript))} />)}
         </Section>}
-        <Section title="Your birds">
+        <Section muted={colors.textMuted} title="Your birds">
           {state.birds.map((b) => <div key={b.id} className={cn(card, 'flex items-center gap-4')}>
             <PigeonPortrait traits={b.traits} size={96} away={b.state !== 'home'} portrait={b.portrait} mystery={!b.portrait && !!b.traits.look} />
             <div className="min-w-0"><div className="text-base font-semibold">{b.name}</div>
@@ -148,7 +147,7 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
       {tab === 'Write' && <WriteDesk state={state} card={card} field={field} button={button} primary={primary} muted={colors.textMuted} busy={busy}
         onSend={(birdId, peerId, text, extras, done) => run(() => pigeon('/letters', post({ birdId, peerId, body: text, ...extras })), () => { done(); setTab('Loft'); fly('depart'); }, writing(!!extras.postscript))} goFriends={() => setTab('Friends')} />}
       {tab === 'Mail' && <>
-        <Section title="Arrived">
+        <Section muted={colors.textMuted} title="Arrived">
           {state.inbox.length === 0 && <p className={cn('text-sm', colors.textMuted)}>Nothing has landed yet.</p>}
           {state.inbox.map((l) => <div key={l.id} className={card}>
             <div className={cn('text-xs', colors.textMuted)}>{l.kind === 'reply' ? `${l.birdName || 'Your bird'} came home from ${l.from}` : `${l.birdName || 'A bird'} from ${l.from}`} · {new Date(l.arrivedAt).toLocaleDateString()}</div>
@@ -158,9 +157,10 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
             {l.signer && <p className={cn('mt-1 text-xs', colors.textMuted)}>signed, {l.signer}</p>}
             {l.snack && <p className={cn('mt-2 text-xs', colors.textMuted)}>They fed it: {l.snack}.{l.taste ? ` ${l.taste.line}` : ''}</p>}
             {l.trinket && <p className={cn('mt-1 text-xs', colors.textMuted)}>It was carrying {l.trinket}.</p>}
+            {!!l.turnedAway?.length && <p className={cn('mt-1 text-xs', colors.textMuted)}>It arrived with more than this house kept: {l.turnedAway.join('; ')}.</p>}
           </div>)}
         </Section>
-        <Section title="Sent">
+        <Section muted={colors.textMuted} title="Sent">
           {state.sent.length === 0 && <p className={cn('text-sm', colors.textMuted)}>You have not released a bird yet.</p>}
           {state.sent.map((l) => <div key={l.id} className={card}>
             <div className={cn('text-xs', colors.textMuted)}>{l.kind === 'reply' ? 'Reply to' : 'To'} {l.to} · {new Date(l.sentAt).toLocaleDateString()}{l.arrivesAt > Date.now() ? ` · lands ${until(l.arrivesAt)}` : ''}</div>
@@ -172,7 +172,7 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
       </>}
       {tab === 'Friends' && <Friends state={state} card={card} field={field} button={button} primary={primary} muted={colors.textMuted} busy={busy} setError={setError}
         onAccept={(code, done) => run(() => pigeon('/peers', post({ code })), done)} onRemove={(id) => run(() => pigeon(`/peers/${id}`, { method: 'DELETE' }))} />}
-      {tab === 'Shelf' && <Section title="Things your visitors dragged in">
+      {tab === 'Shelf' && <Section muted={colors.textMuted} title="Things your visitors dragged in">
         {state.shelf.length === 0 && <p className={cn('text-sm', colors.textMuted)}>Empty for now. Pigeons pick things up on the way, and sometimes a letter arrives with a little extra.</p>}
         <div className="grid grid-cols-2 gap-3">{state.shelf.map((x) => <div key={x.id} className={cn(card, 'text-sm')}><div className="font-semibold">{x.name}</div><div className={cn('mt-1 text-xs', colors.textMuted)}>{x.birdName || 'A bird'} carried it from {x.from}.</div></div>)}</div>
       </Section>}
@@ -185,6 +185,12 @@ export function PigeonPostApp({ onClose, themeConfig, themeMode }: { onClose: ()
     {note && <div className={cn('mx-4 mt-3 rounded-xl border px-3 py-2 text-sm italic', colors.panelBorder)} role="status">{note}</div>}
     {body}
   </AppShell>;
+}
+
+// Lives outside PigeonPostApp on purpose: a component defined inside the render is a new
+// type every render, so each poll remounted the sections and slammed open reply boxes shut.
+function Section({ title, muted, children }: { title: string; muted: string; children: ReactNode }) {
+  return <section className="space-y-2"><h3 className={cn('text-[11px] font-semibold uppercase tracking-widest', muted)}>{title}</h3>{children}</section>;
 }
 
 type Kit = { card: string; field: string; button: string; primary: { background: string; color: string }; muted: string; busy: boolean };
@@ -294,6 +300,7 @@ function GuestCard({ guest, card, field, button, primary, muted, busy, canShow, 
       </div>
       {canShow && <ShowButton shown={!!guest.shown} busy={busy} muted={muted} onShow={onShow} />}
       {guest.trinket && <p className={cn('text-xs', muted)}>It also dropped {guest.trinket} on your windowsill. That is on your shelf now.</p>}
+      {!!guest.turnedAway?.length && <p className={cn('text-xs', muted)}>It arrived with more than this house kept: {guest.turnedAway.join('; ')}.</p>}
       <label className="block text-xs font-medium">Feed it for the flight home. Offer it anything you like.
         <input className={cn(field, 'mt-1')} maxLength={40} value={snack} onChange={(e) => setSnack(e.target.value)} placeholder="a pickle, a cheeseburger, one cold french fry" />
         <span className={cn('mt-1 block font-normal', muted)}>The bird decides. If it loves it, it is home in a day. If it takes offence, three. You find out after it leaves.</span></label>
