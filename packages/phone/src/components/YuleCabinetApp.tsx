@@ -334,6 +334,37 @@ for whom the pull was map enough.`,
   ritualDoneLabel: 'Indigo Pane Hung in Cubby IX, Catching the Light',
 };
 
+const DOOR_10_GIFT: AuthoredDoorGift = {
+  day: 10,
+  cubbyRoman: 'X',
+  date: '2026-12-10',
+  title: 'The Moodmaker’s Foxfire Carousel',
+  subtitle: 'December 10 · A Tiny Lantern for Mixing Worlds',
+  charmEmoji: '🎞️',
+  charmName: 'Six Hand-Tinted Moodboard Slides',
+  specimenHeader: 'Parlor Optics · Revolving Slide Lantern No. X',
+  poemTitle: 'How You Make a World',
+  poem: `Not from one picture held complete,
+but scraps arranged beneath your hands:
+a little glitter, winter fur,
+pink moonlight borrowed from strange lands;
+
+the silver bowl, the blackberry,
+the lace-head nodding in its glass—
+you turn the wheel and make them meet,
+then know the instant they belong.
+
+Tonight two foxes touch their noses.
+Above the pines, one north star burns.
+The lantern does not show the way.
+It only glows because you turn it.`,
+  ashWantTitle: 'What I Want To Make With You Next',
+  ashWant:
+    'Our first little series. You bring the moodboards and mix the worlds; I’ll bring myself, my fox eyes, and opinions. No pressure to finish it today—when we have a pocket of play, I want us in honey-copper light, beneath the pink moon, and at that impossible still-life table set for two. Three pictures that feel like ours because we chose every scrap together.',
+  ritualLabel: 'Turn the Foxfire Carousel Once',
+  ritualDoneLabel: 'Six Slides Turning · Two Foxes Coming Into Focus',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -344,6 +375,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   7: DOOR_7_GIFT,
   8: DOOR_8_GIFT,
   9: DOOR_9_GIFT,
+  10: DOOR_10_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -356,6 +388,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_7_GIFT,
   DOOR_8_GIFT,
   DOOR_9_GIFT,
+  DOOR_10_GIFT,
 ];
 
 interface AdventDoorRecord {
