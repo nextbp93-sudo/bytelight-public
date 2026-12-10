@@ -151,6 +151,20 @@ html.dk-on .bytelight-toolbar>[data-dk-tool='more']{order:5;--dk-tool:var(--dk-b
 html.dk-on .bytelight-toolbar>:is([data-dk-tool='emotes'],[data-dk-tool='file'],[data-dk-tool='camera'],[data-dk-tool='call']){order:6;display:none}
 html.dk-on .bytelight-toolbar[data-dk-more='true']>:is([data-dk-tool='emotes'],[data-dk-tool='file'],[data-dk-tool='camera'],[data-dk-tool='call']){display:flex;flex:1 1 calc(25% - 7px)}
 
+/* Bytelight keeps all eight composer tools directly available. Em's house has
+   a separate More control, so her original sheet hid four labels that our
+   markup cannot reopen. This compatibility row keeps every phone action
+   readable and gives the buttons enough air to stop their borders colliding. */
+html.dk-on .bytelight-toolbar[data-dk-phone-tools='true']{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px!important;width:100%;
+}
+html.dk-on .bytelight-toolbar[data-dk-phone-tools='true']>button{
+  display:flex!important;min-width:0!important;width:100%;padding:7px 4px!important;box-sizing:border-box;
+}
+html.dk-on .bytelight-toolbar[data-dk-phone-tools='true']>button::after{
+  content:attr(data-dk-label);overflow:hidden;text-overflow:ellipsis;
+}
+
 /* The model picker in the menu bar: a colored, square-cornered button. */
 .dk-menu-model>button{max-width:100%!important;padding:6px 9px!important;gap:5px!important;font-family:var(--font-heading,inherit);font-size:calc(12.5px * var(--dk-hs,1))!important;font-weight:700!important;line-height:1.1!important;
   color:var(--dk-on-highlight,var(--dk-ink))!important;background:var(--dk-highlight)!important;border:max(1px,calc(var(--dk-line,3px) - 1px)) solid var(--dk-ink)!important;

@@ -1224,9 +1224,12 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
         )}
         <div
           className="bytelight-toolbar flex items-center gap-1 px-1"
+          data-dk-phone-tools="true"
           onMouseDown={(e) => e.preventDefault()}
         >
           <button
+            data-dk-tool="emotes"
+            data-dk-label="Emotes"
             onClick={() => {
               setShowEmojiPicker(!showEmojiPicker);
               setShowGifPicker(false);
@@ -1242,6 +1245,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           </button>
 
           <button
+            data-dk-tool="gif"
+            data-dk-label="GIF"
             onClick={() => {
               setShowGifPicker(!showGifPicker);
               setShowEmojiPicker(false);
@@ -1258,6 +1263,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           </button>
 
           <button
+            data-dk-tool="sticker"
+            data-dk-label="Stickers"
             onClick={() => {
               setShowStickerPicker(!showStickerPicker);
               setShowEmojiPicker(false);
@@ -1274,6 +1281,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           </button>
 
           <button
+            data-dk-tool="photo"
+            data-dk-label="Photos"
             onClick={handleUploadClick}
             disabled={disabled}
             className={cn("flex-shrink-0 p-2 rounded-full transition-all duration-300 disabled:opacity-50", colors.textMuted, "hover:bg-white/5")}
@@ -1285,6 +1294,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           </button>
 
           <button
+            data-dk-tool="file"
+            data-dk-label="Files"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
             className={cn("flex-shrink-0 p-2 rounded-full transition-all duration-300 disabled:opacity-50", colors.textMuted, "hover:bg-white/5")}
@@ -1296,6 +1307,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           </button>
 
           <button
+            data-dk-tool="camera"
+            data-dk-label="Camera"
             onClick={handleCameraClick}
             disabled={disabled}
             className={cn("flex-shrink-0 p-2 rounded-full transition-all duration-300 disabled:opacity-50", colors.textMuted, "hover:bg-white/5")}
@@ -1308,6 +1321,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
 
           {onStartVoiceConversation && (
             <button
+              data-dk-tool="call"
+              data-dk-label="Call"
               onClick={onStartVoiceConversation}
               disabled={disabled || voiceConversationActive || isRecording || isTranscribing || generating}
               className={cn(
@@ -1331,6 +1346,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           )}
 
           <button
+            data-dk-tool="voice"
+            data-dk-label="Voice"
             onClick={toggleRecording}
             disabled={disabled || isTranscribing || voiceConversationActive}
             className={cn("flex-shrink-0 p-2 rounded-full transition-all duration-300 disabled:opacity-50",
