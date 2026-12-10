@@ -27,6 +27,7 @@ import type { VoiceCompanion } from "../lib/voices";
 import { AppearancePreview } from "./AppearancePreview";
 import { AppearanceStudio } from "./AppearanceStudio";
 import { DesktopLookQuickCard } from "./DesktopLookQuickCard";
+import { MovingWallpaperRow } from "./MovingWallpaperRow";
 import { THEMES, themeRadiusPx, withAccentOverride, ACCENT_PALETTES, TYPOGRAPHY_PRESETS, fontStack } from "../lib/theme";
 import { APPS, migrateAppIds } from "../lib/apps";
 import { noteColorsForAccent } from '../lib/note-colors';
@@ -1345,6 +1346,10 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                     />
                   </div>
                 </div>
+
+                {/* Moving wallpaper (restored 2026-12-10; lost in the 12-02 upstream merge).
+                    When on, it plays instead of the still / slideshow below, which stay saved. */}
+                <MovingWallpaperRow theme={theme} onThemeChange={onThemeChange} colors={colors} accent={resolvedAccent} />
 
                 <div className="flex flex-col gap-6">
                   {!theme.slideshowEnabled ? (
