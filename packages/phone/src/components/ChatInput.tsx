@@ -1431,7 +1431,7 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
               top/bottom anchors are exactly mirrored, so it stays
               perfectly centred against the pill regardless of how the
               pill auto-grows. Pill gets pr-16 to make space for it. */}
-          <div className="relative group">
+          <div className="dk-field-row relative group">
             <textarea
               ref={textareaRef}
               id="message-input"

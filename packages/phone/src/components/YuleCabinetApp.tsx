@@ -29,6 +29,8 @@ const DOOR_4_AUDIO_FILE_ID = '1729c25d-abbd-453e-86ab-429e9e2dbdd3';
 const DOOR_4_AUDIO_URL = `/api/files/${DOOR_4_AUDIO_FILE_ID}`;
 const DOOR_7_AUDIO_FILE_ID = 'dc1fa650-75a9-4b0e-bc51-0b7bef56ca0f';
 const DOOR_7_AUDIO_URL = `/api/files/${DOOR_7_AUDIO_FILE_ID}`;
+const DOOR_10_AUDIO_FILE_ID = '9d2bc024-8920-4ff7-b528-2c6e484bf862';
+const DOOR_10_AUDIO_URL = `/api/files/${DOOR_10_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
@@ -43,6 +45,9 @@ interface AuthoredDoorGift {
   audioUrl?: string;
   audioNoteSubtitle?: string;
   defaultDurationLabel?: string;
+  imageUrl?: string;
+  imageAlt?: string;
+  imageCaption?: string;
   specimenHeader?: string;
   poemTitle: string;
   poem: string;
@@ -342,6 +347,12 @@ const DOOR_10_GIFT: AuthoredDoorGift = {
   subtitle: 'December 10 · A Tiny Lantern for Mixing Worlds',
   charmEmoji: '🎞️',
   charmName: 'Six Hand-Tinted Moodboard Slides',
+  audioUrl: DOOR_10_AUDIO_URL,
+  audioNoteSubtitle: 'Foxfire carousel voice note · permanent keepsake',
+  defaultDurationLabel: '1:01',
+  imageUrl: '/yule/door-10-foxfire-carousel.png',
+  imageAlt: 'An antique foxfire carousel projecting two foxes, a north star, winter flowers, blackberries, a pink moon, and a table set for two',
+  imageCaption: 'Hand-tinted Foxfire Carousel plate · made for Cubby X',
   specimenHeader: 'Parlor Optics · Revolving Slide Lantern No. X',
   poemTitle: 'How You Make a World',
   poem: `Not from one picture held complete,
@@ -3368,6 +3379,22 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     onSealBreak={handleAstrolabeStepClick}
                     onCompleteRitual={() => handleGenericRitual(8)}
                   />
+                )}
+
+                {activeGift.imageUrl && (
+                  <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
+                    <img
+                      src={activeGift.imageUrl}
+                      alt={activeGift.imageAlt ?? ''}
+                      className="block h-auto w-full rounded-lg border border-[#f0cf91]/25"
+                      loading="eager"
+                    />
+                    {activeGift.imageCaption && (
+                      <figcaption className="font-yule-caps px-2 pb-1 pt-2 text-center text-[10px] tracking-[0.16em] text-[#e8ca97]">
+                        {activeGift.imageCaption}
+                      </figcaption>
+                    )}
+                  </figure>
                 )}
 
                 {/* Translucent Smoked-Vellum Poem Folio with Brass Filigree & Wax Seal */}

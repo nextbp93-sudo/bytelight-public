@@ -26,6 +26,7 @@ import { AppTheme, ThemeId, ThemeMode, AppSettings, type AppThemePreset, type Ap
 import type { VoiceCompanion } from "../lib/voices";
 import { AppearancePreview } from "./AppearancePreview";
 import { AppearanceStudio } from "./AppearanceStudio";
+import { DesktopLookQuickCard } from "./DesktopLookQuickCard";
 import { THEMES, themeRadiusPx, withAccentOverride, ACCENT_PALETTES, TYPOGRAPHY_PRESETS, fontStack } from "../lib/theme";
 import { APPS, migrateAppIds } from "../lib/apps";
 import { noteColorsForAccent } from '../lib/note-colors';
@@ -571,6 +572,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
         <div className="space-y-8">
           {activeTab === "appearance" && (
             <>
+              <DesktopLookQuickCard theme={theme} onThemeChange={onThemeChange} />
               <AppearancePreview theme={displayTheme} companions={companions} section={previewSection} userAvatar={shownAvatar} userRing={appSettings.userAvatarColor} />
               <AppearanceStudio theme={theme} appSettings={appSettings} companions={companions} colors={colors}
                 onApplyTheme={handleApplyTheme} onPresetsSave={handlePresetsSave} validatePresets={validatePresets} syncError={syncError} settingsSaving={settingsSaving} onRetrySync={onRetrySync}

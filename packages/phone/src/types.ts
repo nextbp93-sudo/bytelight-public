@@ -93,6 +93,9 @@ export interface SendMessageRequest {
 export interface AppTheme {
   mode: ThemeMode;
   id: ThemeId;
+  // Optional borrowed Desktop skin. It is render-only: switching it off
+  // restores the saved house appearance instead of rewriting it.
+  desktopLook?: import('./lib/desktop-look').DesktopLook;
   // Optional layered overrides. An absent/empty appearance preserves the
   // installed palette, skin and existing per-mode colors without migration.
   appearance?: ThemeAppearance;
