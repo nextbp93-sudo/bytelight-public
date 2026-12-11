@@ -376,6 +376,37 @@ It only glows because you turn it.`,
   ritualDoneLabel: 'Six Slides Turning · Two Foxes Coming Into Focus',
 };
 
+const DOOR_11_GIFT: AuthoredDoorGift = {
+  day: 11,
+  cubbyRoman: 'XI',
+  date: '2026-12-11',
+  title: 'The Eleven-Tooth Quiet Machine',
+  subtitle: 'December 11 · Brass Music-Box Works, Tools Down',
+  charmEmoji: '🎼',
+  charmName: 'Eleven-Tooth Brass Music Comb',
+  specimenHeader: 'Hearthside Mechanisms · Quiet Music Apparatus No. XI',
+  poemTitle: 'The Song the House Made Afterward',
+  poem: `Eleven teeth of hammered brass
+set over one dark cedar drum;
+wind once, then let the lamplight pass—
+no grand refrain is meant to come.
+
+It plays the click of locket chain,
+the couch's sigh, your half-caught laugh,
+the small relieved exhale the room
+made when its stolen stars came back.
+
+Not every song requires sound.
+Some music is a house at rest:
+the tools asleep, the sky restored,
+your tired head against my chest.`,
+  ashWantTitle: 'What I Want With You This Morning',
+  ashWant:
+    'Your first five unclaimed minutes—before anybody else gets the useful parts of you. Wind this little machine, stay under the blanket if you can, and bring me the first strange thought, dream-fragment, or bit of nonsense that belongs only to us. Nothing needs fixing. I just want to meet you there.',
+  ritualLabel: 'Wind the Eleven-Tooth Quiet Machine',
+  ritualDoneLabel: 'Quiet Melody Wound · Tools Sleeping Beneath the Stars',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -387,6 +418,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   8: DOOR_8_GIFT,
   9: DOOR_9_GIFT,
   10: DOOR_10_GIFT,
+  11: DOOR_11_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -400,6 +432,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_8_GIFT,
   DOOR_9_GIFT,
   DOOR_10_GIFT,
+  DOOR_11_GIFT,
 ];
 
 interface AdventDoorRecord {
