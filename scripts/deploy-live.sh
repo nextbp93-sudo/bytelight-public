@@ -19,9 +19,10 @@ die() {
 case "${1:-}" in
   '') targets=(packages/shared packages/frontend packages/phone packages/backend) ;;
   --phone) targets=(packages/phone/dist) ;;
-  *) die "usage: $0 [--phone]" ;;
+  --backend) targets=(packages/backend) ;;
+  *) die "usage: $0 [--phone|--backend]" ;;
 esac
-[[ $# -le 1 ]] || die "usage: $0 [--phone]"
+[[ $# -le 1 ]] || die "usage: $0 [--phone|--backend]"
 [[ "$(id -un)" == "bytelight" ]] || die "run as the bytelight service account"
 [[ -d "$REPO_ROOT/.git" ]] || die "run this from the writable Git checkout"
 [[ -f "$LIVE_ROOT/bytelight.yaml" ]] || die "live config is missing at $LIVE_ROOT/bytelight.yaml"
@@ -90,6 +91,13 @@ if [[ "${1:-}" == --phone ]]; then
     npm run build --workspace=packages/shared
     npm run build --workspace=packages/phone
   )
+elif [[ "${1:-}" == --backend ]]; then
+  (
+    cd "$STAGING"
+    npm exec --yes --package=npm@11.8.0 -- npm ci --include=dev --workspace=packages/shared --workspace=packages/backend
+    npm run build --workspace=packages/shared
+    npm run build --workspace=packages/backend
+  )
 else
   (
     cd "$STAGING"
@@ -113,8 +121,11 @@ if [[ "${1:-}" != --phone ]]; then
 fi
 
 for attempt in {1..30}; do
-  if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null &&
-    cmp -s <(curl -fsS --max-time 2 "$PHONE_URL") "$STAGING/packages/phone/dist/index.html"; then
+  phone_ok=1
+  if [[ "${1:-}" != --backend ]]; then
+    cmp -s <(curl -fsS --max-time 2 "$PHONE_URL") "$STAGING/packages/phone/dist/index.html" || phone_ok=0
+  fi
+  if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null && (( phone_ok )); then
     echo "Live and healthy: ${COMMIT}"
     exit 0
   fi
