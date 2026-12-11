@@ -95,10 +95,19 @@ export interface NormalizedMessage {
   content: string;
   createdAt: string;        // ISO 8601
   images?: NormalizedImage[];
+  /** Local recordings retained by byte-light. Native-audio runtimes may
+   * translate these to provider input blocks; every other runtime continues
+   * to use the transcript in `content`. */
+  audio?: NormalizedAudio[];
   /** Companion rows only: which lane wrote it (metadata.lane, see laneTagFor). */
   lane?: string;
   /** Companion rows only: which companion spoke (messages.companion_id). */
   companionId?: string;
+}
+
+export interface NormalizedAudio {
+  path: string;
+  mimeType: string;
 }
 
 /**

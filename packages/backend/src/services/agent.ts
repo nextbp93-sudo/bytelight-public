@@ -66,7 +66,7 @@ function laneSectionFor(companionId: string): string {
   const lane = laneIdentityFor(companionId);
   return lane ? renderLaneSection(lane) : '';
 }
-import type { NormalizedImage, NormalizedMessage, ToolDefinition } from './runtimes/types.js';
+import type { NormalizedAudio, NormalizedImage, NormalizedMessage, ToolDefinition } from './runtimes/types.js';
 import { sidecarProviderFor } from './agent/sidecar.js';
 // Slice 5a: turn-time model resolution through companion_settings
 // (thread > companion > system > config) — tag wiring template
@@ -76,6 +76,7 @@ import { availableWakeEngines, isProviderExhausted, isQuotaError, markProviderEx
 import { DEFAULT_LOCAL_BRAIN_ID, getLocalBrainId, isLocalBrain } from './local-brain.js';
 import { buildAgentTurnInput } from './agent/turn-input.js';
 import { attachImagesToLatestUserMessage } from './agent/attachment-images.js';
+import { attachAudioToLatestUserMessage } from './agent/attachment-audio.js';
 import { rewriteCodexSkillInvocation } from './agent/codex-skill-invocation.js';
 import { computeContextUsageUpdate } from './agent/context-usage.js';
 import { buildUsageEventRow } from './agent/usage-event-row.js';
@@ -946,6 +947,7 @@ export class AgentService {
     discordGuildId?: string;
     discordMessageId?: string;
     images?: NormalizedImage[];
+    audio?: NormalizedAudio[];
     /** Slice 4A: dispatch turn id minted by the roster dispatcher (ws.ts). */
     turnId?: string;
     /** A turn that ends without words is a pass and leaves nothing behind,
@@ -980,7 +982,7 @@ export class AgentService {
     // turn is in THIS thread takes it — a message from another thread
     // queues for its own turn instead of being answered in the wrong room. An
     // SDK or Codex turn has no lane to take it, and the message queues.
-    if (platform === 'web' && !opts?.images?.length && !opts?.withdrawn) {
+    if (platform === 'web' && !opts?.images?.length && !opts?.audio?.length && !opts?.withdrawn) {
       if (deliverSideNoteToBusySession(content, threadId)) {
         return '';
       }
@@ -1157,6 +1159,7 @@ export class AgentService {
     discordGuildId?: string;
     discordMessageId?: string;
     images?: NormalizedImage[];
+    audio?: NormalizedAudio[];
     turnId?: string;
     /** The Room: run this turn in one companion's own lane, as him.
      *  historyBefore: the room's start — history handed to a runtime leaves
@@ -1698,6 +1701,11 @@ export class AgentService {
         recent = attachImagesToLatestUserMessage(
           recent,
           [...turnAttachments, ...inlineVisualImages(inlineVisuals)],
+          dispatchedContent,
+        );
+        recent = attachAudioToLatestUserMessage(
+          recent,
+          platformOpts?.audio ?? [],
           dispatchedContent,
         );
         // H1 "hands": resolve the MCP tool surface for this foreign turn.

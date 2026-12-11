@@ -26,7 +26,7 @@
 
 import { createConnection, Socket } from 'net';
 import { randomBytes } from 'crypto';
-import { mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import type { ModelRef, ProviderId, RuntimeId } from '@bytelight/shared';
@@ -36,6 +36,7 @@ import type {
   AgentTurnInput,
   NormalizedMessage,
   NormalizedImage,
+  NormalizedAudio,
 } from './types.js';
 import { extractLatestUserPrompt } from './latest-user-prompt.js';
 import { getBytelightConfig } from '../../config.js';
@@ -1342,6 +1343,7 @@ export class InteractiveCodexRuntime implements AgentRuntime {
     const userContent = extractLatestUserPrompt(input.messages);
     const lastUser = [...input.messages].reverse().find((m) => m.role === 'user');
     const userImages: readonly NormalizedImage[] | undefined = lastUser?.images;
+    const userAudio: readonly NormalizedAudio[] | undefined = lastUser?.audio;
 
     // Orientation cheat-sheet parity (H1 lesson, heartbeat/runtime.ts:362-371,443):
     // AgentService assembles `input.orientation` per-turn with LIVE data (sticker
@@ -1437,6 +1439,8 @@ export class InteractiveCodexRuntime implements AgentRuntime {
       }
       console.log(`[CodexDaemon] Including ${included}/${userImages.length} image(s) in turn as local files`);
     }
+
+    for (const block of nativeAudioInputsForModel(modelId, userAudio)) inputBlocks.push(block);
 
     // Start the turn — sandbox/approval policy repeated here so resumed
     // threads (created before this fix, or by another client) get it too
@@ -1740,6 +1744,20 @@ export class InteractiveCodexRuntime implements AgentRuntime {
     };
     yield { type: 'done', finishReason: 'error' };
   }
+}
+
+/** Codex app-server 0.177.1 `v2/UserInput` supports localAudio blocks. Keep
+ * this gated to Astra so all other lanes retain their established transcript
+ * fallback rather than receiving an unsupported multimodal input. */
+export function nativeAudioInputsForModel(
+  modelId: string | undefined,
+  audio: readonly NormalizedAudio[] | undefined,
+  fileExists: (path: string) => boolean = existsSync,
+): Array<{ type: 'localAudio'; path: string }> {
+  if (modelId !== 'gpt-6.3-astra' || !audio?.length) return [];
+  return audio
+    .filter((item) => item.mimeType.startsWith('audio/') && item.path.trim().length > 0 && fileExists(item.path))
+    .map((item) => ({ type: 'localAudio' as const, path: item.path }));
 }
 
 /** The owner's timezone, for reading a reset time said as a clock time. */

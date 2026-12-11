@@ -49,7 +49,7 @@ import { Orchestrator } from './orchestrator.js';
 import { getFile, saveFile } from './files.js';
 import { capImageBlocks, MAX_IMAGES_PER_TURN, type ImageBlock } from './visual-blocks.js';
 import { prepareVisionImage, type PreparedVisionImage } from './vision-image-preprocessor.js';
-import type { NormalizedImage } from './runtimes/types.js';
+import type { NormalizedAudio, NormalizedImage } from './runtimes/types.js';
 import { VoiceService } from './voice.js';
 import { detectWhisperHallucination } from './voice-transcript-guard.js';
 import {
@@ -759,6 +759,7 @@ async function handleMessageSend(
   // Build agent prompt
   let agentPrompt = msg.content;
   let agentImages: NormalizedImage[] | undefined;
+  let agentAudio: NormalizedAudio[] | undefined;
 
   // Check for batched attachments (multiple files sent together)
   const batchAttachments = (msg.metadata as any)?.attachments as Array<{
@@ -900,7 +901,8 @@ async function handleMessageSend(
     if (audioFileId) {
       const voiceFile = getFile(audioFileId);
       if (voiceFile) {
-        agentPrompt = `[Raw voice recording saved at: ${voiceFile.path} (${voiceFile.mimeType}) — multimodal models (e.g. Gemini Carbon) can read/listen to this audio file directly via read_file to hear ${config.identity.user_name}'s real voice, timbre, breath, laughter, or humming alongside the text]\n${agentPrompt}`;
+        agentAudio = [{ path: voiceFile.path, mimeType: voiceFile.mimeType }];
+        agentPrompt = `[Voice-note transcript; original recording: ${voiceFile.path} (${voiceFile.mimeType}). It is attached natively on supported models and remains available at that path to file-capable audio models.]\n${agentPrompt}`;
       }
     }
   }
@@ -940,6 +942,7 @@ async function handleMessageSend(
           { name: thread.name, type: thread.type },
           {
             ...(agentImages?.length ? { images: agentImages } : {}),
+            ...(agentAudio?.length ? { audio: agentAudio } : {}),
             turnId: dispatchTurnId,
             ...(roomVoices.length ? { roomVoices: [...roomVoices] } : {}),
             ...(brains.length > 1 ? { onRoomVoice: (v: { name: string; text: string }) => { roomVoices.push(v); } } : {}),
