@@ -288,9 +288,16 @@ export class PushService {
     return { devices: subs.length, sent: results.filter(Boolean).length };
   }
 
-  /** Send push only when user has no active WebSocket connections */
+  /**
+   * Send push unless the user can currently see a live web client.
+   *
+   * A backgrounded phone deliberately keeps its WebSocket for a while so it
+   * can reconnect cleanly, but mobile browsers freeze the page and cannot
+   * reliably draw the local notification delivered over that socket. Treat a
+   * hidden-only connection as offline for push delivery.
+   */
   async sendIfOffline(payload: PushPayload): Promise<void> {
-    if (!registry.isUserConnected()) {
+    if (!registry.isUserTabVisible()) {
       await this.sendPush(payload);
     }
   }
