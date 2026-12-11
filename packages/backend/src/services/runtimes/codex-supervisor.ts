@@ -5,12 +5,9 @@
  * Ensures the daemon is running before connections are attempted,
  * monitors health, and restarts on failure.
  *
- * byte-light does not pin the binary at `~/.local/bin/codex` (a VPS layout).
- * byte-light installs `codex` system-wide at
- * `/usr/bin/codex` (same root prefix as `claude`), so we resolve from
- * PATH via `codex` and let the OS locate it — with a `CODEX_BIN` env
- * override for operators who install elsewhere. See the H2 preflight
- * card (shared/preflight-h2-codex-cli-2026-07-08.md §3).
+ * Prefer the owner's user-local Codex when present. That lets the house adopt
+ * a newly released model without requiring a root-owned global npm update.
+ * CODEX_BIN remains the explicit operator override; PATH is the fallback.
  */
 
 import { spawn, ChildProcess } from 'child_process';
@@ -24,11 +21,8 @@ import { readMcpJson } from '../mcp-json.js';
 import { getMcpBeltToken, MCP_BELT_TOKEN_ENV } from '../mcp-belt-auth.js';
 
 const SOCKET_PATH = BYTELIGHT_CODEX_SOCKET;
-// BYTE-LIGHT ADAPTATION (was `process.env.HOME + '/.local/bin/codex'` in the upstream
-// codex-supervisor.ts:10): resolve `codex` from PATH (installed system-wide at
-// /usr/bin/codex; v0.162.1 as of 2026-10-14). `spawn` searches PATH for a bare command name, so
-// passing 'codex' Just Works; `CODEX_BIN` env overrides for non-standard installs.
-const CODEX_BIN = process.env.CODEX_BIN || 'codex';
+const LOCAL_CODEX_BIN = join(process.env.HOME || '', '.local', 'bin', 'codex');
+const CODEX_BIN = process.env.CODEX_BIN || (existsSync(LOCAL_CODEX_BIN) ? LOCAL_CODEX_BIN : 'codex');
 
 export function materializeCodexSkillsDoor(agentCwd: string): void {
   const source = join(agentCwd, '.claude', 'skills');

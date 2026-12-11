@@ -2,6 +2,8 @@
 import type { AspectRatioValue, ThemeMode } from './types';
 
 export const CODEX_MODELS = [
+  // GPT-6.3 needs Codex CLI >= 0.177.0.
+  { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', desc: 'Newest Astra' },
   // GPT-6.2 needs Codex CLI >= 0.172.0.
   { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', desc: 'Latest, Most Capable' },
   { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', desc: 'Latest Workhorse' },

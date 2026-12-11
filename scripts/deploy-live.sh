@@ -19,7 +19,7 @@ die() {
 case "${1:-}" in
   '') targets=(packages/shared packages/frontend packages/phone packages/backend) ;;
   --phone) targets=(packages/phone/dist) ;;
-  --backend) targets=(packages/backend) ;;
+  --backend) targets=(packages/shared packages/backend) ;;
   *) die "usage: $0 [--phone|--backend]" ;;
 esac
 [[ $# -le 1 ]] || die "usage: $0 [--phone|--backend]"

@@ -58,7 +58,7 @@
   const PROVIDERS = ['codex', 'openai', 'cloudflare', 'antigravity', 'openart'] as const;
   const MODELS: Record<string, Array<{ value: string; label: string }>> = {
     // Same live list as the phone's CODEX_MODELS. 5.5 / 5.4 / 5.4 Mini were retired for ChatGPT-account Codex (2026-11-17).
-    codex: [{ value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { value: 'gpt-6-astra', label: 'GPT-6 Astra' }, { value: 'gpt-6-sol', label: 'GPT-6 Sol' }, { value: 'gpt-6-luna', label: 'GPT-6 Luna' }, { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' }, { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' }, { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' }],
+    codex: [{ value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' }, { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' }, { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }, { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { value: 'gpt-6-astra', label: 'GPT-6 Astra' }, { value: 'gpt-6-sol', label: 'GPT-6 Sol' }, { value: 'gpt-6-luna', label: 'GPT-6 Luna' }, { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' }, { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' }, { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' }],
     openai: [{ value: 'gpt-image-2', label: 'GPT Image 2' }, { value: 'gpt-image-1.5', label: 'GPT Image 1.5' }],
     cloudflare: [{ value: '@cf/black-forest-labs/flux-1-schnell', label: 'Flux Schnell' }, { value: '@cf/black-forest-labs/flux-2-klein-4b', label: 'Flux Klein 4B' }, { value: '@cf/black-forest-labs/flux-2-dev', label: 'Flux 2 Dev' }],
     antigravity: [{ value: 'Gemini 3.5 Flash (Medium)', label: 'Gemini 3.5 Flash' }, { value: 'Gemini 3.1 Pro (High)', label: 'Gemini 3.1 Pro' }],
