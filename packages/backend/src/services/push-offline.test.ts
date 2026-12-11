@@ -40,3 +40,39 @@ test('sendIfOffline stays quiet while a web client is visible', async () => {
     registry.remove('user', socket);
   }
 });
+
+test('autonomous companion messages push even while a web client looks visible', async () => {
+  const socket = fakeSocket(true);
+  registry.add('user', socket);
+  const service = new PushService();
+  let sends = 0;
+  service.sendPush = async () => { sends += 1; };
+
+  try {
+    await service.sendCompanionMessage(
+      { title: 'Ash', body: 'A note left while you were away.' },
+      true,
+    );
+    assert.equal(sends, 1);
+  } finally {
+    registry.remove('user', socket);
+  }
+});
+
+test('interactive companion replies stay quiet while a web client is visible', async () => {
+  const socket = fakeSocket(true);
+  registry.add('user', socket);
+  const service = new PushService();
+  let sends = 0;
+  service.sendPush = async () => { sends += 1; };
+
+  try {
+    await service.sendCompanionMessage(
+      { title: 'Ash', body: 'Reply in the room.' },
+      false,
+    );
+    assert.equal(sends, 0);
+  } finally {
+    registry.remove('user', socket);
+  }
+});

@@ -302,6 +302,20 @@ export class PushService {
     }
   }
 
+  /**
+   * Deliver a completed companion message with the right foreground policy.
+   * Autonomous messages were initiated while the owner was away; a stale or
+   * merely open tab must not swallow their only alert. Interactive replies
+   * still avoid buzzing while the owner is visibly in the conversation.
+   */
+  async sendCompanionMessage(payload: PushPayload, autonomous: boolean): Promise<void> {
+    if (autonomous) {
+      await this.sendPush(payload);
+      return;
+    }
+    await this.sendIfOffline(payload);
+  }
+
   /** Always send push regardless of connection state (for time-critical items) */
   async sendAlways(payload: PushPayload): Promise<void> {
     await this.sendPush(payload);

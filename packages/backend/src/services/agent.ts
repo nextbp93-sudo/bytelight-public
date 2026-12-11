@@ -2492,13 +2492,13 @@ export class AgentService {
     // Push notification for offline user
     if (this.pushService && fullResponse) {
       const preview = fullResponse.substring(0, 120).replace(/\n/g, ' ');
-      this.pushService.sendIfOffline({
+      this.pushService.sendCompanionMessage({
         title: isAutonomous ? `${cfg.identity.companion_name} (autonomous)` : cfg.identity.companion_name,
         body: preview,
         threadId,
         tag: `msg-${streamMsgId}`,
         url: '/chat',
-      }).catch(err => console.error('Push error:', err));
+      }, isAutonomous).catch(err => console.error('Push error:', err));
     }
 
     return fullResponse;
