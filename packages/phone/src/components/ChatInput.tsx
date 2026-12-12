@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { clipType, splitClips } from '../lib/chat-clips';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Sticker, Film, Camera, ImagePlus, Mic, PhoneCall, Square, X, FileText, Smile, Loader2, ChevronDown } from 'lucide-react';
 import { getSendIcon } from '../lib/sendIcons';
@@ -543,8 +544,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
         return;
       }
       const ready = images.filter((i) => i.status === 'ready' && i.meta).map((i) => i.meta);
-      if (ready.length === 0) {
-        onError?.('No attachments uploaded successfully — try re-adding them.');
+      if (ready.length !== images.length) {
+        onError?.('An attachment failed. Remove or re-add it before sending.');
         return;
       }
       onSend({ text: finalContent, attachments: ready }, 'text');
@@ -762,8 +763,13 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
   };
 
   const handleFileTextChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+    const selected = Array.from(e.target.files || []);
+    const audioPicker = e.target === audioInputRef.current;
     e.target.value = '';
+    const {media, docs: files} = audioPicker
+      ? {media: [], docs: selected}
+      : splitClips(selected);
+    if (media.length) await addImageFiles(media);
     if (files.length === 0) return;
 
     const room = MAX_DOCS - documents.length;
@@ -799,6 +805,9 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
       const res = await apiFetch('/api/files', { method: 'POST', body: form });
       if (!res.ok) throw new Error(`Upload failed (${res.status})`);
       const meta = await res.json();
+      if (clip && (meta?.contentType !== 'video' || !meta.fileId || !meta.url)) {
+        throw new Error('No video receipt from Home. Please re-add the clip.');
+      }
       setImages((prev) => prev.map((it) => (it.id === id ? { ...it, status: 'ready', meta } : it)));
     } catch (err) {
       setImages((prev) => prev.map((it) => (it.id === id ? { ...it, status: 'error' } : it)));
@@ -815,14 +824,6 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
     // alone and returned in silence, so a picked photo the browser typed as ''
     // or application/octet-stream — routine on Android's picker, and for any
     // HEIC — simply never appeared and never said why.
-    const clipType = (f: File) => {
-      const ext = f.name.split('.').pop()?.toLowerCase();
-      if (f.type.startsWith('audio/')) return '';
-      if (ext === 'mp4' || ext === 'm4v') return 'video/mp4';
-      if (ext === 'mov') return 'video/quicktime';
-      if (ext === 'webm') return 'video/webm';
-      return ['video/mp4','video/quicktime','video/webm','video/x-m4v'].includes(f.type) ? f.type : '';
-    };
     const onlyImages = incoming.filter(f => looksLikeAnImage(f) || clipType(f));
     const rejected = incoming.filter((f) => !looksLikeAnImage(f) && !clipType(f));
     if (rejected.length > 0) {
