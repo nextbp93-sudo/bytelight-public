@@ -1159,6 +1159,11 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
               </div>
             )}
 
+            {message.videoUrls?.map((url, i) => (
+              <video key={url + i} src={url} controls playsInline preload="metadata"
+                className="rounded-xl max-w-full max-h-[55vh] w-64" onClick={e => e.stopPropagation()} />
+            ))}
+
             {(isGif || (isImage && !isSticker)) && (() => {
               // Resolve every attachment URL to a safe src, then render
               // either a single big image (1) or a 2-col grid (2+). GIF

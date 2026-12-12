@@ -43,7 +43,7 @@ export interface Message {
   sequence: number;
   role: 'companion' | 'user' | 'system';
   content: string;
-  content_type: 'text' | 'image' | 'audio' | 'file' | 'sticker';
+  content_type: 'text' | 'image' | 'audio' | 'video' | 'file' | 'sticker';
   platform: Platform;
   metadata: Record<string, unknown> | null;
   companion_id: string | null;

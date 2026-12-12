@@ -103,3 +103,12 @@ test('a photo-only Discord post arrives as its picture, not an empty bubble', ()
   assert.equal(m.content, '[IMG]:/api/files/00000000-0000-4000-8000-000000000001');
   assert.equal(m.sender, 'Pixel');
 });
+
+test('phone keeps video attachments separate from caption and image', () => {
+  const url = '/api/files/00000000-0000-4000-8000-000000000002';
+  const m = toPhoneMessage(row({content:'hello', metadata:{attachments:[
+    {url,contentType:'video'}, {url:'/api/files/photo',contentType:'image'}
+  ]}}));
+  assert.deepEqual(m.videoUrls, [url]);
+  assert.equal(m.content,'hello [IMG]:/api/files/photo');
+});

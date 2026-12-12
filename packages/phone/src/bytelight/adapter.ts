@@ -21,6 +21,7 @@ function synthesizeContent(km: BytelightMessage): string {
   switch (km.content_type) {
     case 'image':
       return km.content.startsWith('[IMG]:') ? km.content : `[IMG]: ${km.content}`;
+    case 'video': return '';
     case 'audio':
       return km.content.startsWith('[VOICE]:') ? km.content : `[VOICE]: ${km.content}`;
     case 'file': {
@@ -42,7 +43,7 @@ function attachmentSentinels(metadata: Record<string, unknown> | null): string {
     .map((a) => {
       if (!a || typeof a !== 'object') return '';
       const att = a as { url?: string; filename?: string; contentType?: string };
-      if (!att.url) return '';
+      if (!att.url || att.contentType === 'video') return '';
       if (att.contentType === 'image') return ` [IMG]:${att.url}`;
       return ` [FILE:${att.filename || 'file'}]:${att.url}`;
     })
@@ -117,12 +118,21 @@ export function toPhoneMessage(km: BytelightMessage): PhoneMessage {
         } | null)
       : null;
   const discordUsername = discordMeta?.discordDisplayName || discordMeta?.discordUsername;
+  const attachments = km.metadata?.attachments;
+  const videos = km.content_type === 'video' ? [km.content] : [];
+  if (Array.isArray(attachments)) {
+    for (const item of attachments) {
+      if (item?.contentType === 'video' && typeof item.url === 'string') videos.push(item.url);
+    }
+  }
+  const videoUrls = videos.filter(url => /^\/api\/files\/[a-z0-9-]+$/i.test(url));
   const attachmentTail = attachmentSentinels(km.metadata).trim();
   return {
     id: km.id,
     timestamp: km.created_at,
     direction,
     content: `${synthesizeContent(km)} ${attachmentTail}`.trim(),
+    videoUrls: videoUrls.length ? videoUrls : undefined,
     attachmentTail: attachmentTail || undefined,
     read: km.read_at ? 1 : 0,
     isSystem: km.role === 'system',

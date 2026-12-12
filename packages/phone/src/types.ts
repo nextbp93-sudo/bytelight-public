@@ -66,6 +66,7 @@ export interface Message {
   // Inline sentinels ([IMG]:/[FILE:]) synthesized from metadata.attachments.
   // Already appended to `content`; kept separately so the voice splitter can
   // re-attach them when it rebuilds per-voice content from segments.
+  videoUrls?: string[];
   attachmentTail?: string;
   // Preview text of the message this one is replying to (server-rendered).
   replyToPreview?: string;

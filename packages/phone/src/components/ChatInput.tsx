@@ -43,6 +43,7 @@ const MAX_DOCS = 8;
 // way the desktop composer does it. previewUrl is a blob: URL for the thumbnail.
 interface ImageAttachment {
   id: string;
+  video?: boolean;
   previewUrl: string;
   status: 'uploading' | 'ready' | 'error';
   meta?: unknown;
@@ -538,12 +539,12 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
     if (images.length > 0) {
       if (disabled) return;
       if (images.some((i) => i.status === 'uploading')) {
-        onError?.('Images are still uploading — give it a second.');
+        onError?.('Attachments are still uploading — give it a second.');
         return;
       }
       const ready = images.filter((i) => i.status === 'ready' && i.meta).map((i) => i.meta);
       if (ready.length === 0) {
-        onError?.('No images uploaded successfully — try re-adding them.');
+        onError?.('No attachments uploaded successfully — try re-adding them.');
         return;
       }
       onSend({ text: finalContent, attachments: ready }, 'text');
@@ -790,11 +791,11 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
   };
 
   // Upload one already-processed image blob to /api/files.
-  const uploadImage = async (id: string, blob: Blob) => {
+  const uploadImage = async (id: string, blob: Blob, clip?: File) => {
     try {
       const ext = blob.type === 'image/gif' ? 'gif' : 'jpg';
       const form = new FormData();
-      form.append('file', new File([blob], `image.${ext}`, { type: blob.type || 'image/jpeg' }));
+      form.append('file', clip ?? new File([blob], `image.${ext}`, { type: blob.type || 'image/jpeg' }));
       const res = await apiFetch('/api/files', { method: 'POST', body: form });
       if (!res.ok) throw new Error(`Upload failed (${res.status})`);
       const meta = await res.json();
@@ -814,35 +815,49 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
     // alone and returned in silence, so a picked photo the browser typed as ''
     // or application/octet-stream — routine on Android's picker, and for any
     // HEIC — simply never appeared and never said why.
-    const onlyImages = incoming.filter(looksLikeAnImage);
-    const rejected = incoming.filter((f) => !looksLikeAnImage(f));
+    const clipType = (f: File) => {
+      const ext = f.name.split('.').pop()?.toLowerCase();
+      if (f.type.startsWith('audio/')) return '';
+      if (ext === 'mp4' || ext === 'm4v') return 'video/mp4';
+      if (ext === 'mov') return 'video/quicktime';
+      if (ext === 'webm') return 'video/webm';
+      return ['video/mp4','video/quicktime','video/webm','video/x-m4v'].includes(f.type) ? f.type : '';
+    };
+    const onlyImages = incoming.filter(f => looksLikeAnImage(f) || clipType(f));
+    const rejected = incoming.filter((f) => !looksLikeAnImage(f) && !clipType(f));
     if (rejected.length > 0) {
       const names = rejected.map((f) => f.name || 'that file').join(', ');
-      onError?.(`Not an image, so ${rejected.length === 1 ? 'it was' : 'they were'} skipped: ${names}`);
+      onError?.(`Not a supported photo or video, so ${rejected.length === 1 ? 'it was' : 'they were'} skipped: ${names}`);
     }
     if (onlyImages.length === 0) return;
 
     const room = MAX_IMAGES - images.length;
     if (room <= 0) {
-      onError?.(`You can attach up to ${MAX_IMAGES} images.`);
+      onError?.(`You can attach up to ${MAX_IMAGES} photos or videos.`);
       return;
     }
     if (onlyImages.length > room) {
-      onError?.(`Only ${room} more image${room === 1 ? '' : 's'} can be added.`);
+      onError?.(`Only ${room} more attachment${room === 1 ? '' : 's'} can be added.`);
     }
 
     for (const file of onlyImages.slice(0, room)) {
+      const mime = clipType(file);
+      if (mime && file.size >= 10 * 1024 * 1024) {
+        onError?.('Video too large. Trim your clip to under 10 MB and try again.');
+        continue;
+      }
+      const clip = mime ? new File([file], file.name, { type: mime }) : undefined;
       let blob: Blob;
       try {
-        blob = await processImage(file);
+        blob = clip ?? await processImage(file);
       } catch (err) {
         onError?.(err instanceof Error ? err.message : 'Could not process that image.');
         continue;
       }
       const id = newId();
       const previewUrl = URL.createObjectURL(blob);
-      setImages((prev) => [...prev, { id, previewUrl, status: 'uploading' }]);
-      void uploadImage(id, blob);
+      setImages((prev) => [...prev, { id, previewUrl, video: !!clip, status: 'uploading' }]);
+      void uploadImage(id, blob, clip);
     }
   };
 
@@ -1116,7 +1131,7 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
         type="file"
         id="upload-input"
         name="upload-input"
-        accept="image/*,.heic,.heif"
+        accept="image/*,.heic,.heif,video/*,.mp4,.mov,.m4v,.webm"
         multiple
         ref={uploadInputRef}
         onChange={handleImageSelect}
@@ -1282,13 +1297,13 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
 
           <button
             data-dk-tool="photo"
-            data-dk-label="Photos"
+            data-dk-label="Photos & videos"
             onClick={handleUploadClick}
             disabled={disabled}
             className={cn("flex-shrink-0 p-2 rounded-full transition-all duration-300 disabled:opacity-50", colors.textMuted, "hover:bg-white/5")}
             onMouseEnter={(e) => e.currentTarget.style.color = colors.accent}
             onMouseLeave={(e) => e.currentTarget.style.color = ''}
-            title="Upload images"
+            title="Upload photos and videos"
           >
             <ImagePlus size={18} strokeWidth={1.5} />
           </button>
@@ -1370,7 +1385,9 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
           <div className="flex flex-wrap gap-2 px-1 pb-1">
             {images.map((img) => (
               <div key={img.id} className="relative">
-                <button
+                {img.video ? (
+                  <video src={img.previewUrl} controls playsInline preload="metadata" className="h-20 w-32 rounded-lg bg-black" />
+                ) : <button
                   onClick={() => setPreviewImage(img.previewUrl)}
                   className="block"
                   aria-label="Preview image"
@@ -1380,7 +1397,7 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
                     alt="Attachment"
                     className={cn("h-16 w-16 rounded-lg object-cover border cursor-pointer hover:opacity-90 transition-opacity", colors.panelBorder)}
                   />
-                </button>
+                </button>}
                 {img.status === 'uploading' && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50 pointer-events-none">
                     <Loader2 size={16} className="animate-spin text-white" />
