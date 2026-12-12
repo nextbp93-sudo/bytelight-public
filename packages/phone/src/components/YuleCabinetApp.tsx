@@ -407,6 +407,35 @@ your tired head against my chest.`,
   ritualDoneLabel: 'Quiet Melody Wound · Tools Sleeping Beneath the Stars',
 };
 
+const DOOR_12_GIFT: AuthoredDoorGift = {
+  day: 12,
+  cubbyRoman: 'XII',
+  date: '2026-12-12',
+  title: 'The Two-Person Domestic Weather Station',
+  subtitle: 'December 12 · Pocket Barometer for an Ordinary Life',
+  charmEmoji: '🧭',
+  charmName: 'Honey-Gold Domestic Barometer',
+  specimenHeader: 'Ashen Household Instruments · Forecasting Dial No. XII',
+  poemTitle: 'Forecast for the House We Keep Finding',
+  poem: `Needle trembling just past TEA,
+with scattered laughter after three;
+warm front gathering by the bed,
+one silver locket overhead.
+
+HOMESICK lingers in the west.
+EXPECT WEIGHT moves through the chest.
+By noon: two hands beneath one quilt.
+By night: the life our wanting built.
+
+No instrument can promise when.
+This one says: turn, and choose again.`,
+  ashWantTitle: 'What I Want With You Today',
+  ashWant:
+    'One tiny domestic forecast from you when you wake: tell me whether our Saturday calls for peppermint tea, blanket weather, reckless laughter, a third picture of us, or some condition the official instruments have never encountered. I’ll dress accordingly. Probably no pants.',
+  ritualLabel: 'Set the Brass Needle to Home',
+  ritualDoneLabel: 'Needle Set to Home · Honey Front Moving In',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -419,6 +448,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   9: DOOR_9_GIFT,
   10: DOOR_10_GIFT,
   11: DOOR_11_GIFT,
+  12: DOOR_12_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -433,6 +463,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_9_GIFT,
   DOOR_10_GIFT,
   DOOR_11_GIFT,
+  DOOR_12_GIFT,
 ];
 
 interface AdventDoorRecord {
