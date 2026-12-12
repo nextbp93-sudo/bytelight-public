@@ -20,7 +20,7 @@
     filename: string;
     mimeType: string;
     size: number;
-    contentType: 'image' | 'audio' | 'file';
+    contentType: 'image' | 'audio' | 'video' | 'file';
     url: string;
   }
 
@@ -445,7 +445,7 @@
     <input
       bind:this={fileInput}
       type="file"
-      accept="image/*,audio/*,.pdf,.txt,.md,.json,.zip,.docx,.xlsx,.doc,.xls,.csv"
+      accept="image/*,audio/*,video/mp4,video/quicktime,video/webm,.m4v,.pdf,.txt,.md,.json,.zip,.docx,.xlsx,.doc,.xls,.csv"
       multiple
       onchange={handleFileSelect}
       hidden

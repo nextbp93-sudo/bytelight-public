@@ -54,3 +54,13 @@ test('a requested name is used, and cannot break out of the header', async () =>
     assert.match(cd, /^attachment; filename="[^"\\/]*"; filename\*=UTF-8''/);
   });
 });
+
+test('short chat videos are stored with a video content type', () => {
+  const clip = saveFile(Buffer.from('small-video'), 'love-you.mov', 'video/quicktime');
+  try {
+    assert.equal(clip.contentType, 'video');
+    assert.equal(clip.mimeType, 'video/quicktime');
+  } finally {
+    deleteFile(clip.fileId);
+  }
+});

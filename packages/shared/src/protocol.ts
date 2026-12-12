@@ -16,7 +16,7 @@ export interface CommandRegistryEntry {
 // --- Client -> Server ---
 
 export type ClientMessage =
-  | { type: 'message'; threadId: string; content: string; contentType: 'text' | 'image' | 'audio' | 'file'; replyToId?: string; metadata?: Record<string, unknown>; clientId?: string }
+  | { type: 'message'; threadId: string; content: string; contentType: 'text' | 'image' | 'audio' | 'video' | 'file'; replyToId?: string; metadata?: Record<string, unknown>; clientId?: string }
   | { type: 'edit_message'; messageId: string; newContent: string }
   | { type: 'delete_message'; messageId: string }
   | { type: 'typing' }

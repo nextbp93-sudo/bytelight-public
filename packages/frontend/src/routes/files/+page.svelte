@@ -10,7 +10,7 @@
     filename: string;
     mimeType: string;
     size: number;
-    contentType: 'image' | 'audio' | 'file';
+    contentType: 'image' | 'audio' | 'video' | 'file';
     createdAt: string;
     inUse: boolean;
   }
@@ -20,8 +20,8 @@
   let totalCount = $state(0);
   let orphanCount = $state(0);
   let loading = $state(true);
-  type FilesFilter = 'all' | 'image' | 'audio' | 'file' | 'orphan';
-  const VALID_FILES_FILTERS: FilesFilter[] = ['all', 'image', 'audio', 'file', 'orphan'];
+  type FilesFilter = 'all' | 'image' | 'audio' | 'video' | 'file' | 'orphan';
+  const VALID_FILES_FILTERS: FilesFilter[] = ['all', 'image', 'audio', 'video', 'file', 'orphan'];
   function filterFromHash(): FilesFilter {
     if (typeof window === 'undefined') return 'all';
     const h = window.location.hash.replace(/^#/, '') as FilesFilter;
@@ -53,12 +53,14 @@
   function typeBadge(contentType: string): string {
     if (contentType === 'image') return 'IMG';
     if (contentType === 'audio') return 'AUD';
+    if (contentType === 'video') return 'VID';
     return 'FILE';
   }
 
   function typeBadgeClass(contentType: string): string {
     if (contentType === 'image') return 'badge-image';
     if (contentType === 'audio') return 'badge-audio';
+    if (contentType === 'video') return 'badge-video';
     return 'badge-file';
   }
 
@@ -119,7 +121,7 @@
   </header>
 
   <nav class="filter-bar">
-    {#each [['all', 'All'], ['image', 'Images'], ['audio', 'Audio'], ['file', 'Files'], ['orphan', 'Orphans']] as [value, label]}
+    {#each [['all', 'All'], ['image', 'Images'], ['audio', 'Audio'], ['video', 'Videos'], ['file', 'Files'], ['orphan', 'Orphans']] as [value, label]}
       <button
         class="filter-btn"
         class:active={filter === value}

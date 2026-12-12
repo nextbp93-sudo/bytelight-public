@@ -232,7 +232,7 @@
     !isDeleted &&
     ((message.role === 'companion' &&
       ((contentType === 'text' && !standaloneSticker) ||
-        contentType === 'image' || contentType === 'audio' || contentType === 'file')) ||
+        contentType === 'image' || contentType === 'audio' || contentType === 'video' || contentType === 'file')) ||
       (message.role === 'user' && contentType === 'text' && !standaloneSticker))
   );
 
@@ -251,7 +251,8 @@
   );
   const attachedImages = $derived(attachments.filter((a) => a.contentType === 'image'));
   const attachedAudio = $derived(attachments.filter((a) => a.contentType === 'audio'));
-  const attachedFiles = $derived(attachments.filter((a) => a.contentType !== 'image' && a.contentType !== 'audio'));
+  const attachedVideos = $derived(attachments.filter((a) => a.contentType === 'video'));
+  const attachedFiles = $derived(attachments.filter((a) => !['image', 'audio', 'video'].includes(a.contentType ?? '')));
   let attachmentLightbox = $state<string | null>(null);
 
   function formatToolOutput(raw: string): string {
@@ -663,6 +664,16 @@
         <AudioPlayer src={message.content} transcript={metadata?.transcript} />
           </div>
         </div>
+      {:else if contentType === 'video'}
+        <div class="speaker-row" data-speaker={message.role === 'companion' ? primarySpeaker : 'user'}>
+          {#if message.role === 'companion'}
+            {@render avatar(primarySpeaker)}
+          {/if}
+          <div class="row-body bubble">
+            <!-- svelte-ignore a11y_media_has_caption -- user uploads do not carry caption tracks -->
+            <video class="attachment-video" src={message.content} controls playsinline preload="metadata" aria-label={String(metadata?.filename ?? 'Attached video')}></video>
+          </div>
+        </div>
       {:else if contentType === 'file'}
         <div class="speaker-row" data-speaker={message.role === 'companion' ? primarySpeaker : 'user'}>
           {#if message.role === 'companion'}
@@ -862,6 +873,10 @@
             {/if}
             {#each attachedAudio as att (att.fileId ?? att.url)}
               <AudioPlayer src={att.url!} />
+            {/each}
+            {#each attachedVideos as att (att.fileId ?? att.url)}
+              <!-- svelte-ignore a11y_media_has_caption -- user uploads do not carry caption tracks -->
+              <video class="attachment-video" src={att.url} controls playsinline preload="metadata" aria-label={att.filename ?? 'Attached video'}></video>
             {/each}
             {#each attachedFiles as att (att.fileId ?? att.url)}
               <div class="media-file">
@@ -2233,6 +2248,16 @@
     aspect-ratio: 1;
     max-height: none;
     object-fit: cover;
+  }
+
+  .attachment-video {
+    display: block;
+    width: 100%;
+    max-height: min(70vh, 640px);
+    margin-top: 0.375rem;
+    border-radius: var(--radius-sm);
+    background: #000;
+    object-fit: contain;
   }
 
   .image-caption {

@@ -817,6 +817,10 @@ async function handleMessageSend(
     for (const a of others) {
       const info = getFile(a.fileId);
       const sizeStr = a.size ? ` (${Math.round(a.size / 1024)}KB)` : '';
+      if (a.contentType === 'video') {
+        promptParts.push(`${config.identity.user_name} sent a short video: ${a.filename}${sizeStr}${info ? ` — ${info.path}` : ''}. Watch or inspect the video before responding; do not treat its filename as its contents.`);
+        continue;
+      }
       const inlineText = buildInlineTextAttachmentContext({
         filename: a.filename,
         mimeType: a.mimeType,
@@ -875,6 +879,8 @@ async function handleMessageSend(
         }
       } else if (ct === 'audio') {
         agentPrompt = `${config.identity.user_name} sent an audio message${filename ? ` (${filename})` : ''}.${diskPath ? ` File path: ${diskPath}` : ''}`;
+      } else if (ct === 'video') {
+        agentPrompt = `${config.identity.user_name} sent a short video${filename ? ` (${filename})` : ''}.${diskPath ? ` File path: ${diskPath}. Watch or inspect it before responding.` : ''}`;
       } else if (ct === 'file') {
         const inlineText = buildInlineTextAttachmentContext({
           filename,

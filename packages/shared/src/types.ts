@@ -23,7 +23,7 @@ export interface Message {
   sequence: number;
   role: 'companion' | 'user' | 'system';
   content: string;
-  content_type: 'text' | 'image' | 'audio' | 'file';
+  content_type: 'text' | 'image' | 'audio' | 'video' | 'file';
   platform: Platform;
   metadata: Record<string, unknown> | null;
   /** Registry id of the companion (brain) that authored this message —

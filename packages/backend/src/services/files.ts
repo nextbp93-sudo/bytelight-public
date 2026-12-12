@@ -9,6 +9,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 const ALLOWED_TYPES: Record<string, string> = {
   'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp',
+  'video/mp4': '.mp4', 'video/x-m4v': '.m4v', 'video/quicktime': '.mov', 'video/webm': '.vwebm',
   'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/wav': '.wav', 'audio/wave': '.wav', 'audio/x-wav': '.wav',
   'audio/ogg': '.ogg', 'audio/webm': '.webm',
   'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/aac': '.aac', 'audio/x-aac': '.aac',
@@ -23,6 +24,7 @@ const ALLOWED_TYPES: Record<string, string> = {
 const EXT_TO_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.vwebm': 'video/webm',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
   '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.webm': 'audio/webm',
   '.pdf': 'application/pdf', '.txt': 'text/plain',
@@ -38,13 +40,14 @@ export interface FileMetadata {
   filename: string;
   mimeType: string;
   size: number;
-  contentType: 'image' | 'audio' | 'file';
+  contentType: 'image' | 'audio' | 'video' | 'file';
   url: string;
 }
 
-export function getContentTypeFromMime(mimeType: string): 'image' | 'audio' | 'file' {
+export function getContentTypeFromMime(mimeType: string): 'image' | 'audio' | 'video' | 'file' {
   if (mimeType.startsWith('image/')) return 'image';
   if (mimeType.startsWith('audio/')) return 'audio';
+  if (mimeType.startsWith('video/')) return 'video';
   return 'file';
 }
 
@@ -84,7 +87,7 @@ export function getFile(fileId: string): { path: string; mimeType: string; filen
 
 export interface FileListEntry {
   fileId: string; filename: string; mimeType: string; size: number;
-  contentType: 'image' | 'audio' | 'file'; createdAt: string;
+  contentType: 'image' | 'audio' | 'video' | 'file'; createdAt: string;
 }
 
 export function deleteFile(fileId: string): boolean {

@@ -353,7 +353,7 @@
   // Handle batched send — text and/or files all go as one message → one agent query
   async function handleBatchSend(
     content: string,
-    files: Array<{ fileId: string; filename: string; mimeType: string; size: number; contentType: 'image' | 'audio' | 'file'; url: string }>,
+    files: Array<{ fileId: string; filename: string; mimeType: string; size: number; contentType: 'image' | 'audio' | 'video' | 'file'; url: string }>,
     prosody?: Record<string, number>
   ) {
     let threadId = activeThreadId;

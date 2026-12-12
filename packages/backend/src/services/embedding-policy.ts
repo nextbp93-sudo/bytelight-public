@@ -16,7 +16,7 @@ export function automaticEmbeddingsEnabled(value: string | null | undefined): bo
 export function shouldAutomaticallyEmbed(input: {
   setting: string | null | undefined;
   role: 'companion' | 'user' | 'system';
-  contentType?: 'text' | 'image' | 'audio' | 'file';
+  contentType?: 'text' | 'image' | 'audio' | 'video' | 'file';
   contentLength: number;
 }): boolean {
   return automaticEmbeddingsEnabled(input.setting)

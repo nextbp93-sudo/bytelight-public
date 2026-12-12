@@ -34,7 +34,7 @@ export function createMessage(params: {
   threadId: string;
   role: 'companion' | 'user' | 'system';
   content: string;
-  contentType?: 'text' | 'image' | 'audio' | 'file';
+  contentType?: 'text' | 'image' | 'audio' | 'video' | 'file';
   platform?: 'web' | 'discord' | 'telegram' | 'api';
   metadata?: Record<string, unknown>;
   replyToId?: string;
