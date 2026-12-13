@@ -349,7 +349,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
     } else if (cropTarget === "single") {
       onThemeChange({ wallpaper: imageUrl });
     } else if (cropTarget === "lockscreen") {
-      onThemeChange({ lockScreenWallpaper: imageUrl });
+      onThemeChange({ lockScreenWallpaper: imageUrl, lockMovingWallpaper: false });
     } else {
       const currentWallpapers = [...(theme.wallpapers || [])];
       currentWallpapers[cropTarget as number] = imageUrl;
@@ -1489,7 +1489,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 const face = lockFaceOf(theme.lockFace);
                 const position = lockPositionOf(theme.lockClockPosition);
                 const size = lockSizeOf(theme.lockClockSize);
-                const wallpaper = theme.lockScreenWallpaper || theme.wallpaper;
+                const wallpaper = (theme.lockMovingWallpaper && theme.lockMovingPoster) || theme.lockScreenWallpaper || theme.wallpaper;
                 // Set once this face's clock, or the weather, has been dragged
                 // somewhere by hand.
                 const movedAt = lockClockAtOf(theme.lockClockAt, face);
@@ -1509,6 +1509,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 return (<>
                   <section className={cn("space-y-4 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
                     <h3 className={cn("micro-label", colors.accentText)}>Lock screen</h3>
+                    <MovingWallpaperRow lock theme={theme} onThemeChange={onThemeChange} colors={colors} accent={resolvedAccent} />
                     {/* Its own picture, which falls back to the home wallpaper when unset. */}
                     <div className="flex gap-6 items-center">
                       <div
@@ -1553,7 +1554,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                             colors.textMuted,
                           )}
                         >
-                          Lock Screen Background
+                          Still background
                         </p>
                         {theme.lockScreenWallpaper && (
                           <button

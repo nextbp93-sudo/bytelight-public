@@ -112,6 +112,8 @@ export interface AppTheme {
   type?: import('./lib/fonts').TypeSettings;
   textOverride?: string | null; // her Text color pick (hex); null = the theme's own text
   wallpaper?: string; // Base64 or URL (Single)
+  lockMovingWallpaper?: boolean;
+  lockMovingPoster?: string;
   lockScreenWallpaper?: string; // Base64 or URL for lock screen (falls back to wallpaper)
   wallpapers?: string[]; // Array of Base64 or URLs for slideshow
   slideshowEnabled?: boolean;

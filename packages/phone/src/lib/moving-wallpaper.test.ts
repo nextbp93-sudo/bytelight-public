@@ -16,3 +16,26 @@ test('videos play as video; GIFs and animated WebPs play as pictures; stills are
 test('the size limit is 20 MB', () => {
   assert.equal(MOVING_MAX_BYTES, 20 * 1024 * 1024);
 });
+
+import localforage from 'localforage';
+import * as motion from './moving-wallpaper.js';
+
+test('lock loop is independent, discard restores it and apply keeps removal', async (t) => {
+  const files = new Map<string, unknown>();
+  t.mock.method(localforage, 'getItem', async (key: string) => files.get(key));
+  t.mock.method(localforage, 'setItem', async (key: string, value: unknown) => files.set(key, value));
+  t.mock.method(localforage, 'removeItem', async (key: string) => files.delete(key));
+  const clip = (name: string): motion.StoredMoving => ({ blob: new Blob([name]), kind: 'video', name, type: 'video/mp4' });
+  await motion.restoreMovingFile(clip('home'));
+  await motion.lockMotion.restoreMovingFile(clip('lock'));
+  await motion.beginMovingDraft();
+  await motion.lockMotion.restoreMovingFile(clip('new'));
+  await motion.discardMovingDraft();
+  assert.equal((await motion.lockMotion.readMovingFile())?.name, 'lock');
+  await motion.beginMovingDraft();
+  await motion.lockMotion.removeMovingWallpaper();
+  motion.commitMovingDraft();
+  assert.equal(await motion.lockMotion.readMovingFile(), null);
+  assert.equal((await motion.readMovingFile())?.name, 'home');
+  await motion.removeMovingWallpaper();
+});

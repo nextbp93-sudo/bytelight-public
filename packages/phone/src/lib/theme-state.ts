@@ -12,6 +12,7 @@ export function reconcileThemeSnapshot(current: AppTheme, incoming: AppTheme, de
  * Newly uploaded wallpaper IDs follow the same rule as legacy data URLs. */
 export function themeFirstPaintCache(theme: AppTheme): AppTheme {
   const cache = { ...theme };
+  delete cache.lockMovingPoster;
   delete cache.wallpaper;
   delete cache.lockScreenWallpaper;
   delete cache.wallpapers;

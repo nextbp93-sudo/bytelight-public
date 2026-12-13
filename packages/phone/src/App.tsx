@@ -85,6 +85,7 @@ import { glassVars, textureAlpha, textureFitVars, textureOn } from './lib/glass'
 import { bakeTexture } from './lib/texture';
 import { effectiveType, typeVars } from './lib/fonts';
 import { loadUserFonts } from './lib/font-store';
+import { MovingBackground } from './components/MovingBackground';
 import { useMovingWallpaper } from './lib/moving-wallpaper';
 import { nameplateOf } from './lib/nameplate';
 import { hasUnapplied, type SettingsSnapshot } from './lib/apply';
@@ -325,37 +326,6 @@ function AppBackground({ theme }: { theme: AppTheme }) {
   );
 }
 
-// Slice 5: the moving wallpaper itself. Muted, looping, inline, no controls;
-// paused whenever the app is hidden (battery), and a still poster instead if
-// the phone asks for reduced motion. Same place and fade as the still one.
-function MovingBackground({ url, kind, poster }: { url: string; kind: 'video' | 'image'; poster?: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [reduce, setReduce] = useState(() =>
-    typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq) return;
-    const on = () => setReduce(mq.matches);
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    const sync = () => {
-      if (document.hidden) v.pause();
-      else void v.play().catch(() => { /* autoplay refused: the poster stays */ });
-    };
-    sync();
-    document.addEventListener('visibilitychange', sync);
-    return () => document.removeEventListener('visibilitychange', sync);
-  }, [url, reduce]);
-  const cls = 'absolute inset-0 z-0 opacity-80 pointer-events-none w-full h-full object-cover';
-  if (reduce && poster) return <img className={cls} src={poster} alt="Wallpaper" />;
-  if (kind === 'image') return <img className={cls} src={url} alt="Wallpaper" />;
-  return <video ref={ref} className={cls} src={url} poster={poster} autoPlay muted loop playsInline preload="auto" disablePictureInPicture aria-hidden="true" />;
-}
-
 export type OsScreen =
   | 'locked'
   | 'home'
@@ -580,6 +550,7 @@ export default function App() {
         delete parsed.wallpaper;
         delete parsed.lockScreenWallpaper;
         delete parsed.movingPoster;
+        delete parsed.lockMovingPoster;
         delete parsed.wallpapers;
         return parsed;
       } catch (e) {}
@@ -2195,6 +2166,7 @@ export default function App() {
             key="locked"
             onUnlock={() => setOsState('home')}
             nameplate={nameplateOf(appSettings)}
+            movingPoster={theme.lockMovingWallpaper ? theme.lockMovingPoster : undefined}
             wallpaper={theme.lockScreenWallpaper || (theme.movingWallpaper && theme.movingPoster) || theme.wallpaper}
             face={lockFaceOf(theme.lockFace)}
             position={lockPositionOf(theme.lockClockPosition)}

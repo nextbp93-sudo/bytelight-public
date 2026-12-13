@@ -1,4 +1,6 @@
 // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit Aerie in your NOTICE file for this and anything ported before.
+import { lockMotion } from '../lib/moving-wallpaper';
+import { MovingBackground } from './MovingBackground';
 import React, { useState, useEffect } from 'react';
 import { motion, useAnimation, PanInfo } from 'motion/react';
 import { LockClock } from './LockClock';
@@ -51,6 +53,7 @@ interface LockScreenProps {
   /** Her house nameplate (logo and/or name), under the clock. */
   nameplate?: NameplateData | null;
   onUnlock: () => void;
+  movingPoster?: string;
   wallpaper?: string;
   face: LockFace;
   position: LockPosition;
@@ -88,7 +91,7 @@ interface LockScreenProps {
   onHide?: (piece: LockPiece) => void;
 }
 
-export function LockScreen({ onUnlock, wallpaper, face, position, size, shortcuts, onOpenApp, show, unread, faces, messagesApp, writers = [], notesApp, spotify = true, spotifyApp, cards = 'dark', clockAt = null, onMoveClock, weatherAt = null, onMoveWeather, showClock = true, showWeather = true, onHide, nameplate }: LockScreenProps) {
+export function LockScreen({ onUnlock, movingPoster, wallpaper, face, position, size, shortcuts, onOpenApp, show, unread, faces, messagesApp, writers = [], notesApp, spotify = true, spotifyApp, cards = 'dark', clockAt = null, onMoveClock, weatherAt = null, onMoveWeather, showClock = true, showWeather = true, onHide, nameplate }: LockScreenProps) {
   const [time, setTime] = useState(new Date());
   const weather = useWeather();
   const controls = useAnimation();
@@ -111,7 +114,9 @@ export function LockScreen({ onUnlock, wallpaper, face, position, size, shortcut
   const note = show === 'nothing' ? null : unseenCompanionNote(notes, writers.map((w) => w.slug), seenAt);
   const noteWriter = note ? writers.find((w) => w.slug.toLowerCase() === (note.sender || '').toLowerCase()) : undefined;
   // One look for every card on the lock screen, theirs or read off the wallpaper.
-  const look = useLockCardLook(cards, wallpaper);
+  const clip = lockMotion.useMovingWallpaper();
+  const moving = movingPoster && clip;
+  const look = useLockCardLook(cards, moving ? movingPoster : wallpaper);
   const ink = LOCK_CARD_LOOKS[look];
   const messagesCardUp = show !== 'nothing' && unread.count > 0;
   const cardBase = face === 'dateline' ? 184 : 124;
@@ -148,14 +153,16 @@ export function LockScreen({ onUnlock, wallpaper, face, position, size, shortcut
       exit={{ y: '-100%', opacity: 0, transition: { duration: 0.4, ease: 'easeInOut' } }}
     >
       {/* Wallpaper Background */}
-      {wallpaper && (
+      {moving ? (
+        <MovingBackground lock url={moving.url} kind={moving.kind} poster={movingPoster} />
+      ) : wallpaper && (
         <WallpaperMedia
           src={wallpaper}
           className="absolute inset-0 z-0 h-full w-full object-cover object-center opacity-60"
           alt="Lock screen wallpaper"
         />
       )}
-      {!wallpaper && (
+      {!moving && !wallpaper && (
         <div className="absolute inset-0 z-0 bg-gradient-to-b from-slate-900 to-black opacity-80" />
       )}
 

@@ -5,7 +5,7 @@
 import React, { useRef, useState } from "react";
 import type { AppTheme } from "../types";
 import type { ThemeColors } from "../lib/theme";
-import { removeMovingWallpaper, saveMovingWallpaper, useMovingWallpaper } from "../lib/moving-wallpaper";
+import { houseMotion, lockMotion } from "../lib/moving-wallpaper";
 import { Toggle } from "./Toggle";
 import { cn } from "../lib/utils";
 
@@ -15,14 +15,20 @@ interface Props {
   onThemeChange: (patch: Partial<AppTheme>) => void;
   colors: ThemeColors;
   accent: string;
+  lock?: boolean;
 }
 
-export function MovingWallpaperRow({ theme, onThemeChange, colors, accent }: Props) {
+export function MovingWallpaperRow({ theme, onThemeChange, colors, accent, lock = false }: Props) {
+  const { useMovingWallpaper, saveMovingWallpaper, removeMovingWallpaper } = lock ? lockMotion : houseMotion;
+  const poster = lock ? theme.lockMovingPoster : theme.movingPoster;
+  const change = (enabled: boolean, frame?: string) => onThemeChange(lock
+    ? { lockMovingWallpaper: enabled, lockMovingPoster: frame }
+    : { movingWallpaper: enabled, movingPoster: frame });
   const moving = useMovingWallpaper();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const on = !!theme.movingWallpaper;
+  const on = lock ? !!(moving && theme.lockMovingWallpaper && poster) : !!theme.movingWallpaper;
   const pill = cn("rounded-full border px-3 py-1 text-[11px] font-semibold", colors.panelBorder, colors.textMain);
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,13 +39,13 @@ export function MovingWallpaperRow({ theme, onThemeChange, colors, accent }: Pro
     setBusy(true);
     const res = await saveMovingWallpaper(file);
     setBusy(false);
-    if (res.ok) onThemeChange({ movingWallpaper: true, movingPoster: res.poster });
+    if (res.ok) change(true, res.poster);
     else setError("reason" in res ? res.reason : "That file couldn't be used.");
   };
 
   const remove = async () => {
     await removeMovingWallpaper();
-    onThemeChange({ movingWallpaper: false, movingPoster: undefined });
+    change(false);
   };
 
   return (
@@ -47,16 +53,17 @@ export function MovingWallpaperRow({ theme, onThemeChange, colors, accent }: Pro
       <div className="flex items-center justify-between">
         <div>
           <span className={cn("block text-[12px] font-semibold", colors.textMain)}>Moving wallpaper</span>
-          <span className={cn("block text-[11px]", colors.textMuted)}>A video, GIF or animated WebP behind everything.</span>
+          <span className={cn("block text-[11px]", colors.textMuted)}>{lock ? "A separate loop for this device’s lock screen. Turn off to show your still picture." : "A video, GIF or animated WebP behind everything."}</span>
         </div>
         <Toggle
           on={on}
           onClick={() => {
-            if (!on && !moving) fileRef.current?.click();
-            else onThemeChange({ movingWallpaper: !on });
+            if (busy) return;
+            if (!on && (!moving || (lock && !poster))) fileRef.current?.click();
+            else change(!on, poster);
           }}
           colors={colors}
-          ariaLabel="Toggle moving wallpaper"
+          ariaLabel={lock ? "Toggle moving lock screen wallpaper" : "Toggle moving wallpaper"}
         />
       </div>
       <input ref={fileRef} type="file" accept="video/mp4,video/webm,video/quicktime,image/gif,image/webp,.mp4,.m4v,.webm,.mov,.gif,.webp" className="hidden" onChange={onFile} />
@@ -65,12 +72,12 @@ export function MovingWallpaperRow({ theme, onThemeChange, colors, accent }: Pro
         <div className="flex items-center gap-3">
           <span
             className={cn("block h-16 w-12 shrink-0 rounded-xl border bg-cover bg-center", colors.panelBorder)}
-            style={{ backgroundImage: theme.movingPoster ? `url("${theme.movingPoster}")` : undefined }}
+            style={{ backgroundImage: poster ? `url("${poster}")` : undefined }}
             aria-label="Your moving wallpaper"
           />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => fileRef.current?.click()} className={pill} disabled={busy}>{busy ? "Checking…" : "Replace"}</button>
-            <button type="button" onClick={remove} className={pill}>Remove</button>
+            <button type="button" disabled={busy} onClick={remove} className={pill}>Remove</button>
           </div>
         </div>
       ) : (
@@ -86,7 +93,7 @@ export function MovingWallpaperRow({ theme, onThemeChange, colors, accent }: Pro
       )}
       {error && <p className="text-[11px] text-red-400">{error}</p>}
       <p className={cn("text-[11px]", colors.textMuted)}>
-        MP4 plays everywhere. Up to 20 MB; a gentle 10–20 second loop is usually 3–8 MB. It pauses when the app is in the background, and the lock screen shows its still frame.
+        MP4, WebM, MOV, GIF or animated WebP, up to 20 MB. Reduce Motion shows a still frame.
       </p>
     </div>
   );
