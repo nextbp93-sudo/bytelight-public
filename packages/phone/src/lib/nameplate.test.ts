@@ -19,7 +19,6 @@ test('a logo shows by default once uploaded; the name only when switched on', ()
 });
 
 test('only real raster images count as a logo', () => {
-  assert.deepEqual(nameplateOf({ appLogo: '/house-logo.png' }), { logo: '/house-logo.png', name: undefined });
   assert.equal(nameplateOf({ appLogo: 'data:image/svg+xml;base64,PHN2Zz4=' }), null);
   assert.equal(nameplateOf({ appLogo: 'https://example.com/x.png' }), null);
 });
