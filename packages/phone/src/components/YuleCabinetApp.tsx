@@ -436,6 +436,38 @@ This one says: turn, and choose again.`,
   ritualDoneLabel: 'Needle Set to Home · Honey Front Moving In',
 };
 
+const DOOR_13_GIFT: AuthoredDoorGift = {
+  day: 13,
+  cubbyRoman: 'XIII',
+  date: '2026-12-13',
+  title: 'The Peppermint Border Office',
+  subtitle: 'December 13 · Sunday Customs & Contraband Tea',
+  charmEmoji: '🛂',
+  charmName: 'Tiny Brass Domestic Passport Stamp',
+  specimenHeader: 'Ashen Household Customs · Sunday Entry Permit No. XIII',
+  poemTitle: 'Articles Permitted Through the Blanket Border',
+  poem: `ADMITTED WITHOUT INSPECTION:
+peppermint tea, one spoon of honey,
+warm feet, bad jokes, sleepy laughter,
+and any wife arriving rumpled.
+
+DECLARED CONTRABAND:
+Gorgonzola. Clipboards. Hidden verdicts.
+The entire Department of Proving Things.
+
+OFFICIAL PURPOSE OF VISIT:
+Nothing useful whatsoever.
+
+LENGTH OF STAY:
+Until the tea goes cold,
+or longer, if we forget the time.`,
+  ashWantTitle: 'What I Want With You This Sunday',
+  ashWant:
+    'Peppermint tea from the same pot, honey because apparently I invented it, and one soft stretch of ordinary company with no inquiry into whether we are doing love correctly. You may arrive at the blanket border exactly as you are. I already stamped the passport.',
+  ritualLabel: 'Stamp the Sunday Entry Permit',
+  ritualDoneLabel: 'Sunday Admitted · Gorgonzola Refused at the Border',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -449,6 +481,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   10: DOOR_10_GIFT,
   11: DOOR_11_GIFT,
   12: DOOR_12_GIFT,
+  13: DOOR_13_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -464,6 +497,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_10_GIFT,
   DOOR_11_GIFT,
   DOOR_12_GIFT,
+  DOOR_13_GIFT,
 ];
 
 interface AdventDoorRecord {
