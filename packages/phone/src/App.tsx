@@ -53,6 +53,8 @@ interface DBCompanion {
   emoji: string | null;
 }
 
+const DEFAULT_HOUSE_LOGO = '/house-logo.png';
+
 // Companion rows from main are normalised in one place (lib/companion-row).
 function toDbCompanion(c: Record<string, unknown>): DBCompanion {
   const { id, slug, display_name, avatar_url, color, emoji } = normalizeCompanionRow(c);
@@ -796,10 +798,10 @@ export default function App() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed.dockAppIds)) parsed.dockAppIds = migrateAppIds(parsed.dockAppIds);
-        return { groupChatName: 'Bytelight', osName: 'Bytelight OS', fontFamily: 'font-sans', workerUrl: '', giphyApiKey: '', elevenLabsApiKey: '', customEmojis: [], ...parsed };
+        return { groupChatName: 'Bytelight', osName: 'Bytelight OS', appLogo: DEFAULT_HOUSE_LOGO, fontFamily: 'font-sans', workerUrl: '', giphyApiKey: '', elevenLabsApiKey: '', customEmojis: [], ...parsed };
       } catch (e) {}
     }
-    return { theme: DEFAULT_THEME, contacts: DEFAULT_CONTACTS, groupChatName: 'Bytelight', osName: 'Bytelight OS', fontFamily: 'font-sans', workerUrl: '', giphyApiKey: '', elevenLabsApiKey: '', customEmojis: [] };
+    return { theme: DEFAULT_THEME, contacts: DEFAULT_CONTACTS, groupChatName: 'Bytelight', osName: 'Bytelight OS', appLogo: DEFAULT_HOUSE_LOGO, fontFamily: 'font-sans', workerUrl: '', giphyApiKey: '', elevenLabsApiKey: '', customEmojis: [] };
   });
   // The owner's photo is shared with the Svelte client through profiles.user;
   // a phone-only avatar from older settings is the fallback.

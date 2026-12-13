@@ -13,7 +13,12 @@ export interface NameplateSettings {
 
 export interface Nameplate { logo?: string; name?: string }
 
-const isLogo = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v);
+// Uploaded logos are data URLs; the house may also ship its chosen default as
+// a same-origin raster asset. Never accept remote URLs here.
+const isLogo = (v: unknown): v is string => typeof v === 'string' && (
+  /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v)
+  || /^\/[a-zA-Z0-9/_-]+\.(png|jpe?g|webp|gif)(\?[^#]*)?$/.test(v)
+);
 
 /** What to show, or null when there's nothing (no logo and no name switched on). */
 export function nameplateOf(s: NameplateSettings): Nameplate | null {
