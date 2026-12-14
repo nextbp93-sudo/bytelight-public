@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { destination } from '../lib/house-magic';
 
-export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled: boolean) {
+export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled: boolean, onHeist?: () => void) {
   const reduced = useReducedMotion();
   const [napping, nap] = useState(false);
   useEffect(() => {
@@ -62,7 +62,7 @@ export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled:
         {transform:point(heist ? escape : dx * .55,dy * .56),offset:.8},
         {transform:point(0,0),offset:1}
       ], {duration});
-      flight.onfinish = home;
+      flight.onfinish = () => { home(); if (heist) onHeist?.(); };
     }
     const chase = (e: MouseEvent) => {
       if (e.target === meadow) run(e.clientX, e.clientY);
@@ -97,6 +97,6 @@ export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled:
       meadow.removeEventListener('click', chase);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [ref, enabled, reduced]);
+  }, [ref, enabled, reduced, onHeist]);
   return enabled && !reduced && napping;
 }

@@ -35,10 +35,15 @@ function Eyes({ closed }: { closed: boolean }) {
     </g>;
 }
 
-export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 0, zoomies = false }:
-  { place: Place; typing?: boolean; sends?: number; zoomies?: boolean }) {
+export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 0, zoomies = false, onHeist, onDen, onMail, accessory }:
+  { place: Place; typing?: boolean; sends?: number; zoomies?: boolean; onHeist?: () => void; onDen?: () => void; onMail?: () => void; accessory?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const sleeping = usePipZoomies(ref, zoomies);
+  const sleeping = usePipZoomies(ref, zoomies, onHeist);
+  const hold = useRef<number | undefined>(undefined);
+  const held = useRef(false);
+  const cancel = () => window.clearTimeout(hold.current);
+  useEffect(() => cancel, []);
+
   const previous = useRef(sends);
   const [reaction, react] = useState<{ kind: Reaction } | null>(null);
   useEffect(() => {
@@ -53,7 +58,19 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
   const pose = sleeping && !reaction ? "sleep" : foxPose(place, typing, reaction?.kind ?? null);
   const closed = pose === 'sleep' || pose === 'pet';
   return <button ref={ref} type="button" className="perch-fox" data-place={place} data-pose={pose}
-    aria-label="Pet the fox" onMouseDown={e => e.preventDefault()} onClick={() => react({kind:'pet'})}>
+    aria-label={onMail ? 'Open Pip’s letter' : 'Pet the fox'}
+    onPointerDown={e => {
+      held.current = false;
+      if (!onDen || !e.isPrimary) return;
+      cancel();
+      hold.current = window.setTimeout(() => { held.current = true; onDen(); }, 520);
+    }}
+    onPointerCancel={cancel} onPointerLeave={cancel} onPointerUp={cancel}
+    onContextMenu={e => { if (onDen) e.preventDefault(); }}
+    onMouseDown={e => e.preventDefault()} onClick={e => {
+      if (held.current && e.detail) return;
+      if (onMail) onMail(); else react({kind:'pet'});
+    }}>
     <svg viewBox="0 0 40 26" width="80" height="52" shapeRendering="crispEdges" aria-hidden="true">
       <g className="fox-tail">
         <path fill={ink} d="M20 23V17H24V14H27V11H29V9H32V8H36V7H39V14H38V17H36V20H33V22H30V23Z"/>
@@ -73,9 +90,14 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
         <Eyes closed={closed}/><g transform="translate(30 0) scale(-1 1)"><Eyes closed={closed}/></g>
         <path fill={ink} d="M13 15H17V16H16V17H14V16H13Z"/>
         <path fill="#ff9a84" d="M5 15H8V16H5ZM22 15H25V16H22Z"/>
+        {accessory === 'crown' && <path d="M10 5L9 0L13 2L15 -2L17 2L21 0L20 5Z" fill="#ffdc78" stroke={ink} strokeWidth=".6"/>}
+        {accessory === 'bow' && <path d="M19 4L24 6L28 3V10L24 8L19 10Z" fill="#e9a5ff" stroke={ink} strokeWidth=".6"/>}
       </g>
       <g className="fox-foot"><Paw/></g><g className="fox-foot" transform="translate(30 0) scale(-1 1)"><Paw/></g>
-      <path fill="#ffce59" stroke={ink} strokeWidth=".45" d="M15 20L16 22L19 23L16 24L15 26L14 24L11 23L14 22Z"/>
+      {onMail ? <g stroke={ink} strokeWidth=".6">
+        <rect x="7" y="17" width="16" height="10" fill="#fff1bf"/>
+        <path d="M7 17L15 23L23 17" fill="#ffdec4"/><circle cx="15" cy="23" r="2" fill="#b52052"/>
+      </g> : <path fill="#ffce59" stroke={ink} strokeWidth=".45" d="M15 20L16 22L19 23L16 24L15 26L14 24L11 23L14 22Z"/>}
       {pose === 'pet' && <path className="fox-love" fill="#ff95b8" stroke="#ffe2b0" strokeWidth=".5" d="M29 2H30V1H32V2H33V3H34V2H35V1H37V2H38V5H37V6H36V7H35V8H34V9H33V8H32V7H31V6H30V5H29Z"/>}
       {pose === 'send' && <path className="fox-love" fill="#ffe39b" d="M31 0L32 3L35 4L32 5L31 8L30 5L27 4L30 3ZM38 3V5H40V6H38V8H37V6H35V5H37V3Z"/>}
     </svg>

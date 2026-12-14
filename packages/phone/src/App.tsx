@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import "./components/starlight.css";
 import { HouseMagic } from './components/HouseMagic';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { isBackSwipe } from './lib/edge-swipe';
@@ -2196,6 +2197,7 @@ export default function App() {
         )}
         {osState === 'home' && !showSettings && (
           <HomeScreen
+            authenticated={authenticated}
             zoomies={appSettings.pipZoomies !== false}
             showFox={appSettings.showPerchFox !== false}
             key="home"

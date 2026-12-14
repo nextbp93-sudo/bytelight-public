@@ -1,5 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useRef, useState } from 'react';
+import { useStarlight } from './Starlight';
 import { PerchFox } from './PerchFox';
 import { Nameplate } from './Nameplate';
 import type { Nameplate as NameplateData } from '../lib/nameplate';
@@ -38,6 +39,7 @@ interface HomeScreenProps {
   quietLine: boolean;
   showFox?: boolean;
   zoomies?: boolean;
+  authenticated?: boolean;
   companions: WidgetCompanion[];
   stickyNoteColors?: string[];
   // The custom theme's accent, the one the Notes app paints from.
@@ -59,6 +61,7 @@ export function HomeScreen({
   quietLine,
   showFox = true,
   zoomies = true,
+  authenticated = false,
   companions,
   stickyNoteColors,
   themeAccent,
@@ -103,6 +106,7 @@ export function HomeScreen({
   }, [stickyNoteColors, themeAccent, colors.accent, themeMode]);
   // False for the whole of the exit animation, while this is still mounted.
   const present = useIsPresent();
+  const sky = useStarlight(authenticated && present);
 
   // Press-and-hold shows the tile's accent glow for as long as the finger
   // stays down; the app opens on RELEASE. Click can't do this — Android
@@ -147,6 +151,7 @@ export function HomeScreen({
       >
         {/* Her house nameplate, top left (App Identity). Empty space when off. */}
         <div className="min-w-0 flex-1">{nameplate && <Nameplate plate={nameplate} />}</div>
+        {sky.header}
         <button
           onClick={onLock}
           className={cn('bytelight-glass-button p-2 rounded-full opacity-80 hover:opacity-100', colors.textMain)}
@@ -207,7 +212,7 @@ export function HomeScreen({
             <QuietLine companions={companions} onOpen={() => openById('messages')} />
           </div>
         )}
-        {showFox && <PerchFox place="home" zoomies={zoomies && !sheet && present} />}
+        {showFox && <PerchFox place="home" {...sky.fox} zoomies={zoomies && !sheet && present && !sky.busy} />}
         <div className="bytelight-dock flex items-center gap-2 rounded-[1.4rem] px-3 py-2 max-w-full overflow-hidden">
           {/* Quick picks scroll sideways when there are more than fit;
               the Apps launcher stays pinned on the right. */}
