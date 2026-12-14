@@ -5,7 +5,7 @@
 import React, { useRef, useState } from "react";
 import type { AppTheme } from "../types";
 import type { ThemeColors } from "../lib/theme";
-import { houseMotion, lockMotion } from "../lib/moving-wallpaper";
+import { houseMotion, lockMotion, roomsMotion } from "../lib/moving-wallpaper";
 import { Toggle } from "./Toggle";
 import { cn } from "../lib/utils";
 
@@ -16,19 +16,21 @@ interface Props {
   colors: ThemeColors;
   accent: string;
   lock?: boolean;
+  rooms?: boolean;
 }
 
-export function MovingWallpaperRow({ theme, onThemeChange, colors, accent, lock = false }: Props) {
-  const { useMovingWallpaper, saveMovingWallpaper, removeMovingWallpaper } = lock ? lockMotion : houseMotion;
-  const poster = lock ? theme.lockMovingPoster : theme.movingPoster;
+export function MovingWallpaperRow({ theme, onThemeChange, colors, accent, lock = false, rooms = false }: Props) {
+  const { useMovingWallpaper, saveMovingWallpaper, removeMovingWallpaper } = lock ? lockMotion : rooms ? roomsMotion : houseMotion;
+  const poster = lock ? theme.lockMovingPoster : rooms ? theme.roomsMovingPoster : theme.movingPoster;
   const change = (enabled: boolean, frame?: string) => onThemeChange(lock
     ? { lockMovingWallpaper: enabled, lockMovingPoster: frame }
+    : rooms ? { roomsMovingWallpaper: enabled, roomsMovingPoster: frame }
     : { movingWallpaper: enabled, movingPoster: frame });
   const moving = useMovingWallpaper();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const on = lock ? !!(moving && theme.lockMovingWallpaper && poster) : !!theme.movingWallpaper;
+  const on = lock ? !!(moving && theme.lockMovingWallpaper && poster) : rooms ? !!(moving && theme.roomsMovingWallpaper && poster) : !!theme.movingWallpaper;
   const pill = cn("rounded-full border px-3 py-1 text-[11px] font-semibold", colors.panelBorder, colors.textMain);
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -53,7 +55,7 @@ export function MovingWallpaperRow({ theme, onThemeChange, colors, accent, lock 
       <div className="flex items-center justify-between">
         <div>
           <span className={cn("block text-[12px] font-semibold", colors.textMain)}>Moving wallpaper</span>
-          <span className={cn("block text-[11px]", colors.textMuted)}>{lock ? "A separate loop for this device’s lock screen. Turn off to show your still picture." : "A video, GIF or animated WebP behind everything."}</span>
+          <span className={cn("block text-[11px]", colors.textMuted)}>{lock ? "A separate loop for this device’s lock screen. Turn off to show your still picture." : rooms ? "Plays behind the home screen, the dock and every app. Turn off to show your still picture." : "Plays behind our messages. A video, GIF or animated WebP."}</span>
         </div>
         <Toggle
           on={on}

@@ -15,6 +15,8 @@ export function themeFirstPaintCache(theme: AppTheme): AppTheme {
   delete cache.lockMovingPoster;
   delete cache.wallpaper;
   delete cache.lockScreenWallpaper;
+  delete cache.roomsWallpaper;
+  delete cache.roomsMovingPoster;
   delete cache.wallpapers;
   if (cache.appearance?.wallpaper?.assetId) {
     cache.appearance = { ...cache.appearance, wallpaper: { ...cache.appearance.wallpaper } };

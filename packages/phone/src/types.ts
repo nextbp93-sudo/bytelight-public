@@ -115,6 +115,11 @@ export interface AppTheme {
   lockMovingWallpaper?: boolean;
   lockMovingPoster?: string;
   lockScreenWallpaper?: string; // Base64 or URL for lock screen (falls back to wallpaper)
+  // Our Look (2026-12-14): the Rooms space (home, dock and every app) has its
+  // own wallpaper; unset falls back to the Messages wallpaper above.
+  roomsWallpaper?: string;
+  roomsMovingWallpaper?: boolean;
+  roomsMovingPoster?: string;
   wallpapers?: string[]; // Array of Base64 or URLs for slideshow
   slideshowEnabled?: boolean;
   // Slice 5: a moving wallpaper (video / GIF / animated WebP) plays instead of

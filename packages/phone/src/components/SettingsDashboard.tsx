@@ -157,7 +157,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
   // Cropper state
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<
-    "single" | "lockscreen" | "avatar" | number
+    "single" | "lockscreen" | "rooms" | "avatar" | number
   >("single");
   // Which lock screen corner the shortcut picker is setting: 0 left, 1 right.
   const [lockCorner, setLockCorner] = useState<0 | 1>(0);
@@ -288,7 +288,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
 
   const handleImageUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
-    target: "single" | "lockscreen" | "avatar" | number,
+    target: "single" | "lockscreen" | "rooms" | "avatar" | number,
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -347,6 +347,8 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
         .catch(() => onSettingsChange({ userAvatar: imageUrl }));
     } else if (cropTarget === "single") {
       onThemeChange({ wallpaper: imageUrl });
+    } else if (cropTarget === "rooms") {
+      onThemeChange({ roomsWallpaper: imageUrl, roomsMovingWallpaper: false });
     } else if (cropTarget === "lockscreen") {
       onThemeChange({ lockScreenWallpaper: imageUrl, lockMovingWallpaper: false });
     } else {
@@ -1358,7 +1360,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
               <section className={cn("space-y-4 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
                 <div className="flex items-center justify-between">
                   <h3 className={cn("micro-label", colors.accentText)}>
-                    Atmosphere
+                    Messages wallpaper
                   </h3>
                   <div className="flex items-center gap-2">
                     <span
@@ -1516,6 +1518,33 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+              </section>
+
+              {/* Our Look (2026-12-14): the Rooms wallpaper, behind home, the dock and every app. */}
+              <section className={cn("space-y-4 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
+                <h3 className={cn("micro-label", colors.accentText)}>Rooms wallpaper</h3>
+                <p className={cn("text-[11px]", colors.textMuted)}>Behind the home screen, the dock and every app you open. Leave it empty and Rooms use the Messages wallpaper.</p>
+                <MovingWallpaperRow rooms theme={theme} onThemeChange={onThemeChange} colors={colors} accent={resolvedAccent} />
+                <div className="flex gap-6 items-center">
+                  <div className={cn("w-24 h-32 shrink-0 rounded-[24px] border-2 border-dashed flex items-center justify-center overflow-hidden relative group", colors.panelBg, colors.panelBorder)}>
+                    <label className="absolute inset-0 cursor-pointer z-10">
+                      <input type="file" onChange={(e) => handleImageUpload(e, "rooms")} className="hidden" accept="image/*" />
+                    </label>
+                    {theme.roomsWallpaper ? (
+                      <WallpaperMedia src={theme.roomsWallpaper} className="w-full h-full object-cover opacity-60" alt="Rooms wallpaper" />
+                    ) : (
+                      <ImageIcon size={28} className={colors.textMuted} strokeWidth={1.5} />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-3">
+                    <p className={cn("text-xs leading-relaxed font-medium text-left", colors.textMuted)}>Still background</p>
+                    {theme.roomsWallpaper && (
+                      <button onClick={() => onThemeChange({ roomsWallpaper: undefined })} className="text-[10px] font-bold uppercase tracking-widest opacity-80 hover:opacity-100" style={{ color: colors.accent }}>
+                        Reset Rooms wallpaper
+                      </button>
+                    )}
+                  </div>
                 </div>
               </section>
 

@@ -208,18 +208,20 @@ function createMotionSlot(KEY: string) {
 
 export const houseMotion = createMotionSlot(KEY);
 export const lockMotion = createMotionSlot('bytelight_lock_moving_wallpaper');
+export const roomsMotion = createMotionSlot('bytelight_rooms_moving_wallpaper');
 export const { useMovingWallpaper, saveMovingWallpaper, removeMovingWallpaper,
   readMovingFile, restoreMovingFile, markMovingTouched } = houseMotion;
 
 export async function beginMovingDraft() {
-  await Promise.all([houseMotion.beginMovingDraft(), lockMotion.beginMovingDraft()]);
+  await Promise.all([houseMotion.beginMovingDraft(), lockMotion.beginMovingDraft(), roomsMotion.beginMovingDraft()]);
 }
 
 export function commitMovingDraft() {
   houseMotion.commitMovingDraft();
   lockMotion.commitMovingDraft();
+  roomsMotion.commitMovingDraft();
 }
 
 export async function discardMovingDraft() {
-  await Promise.all([houseMotion.discardMovingDraft(), lockMotion.discardMovingDraft()]);
+  await Promise.all([houseMotion.discardMovingDraft(), lockMotion.discardMovingDraft(), roomsMotion.discardMovingDraft()]);
 }

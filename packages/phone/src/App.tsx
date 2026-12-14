@@ -85,7 +85,7 @@ import { bakeTexture } from './lib/texture';
 import { effectiveType, typeVars } from './lib/fonts';
 import { loadUserFonts } from './lib/font-store';
 import { MovingBackground } from './components/MovingBackground';
-import { useMovingWallpaper } from './lib/moving-wallpaper';
+import { useMovingWallpaper, roomsMotion } from './lib/moving-wallpaper';
 import { nameplateOf } from './lib/nameplate';
 import { hasUnapplied, type SettingsSnapshot } from './lib/apply';
 import { beginMovingDraft, commitMovingDraft, discardMovingDraft } from './lib/moving-wallpaper';
@@ -202,7 +202,7 @@ const DEFAULT_CONTACTS: Record<string, ContactProfile> = {
   }
 };
 
-function AppBackground({ theme }: { theme: AppTheme }) {
+function AppBackground({ theme, rooms = false }: { theme: AppTheme; rooms?: boolean }) {
   const [slideshowIndex, setSlideshowIndex] = useState(0);
 
   useEffect(() => {
@@ -222,6 +222,8 @@ function AppBackground({ theme }: { theme: AppTheme }) {
   // its file is on this device. Everything that needs a still reads its poster.
   const moving = useMovingWallpaper();
   const movingOn = Boolean(theme.movingWallpaper && moving);
+  const roomsMoving = roomsMotion.useMovingWallpaper();
+  const roomsMovingOn = Boolean(theme.roomsMovingWallpaper && roomsMoving);
   const frostSrc = movingOn
     ? theme.movingPoster
     : theme.slideshowEnabled && theme.wallpapers && theme.wallpapers.length > 0
@@ -282,6 +284,21 @@ function AppBackground({ theme }: { theme: AppTheme }) {
       if (made) { const old = made; setTimeout(() => URL.revokeObjectURL(old), 3000); }
     };
   }, [texSrc, texAlpha, texFit]);
+
+  // Our Look: the Rooms space wears its own wallpaper when one is set, and
+  // falls through to the Messages wallpaper below when it isn't.
+  if (rooms && roomsMovingOn && roomsMoving) {
+    return <MovingBackground url={roomsMoving.url} kind={roomsMoving.kind} poster={theme.roomsMovingPoster} />;
+  }
+  if (rooms && theme.roomsWallpaper) {
+    return (
+      <WallpaperMedia
+        className="absolute inset-0 z-0 opacity-80 pointer-events-none w-full h-full object-cover"
+        src={theme.roomsWallpaper}
+        alt="Rooms wallpaper"
+      />
+    );
+  }
 
   if (movingOn && moving) {
     return <MovingBackground url={moving.url} kind={moving.kind} poster={theme.movingPoster} />;
@@ -2122,7 +2139,7 @@ export default function App() {
       {customThemeStyles && <style>{customThemeStyles}</style>}
       <AppearanceRuntime appearance={theme.appearance} section={showSettings ? 'settings' : osState} legacyMotion={theme.fx?.motion} />
       {/* Global Wallpaper Layer */}
-      <AppBackground theme={theme} />
+      <AppBackground theme={theme} rooms={osState !== 'messages' && osState !== 'locked'} />
       {/* The Cosmos aura lives on the house itself, under every screen: the
           chat, the drawer and every app show it through their own glass.
           Painted only under .skin-cosmos (index.css). */}

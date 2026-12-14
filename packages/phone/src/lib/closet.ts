@@ -30,6 +30,7 @@ export const LOOK_KEYS = [
   'movingWallpaper',
   'movingPoster',
   'lockScreenWallpaper',
+  'roomsWallpaper',
   'lockFace',
   'lockCards',
   'stickyNoteColors',
