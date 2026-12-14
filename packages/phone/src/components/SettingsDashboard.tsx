@@ -25,9 +25,6 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { AppTheme, ThemeId, ThemeMode, AppSettings, type AppThemePreset, type AppearanceSaveResult } from "../types";
 import type { VoiceCompanion } from "../lib/voices";
-import { AppearancePreview } from "./AppearancePreview";
-import { AppearanceStudio } from "./AppearanceStudio";
-import { DesktopLookQuickCard } from "./DesktopLookQuickCard";
 import { MovingWallpaperRow } from "./MovingWallpaperRow";
 import { THEMES, themeRadiusPx, withAccentOverride, ACCENT_PALETTES, TYPOGRAPHY_PRESETS, fontStack } from "../lib/theme";
 import { APPS, migrateAppIds } from "../lib/apps";
@@ -575,11 +572,9 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
         <div className="space-y-8">
           {activeTab === "appearance" && (
             <>
-              <DesktopLookQuickCard theme={theme} onThemeChange={onThemeChange} />
-              <AppearancePreview theme={displayTheme} companions={companions} section={previewSection} userAvatar={shownAvatar} userRing={appSettings.userAvatarColor} />
-              <AppearanceStudio theme={theme} appSettings={appSettings} companions={companions} colors={colors}
-                onApplyTheme={handleApplyTheme} onPresetsSave={handlePresetsSave} validatePresets={validatePresets} syncError={syncError} settingsSaving={settingsSaving} onRetrySync={onRetrySync}
-                onPreviewChange={onPreviewChange} onPreviewSectionChange={setPreviewSection} />
+              {/* Em's skin card and the Advanced appearance maze were retired 2026-12-14
+                  for the single "Our Look" page (plan canvas a4f81c2e). The saved
+                  appearance still renders through AppearanceRuntime. */}
 
               {/* Appearance Mode */}
               <section className={cn("space-y-4 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>

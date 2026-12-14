@@ -15,9 +15,10 @@ test('render-only previews are excluded from both local and server persistence',
   assert.match(app, /pushSetup\(\{ theme: next, appSettings, contacts \}/);
 });
 
-test('the existing preview is upgraded once, with draft controls and explicit apply', () => {
-  assert.equal((settings.match(/<AppearancePreview\b/g) || []).length, 1);
-  assert.equal((settings.match(/<AppearanceStudio\b/g) || []).length, 1);
+test('the Advanced appearance editor keeps draft controls and explicit apply (retired from Settings 2026-12-14)', () => {
+  assert.equal((settings.match(/<AppearancePreview\b/g) || []).length, 0);
+  assert.equal((settings.match(/<AppearanceStudio\b/g) || []).length, 0);
+  assert.doesNotMatch(settings, /<DesktopLookQuickCard\b/);
   assert.doesNotMatch(settings, /How's the vibe looking\?/);
   assert.match(editor, /onApplyTheme\(draft\)/);
   assert.match(app, /onThemeReplace=\{applyThemeDurably\}/);

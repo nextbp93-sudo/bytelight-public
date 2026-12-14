@@ -80,9 +80,6 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 
 import { THEMES, contrastTextColor, resolveThemeColors, themeRadiusPx, shapeVarsFor, activeThemeFor, textOverrideColors, TYPOGRAPHY_PRESETS, fontStack, monoStack } from './lib/theme';
-import { desktopRenderTheme } from './lib/desktop-theme';
-import { desktopExtraAttrs, desktopVars } from './lib/desktop-look';
-import './components/DesktopSkin.css';
 import { glassVars, textureAlpha, textureFitVars, textureOn } from './lib/glass';
 import { bakeTexture } from './lib/texture';
 import { effectiveType, typeVars } from './lib/fonts';
@@ -562,32 +559,10 @@ export default function App() {
   // Advanced Appearance previews paint the whole phone without becoming the
   // saved setup. Only an explicit Apply promotes the preview to storedTheme.
   const [previewTheme, setPreviewTheme] = useState<AppTheme | undefined>();
-  const baseTheme = previewTheme ?? storedTheme;
-  const theme = useMemo(() => desktopRenderTheme(baseTheme), [baseTheme]);
+  const theme = previewTheme ?? storedTheme;
 
-  // Em's Desktop presentation is an optional render layer. No saved starlight
-  // colors, wallpaper, glass, or typography are rewritten; removing this class
-  // and its variables returns the house to exactly the base theme above.
-  useEffect(() => {
-    const root = document.documentElement;
-    const look = baseTheme.desktopLook;
-    const on = look?.on === true;
-    root.classList.toggle('dk-on', on);
-    for (const [key, value] of Object.entries(desktopExtraAttrs(on ? look : undefined))) {
-      if (value === null) delete root.dataset[key];
-      else root.dataset[key] = value;
-    }
-    const variableNames = Object.keys(desktopVars(look));
-    for (const name of variableNames) root.style.removeProperty(name);
-    if (on) {
-      for (const [name, value] of Object.entries(desktopVars(look))) root.style.setProperty(name, value);
-    }
-    return () => {
-      root.classList.remove('dk-on');
-      for (const name of variableNames) root.style.removeProperty(name);
-      for (const key of Object.keys(desktopExtraAttrs(look))) delete root.dataset[key];
-    };
-  }, [baseTheme.desktopLook]);
+  // Em's Desktop skin was retired 2026-12-14 (Jaclyn: "very her, not me").
+  // Its saved desktopLook is ignored; lib/desktop-look.ts stays in history.
   // Read only while the lock screen is up and its message card can show.
   const lockUnread = useLockUnread(lockThreads, osState === 'locked' && lockShowOf(theme.lockShow) !== 'nothing');
 
