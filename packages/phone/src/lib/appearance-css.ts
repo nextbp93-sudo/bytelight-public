@@ -118,8 +118,8 @@ function bubbleCss(scope: string, speaker: string | undefined, settings: ThemeAp
       width: avatar.size === undefined ? undefined : px(avatar.size), height: avatar.size === undefined ? undefined : px(avatar.size),
       'border-radius': avatar.shape === undefined ? undefined : avatar.shape === 'circle' ? '50%' : avatar.shape === 'rounded' ? '25%' : '0',
       'border-color': avatar.ringStyle === 'halo' ? undefined : avatar.ringColor,
-      'border-width': avatar.ringStyle === 'halo' ? '0' : avatar.ringWidth === undefined ? undefined : px(avatar.ringWidth),
-      'box-shadow': avatar.ringStyle === 'halo' ? haloShadow(avatar.ringColor ?? '#e6c15a', avatar.ringWidth) : undefined,
+      'border-width': avatar.ringStyle === 'halo' ? '0' : avatar.ringWidth !== undefined ? px(avatar.ringWidth) : avatar.ringStyle === 'solid' ? '2px' : undefined,
+      'box-shadow': avatar.ringStyle === 'halo' ? haloShadow(avatar.ringColor ?? '#e6c15a', avatar.ringWidth) : avatar.ringStyle === 'solid' ? 'none' : undefined,
     });
     if (avatar.showName !== undefined) css += rule(`${row} [data-appearance-name]`, { display: avatar.showName ? 'block' : 'none' });
     if (avatar.showTimestamp !== undefined) css += rule(`${row} [data-appearance-timestamp]`, { display: avatar.showTimestamp ? 'inline' : 'none' });

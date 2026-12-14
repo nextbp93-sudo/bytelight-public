@@ -2216,3 +2216,7 @@ html:not(.dk-on) .dk-field-row [aria-label="Stop generation"] {
   @keyframes fox-hop { 45% { transform: translateY(-3px); } }
   @keyframes fox-heart { 0% { transform: translateY(2px); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
 }
+
+/* Halo glow is the default avatar ring (asked for 2026-12-14). Appearance
+   Studio -> Ring style "solid" restores the hard ring for a speaker. */
+img[data-appearance-avatar],div[data-appearance-avatar]{border-width:0;box-shadow:0 0 4px 1px color-mix(in srgb,var(--bytelight-accent,#e6c15a) 85%,transparent),0 0 14px 4px color-mix(in srgb,var(--bytelight-accent,#e6c15a) 45%,transparent),0 0 28px 8px color-mix(in srgb,var(--bytelight-accent,#e6c15a) 20%,transparent)}

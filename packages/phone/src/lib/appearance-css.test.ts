@@ -125,6 +125,9 @@ test('halo ring style swaps the hard ring for a soft glow', () => {
   assert.doesNotMatch(css, /border-color:#e6c15a/);
   const solid = buildAppearanceCss({ chat: { user: { avatar: { ringColor: '#abc', ringWidth: 2 } } } });
   assert.doesNotMatch(solid, /box-shadow/);
+  const explicitSolid = buildAppearanceCss({ chat: { user: { avatar: { ringStyle: 'solid' } } } });
+  assert.match(explicitSolid, /box-shadow:none!important/);
+  assert.match(explicitSolid, /border-width:2px!important/);
 });
 
 test('card section overrides and bubble default roles resolve independently', () => {
