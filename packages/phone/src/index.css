@@ -2227,3 +2227,18 @@ img[data-appearance-avatar],div[data-appearance-avatar]{border-width:0;box-shado
    wallpaper. */
 html.bl-clear-glass.dark :is(.bytelight-message-bubble, .backdrop-blur-md) { text-shadow: 0 1px 2px rgba(0,0,0,.65), 0 0 6px rgba(0,0,0,.35); }
 html.bl-clear-glass:not(.dark) :is(.bytelight-message-bubble, .backdrop-blur-md) { text-shadow: 0 1px 2px rgba(255,255,255,.7), 0 0 6px rgba(255,255,255,.4); }
+
+/* Our Look: header faces (2026-12-14). Halo by default with a slow shimmer;
+   Avatar frame "ring" keeps the solid circle, "none" shows just the photo. */
+@keyframes bl-halo-shimmer {
+  0%, 100% { box-shadow: 0 0 4px 1px color-mix(in srgb, var(--bytelight-accent) 80%, transparent), 0 0 12px 3px color-mix(in srgb, var(--bytelight-accent) 40%, transparent), 0 0 22px 6px color-mix(in srgb, var(--bytelight-accent) 16%, transparent); }
+  50% { box-shadow: 0 0 6px 2px color-mix(in srgb, var(--bytelight-accent) 95%, transparent), 0 0 18px 5px color-mix(in srgb, var(--bytelight-accent) 55%, transparent), 0 0 30px 9px color-mix(in srgb, var(--bytelight-accent) 24%, transparent); }
+}
+html:not([data-avatar-frame="ring"]):not([data-avatar-frame="none"]) .bl-header-avatar { border-width: 0 !important; animation: bl-halo-shimmer 4.5s ease-in-out infinite; }
+html[data-avatar-frame="none"] .bl-header-avatar { border-width: 0 !important; box-shadow: none; }
+@keyframes bl-star-twinkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.8; }
+  50% { transform: scale(1.1) rotate(45deg); opacity: 1; }
+}
+.bl-header-star { filter: drop-shadow(0 0 3px var(--bytelight-accent)) drop-shadow(0 1px 1px rgba(0,0,0,.6)); animation: bl-star-twinkle 3.2s ease-in-out infinite; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .bl-header-avatar, .bl-header-star { animation: none !important; } }

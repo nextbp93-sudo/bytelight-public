@@ -2075,6 +2075,9 @@ export default function App() {
     for (const [k, v] of Object.entries(glassOut)) root.style.setProperty(k, v);
     // Our Look phase 4 readability guard: very clear glass gets a soft shadow under its words.
     root.classList.toggle('bl-clear-glass', (theme.glass?.opacity ?? 72) < 45);
+    // Our Look: the header faces follow the same Avatar frame as the message faces.
+    const frameAvatar = theme.appearance?.chat?.defaults?.avatar;
+    root.dataset.avatarFrame = frameAvatar?.ringStyle === 'solid' ? ((frameAvatar.ringWidth ?? 2) === 0 ? 'none' : 'ring') : 'halo';
     const glass = glassOut['--bl-glass'];
     root.classList.toggle('bl-frost-painted', theme.glass?.bubbleFrost === 'painted');
     // The legacy surface names now ARE the glass, so the ~55 inline uses in
@@ -2108,7 +2111,7 @@ export default function App() {
       if (v) root.style.setProperty(k, v);
       else root.style.removeProperty(k);
     }
-  }, [colors, theme.mode, theme.id, theme.customColors, theme.shapeRadius, theme.skin, theme.fx, theme.accentOverride, theme.accentPalette, theme.typography, theme.textOverride, theme.glass, theme.type, appSettings.fontFamily]);
+  }, [colors, theme.mode, theme.id, theme.customColors, theme.shapeRadius, theme.skin, theme.fx, theme.accentOverride, theme.accentPalette, theme.typography, theme.textOverride, theme.glass, theme.type, theme.appearance, appSettings.fontFamily]);
 
   // Her uploaded fonts: load from the device and register once at start.
   useEffect(() => { void loadUserFonts(); }, []);
@@ -2605,7 +2608,7 @@ export default function App() {
                 {(threadCompanions.length > 0 ? threadCompanions : dbCompanions.length > 0 ? dbCompanions : Object.values(contacts)).map((c: any, index: number) => (
                   <div 
                     key={c.id || c.slug || index}
-                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center overflow-hidden transition-all duration-500 group-hover:scale-110 border-2"
+                    className="bl-header-avatar w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center overflow-hidden transition-all duration-500 group-hover:scale-110 border-2"
                     style={{ 
                       backgroundColor: (c.color || colors.accent) + '22',
                       borderColor: c.color || colors.accent,
@@ -2620,13 +2623,10 @@ export default function App() {
                     )}
                   </div>
                 ))}
-                <span 
-                  className={cn(
-                    "absolute bottom-0 right-0 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full border-2 z-20",
-                    theme.id === 'monochrome' && theme.mode === 'light' ? "border-black" : "border-white dark:border-neutral-900"
-                  )} 
-                  style={{ backgroundColor: theme.id === 'monochrome' && theme.mode === 'light' ? 'white' : colors.accent }}
-                />
+                {/* Our Look: a tiny twinkling North Star means "here" (2026-12-14). */}
+                <svg className="bl-header-star absolute -bottom-1 -right-1.5 z-20 h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 0 L14.2 9.8 L24 12 L14.2 14.2 L12 24 L9.8 14.2 L0 12 L9.8 9.8 Z" fill="var(--bytelight-accent)" />
+                </svg>
               </div>
               {!isSearching && (
                 <motion.div className="min-w-0" initial={{ opacity: 0, x: -5 }} animate={{ opacity: 1, x: 0 }}>
