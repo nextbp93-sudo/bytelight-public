@@ -42,6 +42,7 @@ function Door() {
     if (!el || done) return;
     if (!el.showModal) { setDone(true); return; }
     el.showModal();
+    el.focus({ preventScroll: true });
     return () => {
       el.close();
       audio?.pause();

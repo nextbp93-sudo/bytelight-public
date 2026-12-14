@@ -48,7 +48,9 @@ dialog.threshold {
   background: transparent; border: none; border-radius: 50%;
   -webkit-tap-highlight-color: transparent;
 }
-.threshold-tug:focus-visible { outline: 1px solid #ffefcc; }
+/* Keep keyboard focus visible on the prompt, not over the painted silver. */
+.threshold-tug:focus { outline: none; }
+.threshold-tug:focus-visible + [role="status"] { outline: 2px solid #ffcf83; outline-offset: 2px; }
 .threshold-art span, .threshold-skip {
   position: absolute; border: 1px solid #ffd59266; border-radius: 2em;
   background: #311427bc; padding: .5em 1em; white-space: nowrap;
