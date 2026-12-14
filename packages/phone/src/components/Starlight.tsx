@@ -4,20 +4,35 @@ import { moon, prefix, starlightMail, type Letter } from '../lib/starlight';
 import { useBackHandler } from '../lib/use-back-handler';
 import { PerchFox } from './PerchFox';
 
-function Pearl({ path }: {path:string}) {
+// Keep the original artwork in the owner's private theme library.
+function useMoonArt(active:boolean) {
+  const [src,setSrc] = useState<string>();
+  useEffect(() => {
+    if (!active) return;
+    const abort = new AbortController();
+    apiFetch('/api/theme-assets',{signal:abort.signal})
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        const art = data?.assets?.find((a:{name:string}) => a.name === 'starlight-moon.jpg');
+        if (!abort.signal.aborted && art?.url?.startsWith('/api/theme-assets/')) setSrc(art.url);
+      }).catch(() => { /* Offline: keep the phase visible in pearl. */ });
+    return () => abort.abort();
+  },[active]);
+  return active ? src : undefined;
+}
+
+function Pearl({ path, src }: {path:string; src?:string}) {
   const id = useId();
+  // Map the disc in the 717 x 1280 portrait (centre 358, 647; radius 332)
+  // onto the phase geometry. One shadow, so texture survives on both sides.
   return <svg className="lunar-pearl" viewBox="-8 -8 116 116" aria-hidden="true">
-    <defs><radialGradient id={id} cx=".38" cy=".32" r=".7">
-      <stop stopColor="#fffef0"/><stop offset=".65" stopColor="#ffe0c1"/><stop offset="1" stopColor="#b484db"/>
-    </radialGradient></defs>
-    <defs><radialGradient id={id+'night'} cx=".62" cy=".45" r=".6">
-      <stop stopColor="#281531"/><stop offset=".8" stopColor="#4b2956"/><stop offset="1" stopColor="#946581"/>
-    </radialGradient></defs>
-    <circle cx="50" cy="50" r="45" fill={'url(#'+id+'night)'} stroke="#ecc5ff" strokeWidth="1.5"/>
-    <path fill={'url(#'+id+')'} d={path}/>
-    <g fill="#9a679c" opacity=".12"><circle cx="74" cy="49" r="10"/><circle cx="25" cy="33" r="8"/><circle cx="41" cy="75" r="6"/></g>
-    <g fill="#fff4d1">{Array.from({length:62},(_,i)=><circle key={i} cx={50+Math.cos(i*2.4)*Math.sqrt(i)*5.5} cy={50+Math.sin(i*2.4)*Math.sqrt(i)*5.5} r={i%4===0?.85:.4}/>)}</g>
-    <path fill="#fff6bd" d="M87 0L90 14L104 17L90 20L87 34L84 20L70 17L84 14Z M10 64L12 74L22 76L12 78L10 88L8 78L-2 76L8 74Z"/>
+    <defs><clipPath id={id}><circle cx="50" cy="50" r="45"/></clipPath></defs>
+    <g clipPath={'url(#'+id+')'}>
+      <circle cx="50" cy="50" r="45" fill="#ffe7c6"/>
+      {src && <image href={src} x="1.47" y="-37.7" width="97.2" height="173.5"/>}
+      <path d={'M0 0H100V100H0Z '+path} fillRule="evenodd" fill="#170b24" opacity=".88"/>
+    </g>
+    <circle cx="50" cy="50" r="45" fill="none" stroke="#ffdbb6" strokeOpacity=".55" strokeWidth=".7"/>
   </svg>;
 }
 
@@ -92,6 +107,7 @@ function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
       {Array.from({length:Math.min(n,30)},(_,i)=><span key={i} style={{left:(6+i*37%88)+'%',top:(8+i*17%55)+'%'}}>✦</span>)}
       <PerchFox place="rooms" accessory={stash.accessory}/>
     </div>
+    <div className="pip-veil">
     <h2>Pip’s Secret Stash</h2>
     <small>{n} stolen star{n===1?'':'s'} · on this device</small>
     <p>{n>=1?'🥄 A suspicious spoon':'First star unlocks a treasure'}{n>=3?' · 🧡 Carnelian heart':''}{n>=7?' · 🪡 Fairy thimble':''}</p>
@@ -101,10 +117,12 @@ function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
       {stash.recent.length===0 && <p>No convictions. I remain suspicious.</p>}
       {stash.recent.map((t,i)=><p key={t}>#{n-i} · {new Date(t).toLocaleString([], {month:'short', day:'numeric',hour:'numeric',minute:'2-digit'})} — {['Caught glittering.','Claims it followed him.','Evidence buried.','Pawprints everywhere.'][(n-i)%4]}</p>)}
     </section>
+    </div>
   </>;
 }
 
 export function useStarlight(active:boolean) {
+  const art = useMoonArt(active);
   const [panel,show]=useState<'moon'|'den'|'mail'|null>(null);
   const [selection,select]=useState<string>();
   const [letters,setLetters]=useState<Letter[]>([]);
@@ -177,19 +195,21 @@ export function useStarlight(active:boolean) {
     busy:visible || !!delivery,
     fox:{ onHeist, accessory:stash.accessory, onDen:()=>show('den'), onMail:delivery?()=>{select(delivery.id);show('mail');}:undefined },
     header:<>
-      <button className="pip-moon" aria-label={sky.name+' · Starlight'} onClick={()=>show('moon')}><Pearl path={sky.path}/></button>
-      {visible && <dialog ref={dialog} className="pip-sky" aria-label="Starlight" onCancel={close}>
+      <button className="pip-moon" aria-label={sky.name+' · Starlight'} onClick={()=>show('moon')}><Pearl src={art} path={sky.path}/></button>
+      {visible && <dialog ref={dialog} className="pip-sky" data-panel={panel} aria-label="Starlight" onCancel={close}>
+        <div className="pip-scroll" key={selection ?? panel}>
         <button className="pip-close" aria-label="Close" onClick={close}>×</button>
         <nav>{(['moon','den','mail'] as const).map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>{show(p);select(undefined);}}>{['Moon','Den','Letters'][i]}{p==='mail' && delivery?' ✦':''}</button>)}</nav>
         {panel==='moon' && <>
-          <div className="pip-scene pip-night"><Pearl path={sky.path}/></div><h2>{sky.name}</h2>
+          <div className="pip-scene pip-night"><Pearl src={art} path={sky.path}/></div><div className="pip-veil"><h2>{sky.name}</h2>
           <small>{sky.percent}% illuminated · House lore</small>
           <p className="pip-lore">{sky.lore}</p>
-          <small>Hold Pip to peek beneath the floorboards.</small>
+          <small>Hold Pip to peek beneath the floorboards.</small></div>
         </>}
         {panel==='den' && <><Den stash={stash} wear={accessory=>change({accessory})}/>{!saved && <p>Storage unavailable. Stash won’t survive a reload.</p>}</>}
         {panel==='mail' && <>
           {!letter && <div className="pip-scene pip-desk" aria-hidden="true"/>}
+          <div className="pip-veil">
           <h2>Letters Under Starlight</h2>
           {error && <button onClick={refresh}>Couldn’t reach the vault. Retry</button>}
           {!letter ? <>
@@ -198,8 +218,9 @@ export function useStarlight(active:boolean) {
           </> : <article className="pip-paper" key={letter.id}>
             <strong className="pip-heading"><PressedFlower/>{letter.title?.slice(prefix.length)}<PressedFlower/></strong>
             {letter.content!==undefined ? <p>{letter.content}</p> : opening ? <p>Opening…</p> : <Foil reveal={reveal}/>}
-          </article>}
+          </article>}</div>
         </>}
+        </div>
       </dialog>}
     </>
   };
