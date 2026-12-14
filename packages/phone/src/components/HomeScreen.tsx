@@ -37,6 +37,7 @@ interface HomeScreenProps {
   widgetSpots: Layout;
   quietLine: boolean;
   showFox?: boolean;
+  zoomies?: boolean;
   companions: WidgetCompanion[];
   stickyNoteColors?: string[];
   // The custom theme's accent, the one the Notes app paints from.
@@ -57,6 +58,7 @@ export function HomeScreen({
   widgetSpots,
   quietLine,
   showFox = true,
+  zoomies = true,
   companions,
   stickyNoteColors,
   themeAccent,
@@ -179,6 +181,7 @@ export function HomeScreen({
       <div
         className="flex flex-1 flex-col justify-end px-5"
         style={{ paddingBottom: (quietLine ? 150 : 106) + nookBar + (showFox ? 46 : 0) }}
+        data-meadow=""
         {...holdHandlers}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -204,7 +207,7 @@ export function HomeScreen({
             <QuietLine companions={companions} onOpen={() => openById('messages')} />
           </div>
         )}
-        {showFox && <PerchFox place="home" />}
+        {showFox && <PerchFox place="home" zoomies={zoomies && !sheet && present} />}
         <div className="bytelight-dock flex items-center gap-2 rounded-[1.4rem] px-3 py-2 max-w-full overflow-hidden">
           {/* Quick picks scroll sideways when there are more than fit;
               the Apps launcher stays pinned on the right. */}

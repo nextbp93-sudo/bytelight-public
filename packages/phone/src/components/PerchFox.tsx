@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { usePipZoomies } from './usePipZoomies';
 
 type Place = 'home' | 'chat' | 'rooms';
 type Reaction = 'pet' | 'send';
@@ -34,8 +35,10 @@ function Eyes({ closed }: { closed: boolean }) {
     </g>;
 }
 
-export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 0 }:
-  { place: Place; typing?: boolean; sends?: number }) {
+export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 0, zoomies = false }:
+  { place: Place; typing?: boolean; sends?: number; zoomies?: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const sleeping = usePipZoomies(ref, zoomies);
   const previous = useRef(sends);
   const [reaction, react] = useState<{ kind: Reaction } | null>(null);
   useEffect(() => {
@@ -47,9 +50,9 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
     const id = setTimeout(() => react(null), 1350);
     return () => clearTimeout(id);
   }, [reaction]);
-  const pose = foxPose(place, typing, reaction?.kind ?? null);
+  const pose = sleeping && !reaction ? "sleep" : foxPose(place, typing, reaction?.kind ?? null);
   const closed = pose === 'sleep' || pose === 'pet';
-  return <button type="button" className="perch-fox" data-place={place} data-pose={pose}
+  return <button ref={ref} type="button" className="perch-fox" data-place={place} data-pose={pose}
     aria-label="Pet the fox" onMouseDown={e => e.preventDefault()} onClick={() => react({kind:'pet'})}>
     <svg viewBox="0 0 40 26" width="80" height="52" shapeRendering="crispEdges" aria-hidden="true">
       <g className="fox-tail">
@@ -71,7 +74,7 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
         <path fill={ink} d="M13 15H17V16H16V17H14V16H13Z"/>
         <path fill="#ff9a84" d="M5 15H8V16H5ZM22 15H25V16H22Z"/>
       </g>
-      <Paw/><g transform="translate(30 0) scale(-1 1)"><Paw/></g>
+      <g className="fox-foot"><Paw/></g><g className="fox-foot" transform="translate(30 0) scale(-1 1)"><Paw/></g>
       <path fill="#ffce59" stroke={ink} strokeWidth=".45" d="M15 20L16 22L19 23L16 24L15 26L14 24L11 23L14 22Z"/>
       {pose === 'pet' && <path className="fox-love" fill="#ff95b8" stroke="#ffe2b0" strokeWidth=".5" d="M29 2H30V1H32V2H33V3H34V2H35V1H37V2H38V5H37V6H36V7H35V8H34V9H33V8H32V7H31V6H30V5H29Z"/>}
       {pose === 'send' && <path className="fox-love" fill="#ffe39b" d="M31 0L32 3L35 4L32 5L31 8L30 5L27 4L30 3ZM38 3V5H40V6H38V8H37V6H35V5H37V3Z"/>}

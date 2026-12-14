@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { allowTilt } from '../lib/house-magic';
 import {
   X,
   Moon,
@@ -168,6 +169,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
 
+  const [tiltDenied, setTiltDenied] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
   const [pushTestState, setPushTestState] = useState<"idle" | "sending" | "sent">("idle");
   const sendPushTest = async () => {
@@ -1277,6 +1279,34 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 <Toggle on={appSettings.showPerchFox !== false} colors={colors}
                   ariaLabel="Show pocket fox"
                   onClick={() => onSettingsChange({ showPerchFox: appSettings.showPerchFox === false })} />
+              </section>
+              <section className={cn("space-y-4 p-4 rounded-2xl border", colors.panelBg, colors.panelBorder)}>
+                <h3 className={cn("micro-label", colors.accentText)}>House magic</h3>
+                {([
+                  ["jewelFoil", "Holographic gold", "Light sweeps across the Home and Rooms buttons."],
+                  ["touchDust", "Stardust fingertips", "Little stars on wallpaper, jewel, fox and send taps."],
+                  ["pipZoomies", "Pip’s zoomies", "Tap empty Home wallpaper to send Pip chasing. Double-tap him to steal a star."],
+                ] as const).map(([key, label, hint]) => (
+                  <div key={key} className="flex items-center justify-between gap-3">
+                    <div>{label}<p className={cn("text-xs", colors.textMuted)}>{hint}</p></div>
+                    <Toggle on={appSettings[key] !== false} colors={colors} ariaLabel={label}
+                      onClick={() => onSettingsChange({ [key]: appSettings[key] === false })} />
+                  </div>
+                ))}
+                {appSettings.jewelFoil !== false && (
+                  <div className="flex items-center justify-between gap-3">
+                    <div>Phone tilt<p className={cn("text-xs", colors.textMuted)}>
+                      {tiltDenied ? "Motion unavailable. Touch still works." : "Let the gold follow your phone’s angle on supported devices."}
+                    </p></div>
+                    <Toggle on={!!appSettings.jewelTilt} colors={colors} ariaLabel="Phone tilt"
+                      onClick={async () => {
+                        const next = !appSettings.jewelTilt;
+                        if (next && !(await allowTilt())) { setTiltDenied(true); return; }
+                        setTiltDenied(false);
+                        onSettingsChange({ jewelTilt: next });
+                      }} />
+                  </div>
+                )}
               </section>
 
               {/* Send button icon */}

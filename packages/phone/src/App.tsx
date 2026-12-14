@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { HouseMagic } from './components/HouseMagic';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { isBackSwipe } from './lib/edge-swipe';
 import { runBackHandler } from './lib/back-stack';
@@ -2153,6 +2154,8 @@ export default function App() {
 
       {/* Bytelight auth gate — overlays everything when a passcode is required */}
       <BytelightLoginGate />
+      <HouseMagic foil={!showSettings && (osState === "home" || osState === "appdrawer") && appSettings.jewelFoil !== false}
+        tilt={!!appSettings.jewelTilt} dust={appSettings.touchDust !== false} />
 
       {/* Mounted above every screen, so it only ever gets to draw a status dot
           out here. The failure text is hers to read inside the Studio — her
@@ -2193,6 +2196,7 @@ export default function App() {
         )}
         {osState === 'home' && !showSettings && (
           <HomeScreen
+            zoomies={appSettings.pipZoomies !== false}
             showFox={appSettings.showPerchFox !== false}
             key="home"
             onOpenApp={openApp}

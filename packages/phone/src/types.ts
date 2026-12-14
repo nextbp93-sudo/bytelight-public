@@ -219,6 +219,10 @@ export interface AppSettings {
   // Icon shown on the chat-input send button. Maps to the SEND_ICONS
   // table in lib/sendIcons.ts; falls back to the paper-plane default.
   showPerchFox?: boolean;
+  pipZoomies?: boolean;
+  jewelFoil?: boolean;
+  jewelTilt?: boolean;
+  touchDust?: boolean;
   sendIconId?: string;
   // The owner's own bubble avatar (small base64 data URL) and ring color,
   // shown beside her messages in main chat — the user-side counterpart of

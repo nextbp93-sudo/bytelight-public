@@ -1,0 +1,37 @@
+.house-dust { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 95; }
+.house-dust i, .pip-loot {
+  position: absolute; width: 13px; height: 13px; margin: -6.5px;
+  background: #ffe6a0;
+  clip-path: polygon(50% 0,59% 36%,80% 20%,64% 42%,100% 50%,64% 58%,80% 80%,59% 64%,50% 100%,41% 64%,20% 80%,36% 58%,0 50%,36% 42%,20% 20%,41% 36%);
+}
+.house-dust i { animation: scatter-gold .68s ease-out both; }
+.house-dust i:nth-child(3n) { background: #dec1ff; animation-duration: .82s; }
+.house-dust i:nth-child(3n+1) { background: #fff9ee; width: 9px; height: 9px; }
+@keyframes scatter-gold {
+  from { opacity: 0; transform: scale(.2); }
+  25% { opacity: 1; }
+  60% { opacity: .95; }
+  to { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(95deg) scale(.55); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .house-foil :is(.bytelight-dock-tile,.bytelight-app-tile) { position: relative; }
+  .house-foil :is(.bytelight-dock-tile,.bytelight-app-tile)::after {
+    content: ''; position: absolute; inset: 1px; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(116deg, transparent 31%, #c695ff32 41%, #ffdfa25c 47%, #fffbe79e 50%, #ffb88750 53%, #a4e5ff40 59%, transparent 68%);
+    background-size: 280% 190%; background-position: var(--foil-x, 38%) var(--foil-y, 40%);
+    mix-blend-mode: screen; transition: background-position .18s ease-out;
+    animation: gleam-in 1.25s ease-out;
+  }
+  @keyframes gleam-in { from { background-position: 0% 0%; } 70% { background-position: 100% 100%; } }
+}
+.perch-fox[data-running] { pointer-events: none; }
+.perch-fox[data-running] svg { animation: pip-bound .24s steps(4) infinite; }
+.perch-fox[data-running] .fox-tail { animation-duration: .32s; }
+.perch-fox[data-running] .fox-foot { animation: pip-stride .24s steps(2) infinite alternate; }
+.perch-fox[data-running] .fox-foot:last-of-type { animation-direction: alternate-reverse; }
+@keyframes pip-bound { 50% { translate: 0 -5px; } }
+@keyframes pip-stride { to { translate: 0 2px; } }
+.pip-loot {
+  pointer-events: none; left: 38%; top: 85%; width: 22px; height: 22px; margin: -11px;
+  background: radial-gradient(white 12%,#ffdf59 32%,#ff9e45 85%);
+}
