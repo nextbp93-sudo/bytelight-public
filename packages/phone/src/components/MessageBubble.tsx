@@ -655,11 +655,13 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
               decoding="async"
               onError={() => setAvatarFailed(true)}
               className="w-9 h-9 rounded-full object-cover border-2"
+              data-appearance-avatar=""
               style={{ borderColor: colors.accent }}
             />
           ) : (
             <div
               className={cn("w-9 h-9 rounded-full flex items-center justify-center text-base font-bold border-2", colors.compBubbleBg)}
+              data-appearance-avatar=""
               style={{ borderColor: colors.accent, color: themeMode === 'dark' ? '#fff' : '#000', opacity: 0.9 }}
             >
               {message.sender!.charAt(0).toUpperCase()}
@@ -1660,6 +1662,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
             loading="lazy"
             decoding="async"
             className="w-9 h-9 rounded-full object-cover border-2"
+            data-appearance-avatar=""
             style={{ borderColor: userAvatarColor || 'transparent' }}
           />
         </div>
