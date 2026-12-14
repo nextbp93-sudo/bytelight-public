@@ -2078,3 +2078,13 @@ h1, h2, h3, .micro-label {
 
 :root,body,.bytelight-root{--bytelight-accent:#e6c15a!important;--bytelight-on-accent:#090807!important}
 .bytelight-shell-header h1,.bytelight-home-wordmark{font-family:"Magic Retro",Georgia,serif!important;font-style:normal!important;color:#e6c15a!important;letter-spacing:0.02em!important}
+
+/* Feathered ink shadows keep the wallpaper visible right to the lettering. */
+.lock-inscription, .lock-sky {
+  color: #fff0d6;
+  text-shadow: 0 1px 3px #2c091e, 0 0 9px #45102e;
+  background: radial-gradient(ellipse closest-side, #42132aaa, #47112c70 60%, transparent);
+}
+.lock-inscription svg, .lock-sky svg, .lock-inscription img {
+  filter: drop-shadow(0 1px 2px #37112ddd);
+}

@@ -46,8 +46,8 @@ test('with no way to read a picture, auto stays dark rather than guessing', asyn
 
 test('the switch reaches the lock screen cards, from Settings, and nothing is blurred', () => {
   const lock = read('../components/LockScreen.tsx');
-  assert.equal((lock.match(/\$\{ink\.card\}/g) ?? []).length, 3, 'the message card, the note card and the status card wear the look');
-  assert.match(lock, /const look = useLockCardLook\(cards, wallpaper\);/, 'one look, from the owner switch and the wallpaper behind it');
+  assert.equal((lock.match(/\$\{ink\.card\}/g) ?? []).length, 2, 'message and note cards retain the selected look');
+  assert.match(lock, /const look = useLockCardLook\(cards, moving \? movingPoster : wallpaper\);/, 'one look, from the owner switch and the wallpaper behind it');
   assert.doesNotMatch(lock, /rounded-2xl border border-white\/15 bg-black\/45/, 'no card keeps the old fixed dark');
   assert.match(read('../App.tsx'), /cards=\{lockCardsOf\(theme\.lockCards\)\}/, 'the owner switch reaches the lock screen');
   const settings = read('../components/SettingsDashboard.tsx');
@@ -56,4 +56,15 @@ test('the switch reaches the lock screen cards, from Settings, and nothing is bl
   for (const source of [lock, read('./lock-cards.ts')]) {
     assert.doesNotMatch(source, /backdrop-blur|backdrop-filter|backdropFilter/, 'nothing is blurred');
   }
+});
+
+test('status is a signed, tappable line, with the privacy gates intact', () => {
+  const lock = read('../components/LockScreen.tsx');
+  assert.match(lock, /statusRows = show === 'nothing' \? \[\]/);
+  const signature = lock.slice(lock.indexOf('{statusRows.length > 0 &&'), lock.indexOf('{spotify &&'));
+  assert.match(signature, /lock-inscription/);
+  assert.match(signature, /font-yule-pen/);
+  assert.match(signature, /onOpenApp\(messagesApp\)/);
+  assert.match(signature, /show === 'first-line' && s.line/);
+  assert.doesNotMatch(signature, /ink\.card/);
 });

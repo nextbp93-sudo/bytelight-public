@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, CloudMoon, CloudSun, Moon, Sun, CloudRain, Snowflake, X } from 'lucide-react';
 import { clampClockAt, clockParts, type ClockAt, type LockFace, type LockPiece, type LockPosition, type LockSize } from '../lib/lock-clock';
 import { haptic } from '../lib/utils';
+import { LockSky } from './LockSky';
 import { WallpaperMedia } from './WallpaperMedia';
 
 export interface LockWeather {
@@ -240,12 +241,12 @@ function WeatherPill({ weather, at, onMove, onHide }: { weather: LockWeather; at
       at={at}
       onMove={onMove}
       onHide={onHide}
-      layout="flex items-center gap-1.5 rounded-[var(--shape-control)] bg-black/30 px-3 py-1.5 border border-white/10"
+      layout="lock-sky flex items-center gap-1 px-2 min-h-[44px]"
       homeClass="top-12 right-4"
       homeStyle={{ marginTop: 'var(--sat)' }}
     >
-      {weatherIcon(weather.code, isDaytime(weather))}
-      <span className="text-xs font-medium">{weather.temp}°F</span>
+      <LockSky code={weather.code} day={isDaytime(weather)} />
+      <span className="font-yule-press text-[18px] italic">{weather.temp}°F</span>
     </Placed>
   );
 }

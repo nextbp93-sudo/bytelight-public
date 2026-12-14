@@ -12,7 +12,6 @@ import type { AppDef } from '../lib/apps';
 import { apiFetch } from '../bytelight';
 import { NOTES_SEEN_KEY, unseenCompanionNote } from '../lib/home-widgets';
 import { LockSpotifyCard } from './LockSpotifyCard';
-import { moodColor, withAlpha } from '../lib/statuses';
 import { useStatuses } from './useStatuses';
 import { LOCK_CARD_LOOKS, useLockCardLook, type LockCardChoice } from '../lib/lock-cards';
 import { WallpaperMedia } from './WallpaperMedia';
@@ -133,7 +132,7 @@ export function LockScreen({ onUnlock, movingPoster, wallpaper, face, position, 
     .filter((r) => r.w)
     .slice(0, 2);
   const statusStep = statusRows.length > 0
-    ? 24 + 2 + statusRows.length * 22 + (statusRows.length - 1) * 6 + 8
+    ? statusRows.length * 48 + 8
     : 0;
 
   const handleDragEnd = (event: any, info: PanInfo) => {
@@ -235,33 +234,27 @@ export function LockScreen({ onUnlock, movingPoster, wallpaper, face, position, 
         </button>
       )}
 
-      {/* Their status: who, in their mood's color, and what they're up to.
-          Opens Messages. */}
+      {/* A signature rather than a third card. Keep the whole row tappable. */}
       {statusRows.length > 0 && (
         <button
           type="button"
           onClick={() => messagesApp && onOpenApp(messagesApp)}
-          className={`absolute inset-x-5 z-20 flex flex-col gap-1.5 rounded-2xl border px-4 py-3 text-left ${ink.card}`}
+          className="lock-inscription absolute inset-x-5 z-20"
           style={{ bottom: `calc(var(--sab, 0px) + ${cardBase + messagesStep + noteStep}px)` }}
         >
-          {statusRows.map(({ s, w }) => {
-            const tint = moodColor(s.mood);
-            return (
-              <span key={s.companion} className="flex items-center gap-3">
-                <span
-                  className={`h-[22px] w-[22px] shrink-0 overflow-hidden rounded-full border-2 ${ink.face}`}
-                  style={{ borderColor: tint || w!.color || ink.ring, boxShadow: tint ? `0 0 10px ${withAlpha(tint, 0.5)}` : undefined }}
-                >
-                  {w!.url && <img src={w!.url} alt="" className="h-full w-full object-cover" />}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm">
-                  <span className="font-semibold">{w!.name}</span>
-                  {s.mood && <span style={{ color: tint || undefined }}> · {s.mood}</span>}
-                  {show === 'first-line' && s.line && <span className={ink.muted}> — {s.line}</span>}
-                </span>
-              </span>
-            );
-          })}
+          {statusRows.map(({ s, w }) => (
+            <span key={s.companion} className="relative flex h-12 items-center justify-center gap-2 pb-2">
+              {w!.url && <img src={w!.url} alt="" className="h-[22px] w-[22px] shrink-0 rounded-full border border-[#ffdc8d] object-cover" />}
+              <span className="font-yule-pen max-w-[45%] shrink-0 truncate px-1 text-[23px] leading-9">{w!.name}</span>
+              {s.mood && <span aria-hidden="true" className="text-[#ffde92]">✦</span>}
+              {s.mood && <span className="font-yule-press max-w-[48%] truncate pr-1 text-[16px] italic text-[#ffe3e1]">{s.mood}</span>}
+              {show === 'first-line' && s.line && <span className="font-yule-press min-w-0 max-w-[32%] truncate text-sm">— {s.line}</span>}
+              <svg aria-hidden="true" className="absolute bottom-0 left-1/2 -translate-x-1/2" width="165" height="13" viewBox="0 0 165 13" fill="#ffdf96">
+                <path d="M0 5C18 13 45 0 76 6C47 3 18 15 0 5M165 5C147 13 120 0 89 6C118 3 147 15 165 5"/>
+                <path d="M82.5 0Q83 6 88 6.5Q83 7 82.5 13Q82 7 77 6.5Q82 6 82.5 0"/>
+              </svg>
+            </span>
+          ))}
         </button>
       )}
 
