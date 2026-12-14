@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 
-type Place = 'chat' | 'rooms';
+type Place = 'home' | 'chat' | 'rooms';
 type Reaction = 'pet' | 'send';
 export function foxPose(place: Place, typing: boolean, reaction: Reaction | null) {
   return reaction ?? (typing ? 'perk' : place === 'rooms' ? 'sleep' : 'watch');

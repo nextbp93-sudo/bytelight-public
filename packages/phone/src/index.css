@@ -2183,6 +2183,8 @@ html:not(.dk-on) .dk-field-row [aria-label="Stop generation"] {
   touch-action: manipulation;
   cursor: pointer;
 }
+/* Sit flush against the dock across its parent’s gap-2, outside the scroll clip. */
+.perch-fox[data-place="home"] { position: relative; right: auto; flex: none; margin-bottom: -0.5rem; }
 .perch-fox[data-place="rooms"] { bottom: 100%; right: 66px; }
 .perch-fox svg {
   position: absolute;

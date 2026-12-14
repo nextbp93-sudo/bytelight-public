@@ -1272,7 +1272,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
               <section className={cn("flex items-center justify-between gap-3 p-4 rounded-2xl border", colors.panelBg, colors.panelBorder)}>
                 <div>
                   <h3 className={cn("micro-label", colors.accentText)}>Pocket fox</h3>
-                  <p className={cn("text-xs", colors.textMuted)}>Perch in Messages and Rooms. Tap for a scritch.</p>
+                  <p className={cn("text-xs", colors.textMuted)}>Perch on Home, in Messages and in Rooms. Tap for a scritch.</p>
                 </div>
                 <Toggle on={appSettings.showPerchFox !== false} colors={colors}
                   ariaLabel="Show pocket fox"

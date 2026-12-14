@@ -1,5 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import React, { useRef, useState } from 'react';
+import { PerchFox } from './PerchFox';
 import { Nameplate } from './Nameplate';
 import type { Nameplate as NameplateData } from '../lib/nameplate';
 import { motion, useIsPresent } from 'motion/react';
@@ -35,6 +36,7 @@ interface HomeScreenProps {
   // Where each one sits, once any has been moved (lib/home-widgets.ts).
   widgetSpots: Layout;
   quietLine: boolean;
+  showFox?: boolean;
   companions: WidgetCompanion[];
   stickyNoteColors?: string[];
   // The custom theme's accent, the one the Notes app paints from.
@@ -54,6 +56,7 @@ export function HomeScreen({
   widgets,
   widgetSpots,
   quietLine,
+  showFox = true,
   companions,
   stickyNoteColors,
   themeAccent,
@@ -175,7 +178,7 @@ export function HomeScreen({
           and the long press that opens the widget sheet. */}
       <div
         className="flex flex-1 flex-col justify-end px-5"
-        style={{ paddingBottom: (quietLine ? 150 : 106) + nookBar }}
+        style={{ paddingBottom: (quietLine ? 150 : 106) + nookBar + (showFox ? 46 : 0) }}
         {...holdHandlers}
         onContextMenu={(e) => e.preventDefault()}
       >
@@ -201,6 +204,7 @@ export function HomeScreen({
             <QuietLine companions={companions} onOpen={() => openById('messages')} />
           </div>
         )}
+        {showFox && <PerchFox place="home" />}
         <div className="bytelight-dock flex items-center gap-2 rounded-[1.4rem] px-3 py-2 max-w-full overflow-hidden">
           {/* Quick picks scroll sideways when there are more than fit;
               the Apps launcher stays pinned on the right. */}

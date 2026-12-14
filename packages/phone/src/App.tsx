@@ -2193,6 +2193,7 @@ export default function App() {
         )}
         {osState === 'home' && !showSettings && (
           <HomeScreen
+            showFox={appSettings.showPerchFox !== false}
             key="home"
             onOpenApp={openApp}
             onOpenDrawer={() => setOsState('appdrawer')}
