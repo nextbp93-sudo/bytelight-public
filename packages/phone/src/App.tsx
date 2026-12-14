@@ -86,6 +86,7 @@ import { effectiveType, typeVars } from './lib/fonts';
 import { loadUserFonts } from './lib/font-store';
 import { MovingBackground } from './components/MovingBackground';
 import { useMovingWallpaper, roomsMotion } from './lib/moving-wallpaper';
+import { spaceWallpaper, useWallpaperAccent, withLookAccent, type LookSpace } from './lib/wallpaper-accent';
 import { nameplateOf } from './lib/nameplate';
 import { hasUnapplied, type SettingsSnapshot } from './lib/apply';
 import { beginMovingDraft, commitMovingDraft, discardMovingDraft } from './lib/moving-wallpaper';
@@ -577,6 +578,10 @@ export default function App() {
   // saved setup. Only an explicit Apply promotes the preview to storedTheme.
   const [previewTheme, setPreviewTheme] = useState<AppTheme | undefined>();
   const theme = previewTheme ?? storedTheme;
+  // Our Look phase 3: the accent each space wears, read off its wallpaper.
+  const lookSpace: LookSpace = osState === 'locked' ? 'lock' : osState === 'messages' ? 'messages' : 'rooms';
+  const autoAccent = useWallpaperAccent(theme.lookAccent === 'mine' ? undefined : spaceWallpaper(theme, lookSpace));
+  const accentTheme = useMemo(() => withLookAccent(theme, autoAccent), [theme, autoAccent]);
 
   // Em's Desktop skin was retired 2026-12-14 (Jaclyn: "very her, not me").
   // Its saved desktopLook is ignored; lib/desktop-look.ts stays in history.
@@ -585,7 +590,7 @@ export default function App() {
 
   // Update theme-color meta tag, Native Status Bar, and Body Background
   useEffect(() => {
-    const activeTheme = activeThemeFor(theme);
+    const activeTheme = activeThemeFor(accentTheme);
     const colors = activeTheme[theme.mode];
     const resolved = resolveThemeColors(colors);
     const pageBgColor = theme.id === 'custom'
@@ -641,7 +646,7 @@ export default function App() {
       };
       syncNativeBars();
     }
-  }, [theme, osState, showSettings]);
+  }, [theme, accentTheme, osState, showSettings]);
 
   const customThemeStyles = useMemo(() => {
     if (theme.id !== 'custom' || !theme.customColors) return null;
@@ -1795,7 +1800,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [generating]);
 
-  const activeTheme = activeThemeFor(theme);
+  const activeTheme = activeThemeFor(accentTheme);
   const colors = activeTheme[theme.mode];
   // The Type card (Slice 4) drives fonts through CSS variables now. The old
   // System Font class only stays while she hasn't touched the Type card (it

@@ -2076,7 +2076,8 @@ h1, h2, h3, .micro-label {
   backdrop-filter: blur(6px) !important;
 }
 
-:root,body,.bytelight-root{--bytelight-accent:#e6c15a!important;--bytelight-on-accent:#090807!important}
+/* The forced gold accent was retired 2026-12-14 (Our Look phase 3): the
+   accent now follows each wallpaper or her own pick; gold is the fallback. */
 .bytelight-shell-header h1,.bytelight-home-wordmark{font-family:"Magic Retro",Georgia,serif!important;font-style:normal!important;color:#e6c15a!important;letter-spacing:0.02em!important}
 
 /* Feathered ink shadows keep the wallpaper visible right to the lettering. */

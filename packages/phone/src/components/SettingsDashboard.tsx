@@ -664,14 +664,29 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
               {/* Accent Color — BL's own section: Custom picker, Use palette,
                   and the sixteen named accents (ACCENT_PALETTES, verbatim). */}
               <section className={cn("space-y-3 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
-                <h3 className={cn("micro-label", colors.accentText)}>Accent Color</h3>
+                <h3 className={cn("micro-label", colors.accentText)}>Colors</h3>
+                {/* Our Look phase 3: where the accent comes from. */}
+                <div className="grid grid-cols-2 gap-2">
+                  {([["wallpaper", "Match each wallpaper", "Buttons and highlights take their color from the wallpaper behind them. Messages, Rooms and the lock screen can each glow their own way."], ["mine", "My own color", "One color you choose below, everywhere."]] as const).map(([id, label, hint]) => {
+                    const on = (theme.lookAccent ?? "wallpaper") === id;
+                    return (
+                      <button key={id} type="button" onClick={() => onThemeChange({ lookAccent: id })}
+                        className={cn("rounded-2xl border p-3 text-left transition-all", on ? "border-transparent" : cn(colors.panelBorder, "opacity-80"))}
+                        style={on ? { background: colors.accent, color: "var(--bytelight-on-accent)" } : undefined}>
+                        <span className="block text-[12px] font-bold">{label}</span>
+                        <span className={cn("block text-[10px] leading-snug", on ? "" : colors.textMuted)}>{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(theme.lookAccent ?? "wallpaper") === "mine" && <>
                 <div className="flex items-center gap-2">
                   <label className={cn("flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold", colors.panelBorder, colors.textMain)}>
                     <span className="relative h-5 w-5 overflow-hidden rounded-md border border-white/20" style={{ background: theme.accentOverride || resolvedAccent }}>
                       <input
                         type="color"
                         value={theme.accentOverride || resolvedAccent}
-                        onChange={(e) => onThemeChange({ accentOverride: e.target.value, accentPalette: null })}
+                        onChange={(e) => onThemeChange({ accentOverride: e.target.value, accentPalette: null, lookAccent: "mine" })}
                         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                       />
                     </span>
@@ -693,7 +708,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                     return (
                       <button
                         key={p.name}
-                        onClick={() => onThemeChange({ accentPalette: p.name, accentOverride: null })}
+                        onClick={() => onThemeChange({ accentPalette: p.name, accentOverride: null, lookAccent: "mine" })}
                         className="flex flex-col items-center gap-1"
                         title={p.name}
                       >
@@ -708,6 +723,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                     );
                   })}
                 </div>
+                </>}
               </section>
 
               {/* Typography — BL's five presets, each label wearing its

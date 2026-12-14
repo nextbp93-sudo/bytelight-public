@@ -118,6 +118,9 @@ export interface AppTheme {
   // Our Look (2026-12-14): the Rooms space (home, dock and every app) has its
   // own wallpaper; unset falls back to the Messages wallpaper above.
   roomsWallpaper?: string;
+  // Our Look phase 3: 'wallpaper' (unset) = each space's accent follows its
+  // wallpaper; 'mine' = her own accent pick (accentOverride / accentPalette).
+  lookAccent?: 'wallpaper' | 'mine';
   roomsMovingWallpaper?: boolean;
   roomsMovingPoster?: string;
   wallpapers?: string[]; // Array of Base64 or URLs for slideshow
