@@ -2073,6 +2073,8 @@ export default function App() {
       accent: solid(resolved.accent, customMode?.accent),
     });
     for (const [k, v] of Object.entries(glassOut)) root.style.setProperty(k, v);
+    // Our Look phase 4 readability guard: very clear glass gets a soft shadow under its words.
+    root.classList.toggle('bl-clear-glass', (theme.glass?.opacity ?? 72) < 45);
     const glass = glassOut['--bl-glass'];
     root.classList.toggle('bl-frost-painted', theme.glass?.bubbleFrost === 'painted');
     // The legacy surface names now ARE the glass, so the ~55 inline uses in

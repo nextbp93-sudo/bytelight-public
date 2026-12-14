@@ -18,8 +18,8 @@ interface Props {
   roundness: number;
 }
 
-const Slider = ({ colors, accent, label, value, shown, min, max, step, onChange }: {
-    colors: Colors; accent: string; label: string; value: number; shown: string; min: number; max: number; step: number; onChange: (n: number) => void;
+const Slider = ({ colors, accent, label, value, shown, min, max, step, onChange, hint }: {
+    colors: Colors; accent: string; label: string; value: number; shown: string; min: number; max: number; step: number; onChange: (n: number) => void; hint?: string;
   }) => (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
@@ -37,6 +37,7 @@ const Slider = ({ colors, accent, label, value, shown, min, max, step, onChange 
         style={{ accentColor: accent }}
         aria-label={label}
       />
+      {hint && <p className={cn("text-[10px] leading-snug", colors.textMuted)}>{hint}</p>}
     </div>
   );
 
@@ -132,6 +133,14 @@ export function GlassCard({ theme, onThemeChange, colors, accent, roundness }: P
         </p>
       </div>
 
+      {/* Our Look phase 4: the one slider most days need. */}
+      <Slider colors={colors} accent={accent} label="See-through" value={100 - opacity} shown={`${100 - opacity}%`} min={0} max={100} step={1}
+        onChange={(n) => set({ opacity: 100 - n })}
+        hint="How much of your wallpaper shows through every box. Your words stay readable however clear you go." />
+
+      <details className="space-y-4">
+        <summary className={cn("cursor-pointer text-[12px] font-semibold", colors.textMain)}>More glass details</summary>
+
       {/* Colour or Texture (Slice 3). Switching back to Colour keeps her texture saved. */}
       <div className="flex gap-2">
         <button type="button" onClick={() => set({ mode: "colour" })} className={pill(!textured)} style={pillStyle(!textured)}>Colour</button>
@@ -196,12 +205,12 @@ export function GlassCard({ theme, onThemeChange, colors, accent, roundness }: P
       )}
 
       <ColourRow colors={colors} pill={pill} pillStyle={pillStyle} label="Tint" value={g.tint} onPick={(hex) => set({ tint: hex })} onTheme={() => set({ tint: null })} />
-      <Slider colors={colors} accent={accent} label={textured && g.texture ? "Tint over texture" : "Opacity"} value={opacity} shown={`${opacity}%`} min={0} max={100} step={1} onChange={(n) => set({ opacity: n })} />
-      <Slider colors={colors} accent={accent} label="Frost" value={blur} shown={blur === 0 ? "Off" : `${blur}px`} min={0} max={24} step={1} onChange={(n) => set({ blur: n })} />
+      <p className={cn("-mt-2 text-[10px]", colors.textMuted)}>The color of the glass itself.</p>
+      <Slider colors={colors} accent={accent} label="Frost" value={blur} shown={blur === 0 ? "Off" : `${blur}px`} min={0} max={24} step={1} onChange={(n) => set({ blur: n })} hint="How blurry the wallpaper looks through the glass." />
 
       <ColourRow colors={colors} pill={pill} pillStyle={pillStyle} label="Border" value={g.borderColor} onPick={(hex) => set({ borderColor: hex })} onTheme={() => set({ borderColor: null })} />
-      <Slider colors={colors} accent={accent} label="Border thickness" value={borderWidth} shown={borderWidth === 0 ? "None" : `${borderWidth}px`} min={0} max={3} step={0.5} onChange={(n) => set({ borderWidth: n })} />
-      <Slider colors={colors} accent={accent} label="Glow" value={glow} shown={glow === 0 ? "Off" : `${glow}%`} min={0} max={100} step={5} onChange={(n) => set({ glow: n })} />
+      <Slider colors={colors} accent={accent} label="Border thickness" value={borderWidth} shown={borderWidth === 0 ? "None" : `${borderWidth}px`} min={0} max={3} step={0.5} onChange={(n) => set({ borderWidth: n })} hint="The thin outline around each box." />
+      <Slider colors={colors} accent={accent} label="Glow" value={glow} shown={glow === 0 ? "Off" : `${glow}%`} min={0} max={100} step={5} onChange={(n) => set({ glow: n })} hint="Soft light around the edges of each box." />
       <Slider
         colors={colors}
         accent={accent}
@@ -212,6 +221,7 @@ export function GlassCard({ theme, onThemeChange, colors, accent, roundness }: P
         max={24}
         step={2}
         onChange={(n) => onThemeChange({ shapeRadius: n })}
+        hint="How rounded the corners of boxes and buttons are."
       />
 
       <div className="space-y-2">
@@ -250,6 +260,7 @@ export function GlassCard({ theme, onThemeChange, colors, accent, roundness }: P
       >
         Reset glass
       </button>
+      </details>
     </section>
   );
 }

@@ -726,6 +726,34 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 </>}
               </section>
 
+              {/* Our Look phase 4: the circle around our faces, in plain words. */}
+              {(() => {
+                const av = theme.appearance?.chat?.defaults?.avatar;
+                const current = av?.ringStyle === "solid" ? ((av.ringWidth ?? 2) === 0 ? "none" : "solid") : "halo";
+                const setFrame = (id: "halo" | "solid" | "none") => {
+                  const chat = theme.appearance?.chat ?? {};
+                  const defaults = chat.defaults ?? {};
+                  const avatar = { ...defaults.avatar, ringStyle: id === "halo" ? "halo" as const : "solid" as const, ringWidth: id === "none" ? 0 : id === "solid" ? 2 : defaults.avatar?.ringWidth };
+                  onThemeChange({ appearance: { ...theme.appearance, chat: { ...chat, defaults: { ...defaults, avatar } } } });
+                };
+                return (
+                  <section className={cn("space-y-3 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
+                    <h3 className={cn("micro-label", colors.accentText)}>Avatar frame</h3>
+                    <p className={cn("text-[11px]", colors.textMuted)}>The circle around our faces beside each message.</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([["halo", "Halo", "A soft glow"], ["solid", "Ring", "A thin solid circle"], ["none", "None", "Just the photo"]] as const).map(([id, label, hint]) => (
+                        <button key={id} type="button" onClick={() => setFrame(id)}
+                          className={cn("rounded-2xl border p-2 text-center", current === id ? "border-transparent" : cn(colors.panelBorder, "opacity-80"))}
+                          style={current === id ? { background: colors.accent, color: "var(--bytelight-on-accent)" } : undefined}>
+                          <span className="block text-[12px] font-bold">{label}</span>
+                          <span className={cn("block text-[10px]", current === id ? "" : colors.textMuted)}>{hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })()}
+
               {/* Typography — BL's five presets, each label wearing its
                   own heading face */}
               <section className={cn("space-y-3 p-4 rounded-2xl border backdrop-blur-md", colors.panelBg, colors.panelBorder)}>
