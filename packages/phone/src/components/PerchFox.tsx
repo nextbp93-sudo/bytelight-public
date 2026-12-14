@@ -73,7 +73,12 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
       if (held.current && e.detail) return;
       if (onMail) onMail(); else react({kind:'pet'});
     }}>
-    <svg viewBox="0 0 40 26" width="80" height="52" shapeRendering="crispEdges" aria-hidden="true">
+    {/* Keep couture inside the SVG's own raster bounds. Safari clips artwork that
+        lives above the viewBox while the whole sprite is compositor-animated;
+        crowns and berry leaves therefore appeared to stay on the perch when Pip
+        ran. The taller viewBox preserves the fox's 2x pixel scale and gives hats
+        ten source pixels of real room above his ears. */}
+    <svg viewBox="0 -10 40 36" width="80" height="72" shapeRendering="crispEdges" aria-hidden="true">
       <g className="fox-tail">
         <path fill={ink} d="M20 23V17H24V14H27V11H29V9H32V8H36V7H39V14H38V17H36V20H33V22H30V23Z"/>
         <path fill={rust} d="M22 22V18H25V15H28V12H30V10H33V9H38V14H37V17H35V19H32V21H29V22Z"/>

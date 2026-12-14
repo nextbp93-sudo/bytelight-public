@@ -2188,7 +2188,9 @@ html:not(.dk-on) .dk-field-row [aria-label="Stop generation"] {
 .perch-fox[data-place="rooms"] { bottom: 100%; right: 66px; }
 .perch-fox svg {
   position: absolute;
-  top: 0;
+  /* The sprite owns ten extra source pixels above Pip for hats. At 2x pixel
+     scale, lift that added canvas so his body keeps its original perch. */
+  top: -20px;
   left: 0;
   overflow: visible;
   pointer-events: none;

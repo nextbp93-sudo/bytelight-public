@@ -19,6 +19,8 @@ test('all perches render a named non-submit button with a pixel fox', () => {
     assert.match(html, /type="button"/);
     assert.match(html, /aria-label="Pet the fox"/);
     assert.match(html, /crispEdges/);
+    assert.match(html, /viewBox="0 -10 40 36"/);
+    assert.match(html, /height="72"/);
     assert.match(html, /fox-tail/);
   }
 });
