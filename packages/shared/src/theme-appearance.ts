@@ -35,7 +35,7 @@ export interface AppearanceSurface {
   };
   avatar?: {
     size?: number; shape?: 'circle' | 'rounded' | 'square';
-    ringColor?: string; ringWidth?: number; showName?: boolean; showTimestamp?: boolean;
+    ringColor?: string; ringWidth?: number; ringStyle?: 'solid' | 'halo'; showName?: boolean; showTimestamp?: boolean;
   };
   /** Cards only. Bubble compositor blur is intentionally unsupported on iOS. */
   blur?: number;
@@ -150,7 +150,7 @@ const surfaceSchema: Schema = {
   layout: object({ padding: number(0, 64), gap: number(0, 48), maxWidth: number(20, 100),
     alignment: choices('left', 'center', 'right'), tail: choices('none', 'left', 'right') }),
   avatar: object({ size: number(16, 96), shape: choices('circle', 'rounded', 'square'),
-    ringColor: color, ringWidth: number(0, 12), showName: boolean, showTimestamp: boolean }),
+    ringColor: color, ringWidth: number(0, 12), ringStyle: choices('solid', 'halo'), showName: boolean, showTimestamp: boolean }),
 };
 const bubble = object(surfaceSchema);
 const surface = object({ ...surfaceSchema, blur: number(0, 40) });

@@ -91,6 +91,11 @@ function surfaceCss(selector: string, surface: AppearanceSurface, options: { bub
   }
   return css;
 }
+/** Soft sun-halo glow in place of a hard ring; ring width scales the bloom. */
+function haloShadow(color: string, width = 2): string {
+  const w = Math.max(1, Math.min(12, width));
+  return `0 0 ${2 + w}px ${Math.round(w / 2)}px ${mix(color, 85)}, 0 0 ${8 + w * 3}px ${2 + w}px ${mix(color, 45)}, 0 0 ${18 + w * 5}px ${4 + w * 2}px ${mix(color, 20)}`;
+}
 function bubbleCss(scope: string, speaker: string | undefined, settings: ThemeAppearance): string {
   const surface = speaker ? resolveBubbleAppearance(settings, speaker) : settings.chat?.defaults ?? {};
   const suffix = speaker ? `[data-speaker="${speaker}"]` : '';
@@ -112,7 +117,9 @@ function bubbleCss(scope: string, speaker: string | undefined, settings: ThemeAp
     css += rule(`${row} [data-appearance-avatar]`, {
       width: avatar.size === undefined ? undefined : px(avatar.size), height: avatar.size === undefined ? undefined : px(avatar.size),
       'border-radius': avatar.shape === undefined ? undefined : avatar.shape === 'circle' ? '50%' : avatar.shape === 'rounded' ? '25%' : '0',
-      'border-color': avatar.ringColor, 'border-width': avatar.ringWidth === undefined ? undefined : px(avatar.ringWidth),
+      'border-color': avatar.ringStyle === 'halo' ? undefined : avatar.ringColor,
+      'border-width': avatar.ringStyle === 'halo' ? '0' : avatar.ringWidth === undefined ? undefined : px(avatar.ringWidth),
+      'box-shadow': avatar.ringStyle === 'halo' ? haloShadow(avatar.ringColor ?? '#e6c15a', avatar.ringWidth) : undefined,
     });
     if (avatar.showName !== undefined) css += rule(`${row} [data-appearance-name]`, { display: avatar.showName ? 'block' : 'none' });
     if (avatar.showTimestamp !== undefined) css += rule(`${row} [data-appearance-timestamp]`, { display: avatar.showTimestamp ? 'inline' : 'none' });

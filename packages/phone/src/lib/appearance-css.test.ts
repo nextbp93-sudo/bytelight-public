@@ -116,6 +116,17 @@ test('role layout, tail, text, avatar and metadata controls have real selectors'
   assert.match(css, /border-top-right-radius:18px/);
 });
 
+test('halo ring style swaps the hard ring for a soft glow', () => {
+  const css = buildAppearanceCss({ chat: { companions: { 'companion-a': {
+    avatar: { ringStyle: 'halo', ringColor: '#e6c15a', ringWidth: 3 },
+  } } } });
+  assert.match(css, /border-width:0!important/);
+  assert.match(css, /box-shadow:0 0 5px 2px color-mix\(in srgb, #e6c15a 85%, transparent\)/);
+  assert.doesNotMatch(css, /border-color:#e6c15a/);
+  const solid = buildAppearanceCss({ chat: { user: { avatar: { ringColor: '#abc', ringWidth: 2 } } } });
+  assert.doesNotMatch(solid, /box-shadow/);
+});
+
 test('card section overrides and bubble default roles resolve independently', () => {
   const css = buildAppearanceCss({ cards: { fill: { color: '#fff' }, border: { width: 2 } },
     sectionOverrides: { notes: { fill: { color: '#abc' } } }, chat: { defaults: { fill: { color: '#123' } } } }, { section: 'notes' });
