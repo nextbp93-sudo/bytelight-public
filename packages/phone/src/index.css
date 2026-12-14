@@ -572,27 +572,6 @@ select optgroup {
   letter-spacing: 0;
 }
 
-.bytelight-app-grid .bytelight-app-tile {
-  position: relative;
-  overflow: hidden;
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.bytelight-app-grid .bytelight-app-tile::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(145deg, rgba(255,255,255,.06), transparent 42%);
-  pointer-events: none;
-}
-
-.bytelight-app-grid .bytelight-app-tile svg {
-  position: relative;
-  z-index: 1;
-}
-
 .bytelight-app-name {
   display: block;
   max-width: 4rem;
@@ -2064,10 +2043,17 @@ h1, h2, h3, .micro-label {
   -webkit-backdrop-filter: blur(6px) !important;
   backdrop-filter: blur(6px) !important;
 }
-.bytelight-app-drawer .bytelight-app-tile {
-  background: color-mix(in srgb, var(--bytelight-comp-bubble) 24%, transparent) !important;
-  border-color: color-mix(in srgb, var(--bytelight-accent) 32%, rgba(255, 255, 255, 0.18)) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+/* Room jewels carry their own glass, foil and bevel, including during drag. */
+.bytelight-app-tile:has(img),
+.bytelight-dock-tile:has(img) {
+  background: transparent;
+  border: none;
+  border-radius: 24%;
+  box-shadow: 0 3px 7px rgba(31, 8, 29, .34);
+}
+.bytelight-app-tile:has(img):active,
+.bytelight-dock-tile:has(img)[data-pressed='true'] {
+  box-shadow: 0 0 12px rgba(255, 174, 115, .65);
 }
 .bytelight-theme-comp-bubble,
 .bytelight-message-bubble[data-user='false']:not([data-split]),

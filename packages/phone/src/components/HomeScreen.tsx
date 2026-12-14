@@ -3,7 +3,8 @@ import React, { useRef, useState } from 'react';
 import { Nameplate } from './Nameplate';
 import type { Nameplate as NameplateData } from '../lib/nameplate';
 import { motion, useIsPresent } from 'motion/react';
-import { LayoutGrid, Lock } from 'lucide-react';
+import { jewel } from '../lib/room-jewels';
+import { Lock } from 'lucide-react';
 import { ThemeConfig } from '../lib/theme';
 import { cn, haptic } from '../lib/utils';
 import { useBackHandler } from '../lib/use-back-handler';
@@ -221,7 +222,7 @@ export function HomeScreen({
                 data-pressed={pressedAppId === app.id}
               >
                 {app.artIcon ? (
-                  <img src={app.artIcon} alt="" aria-hidden="true" draggable={false} className="h-9 w-9 object-contain pointer-events-none select-none" />
+                  <img src={app.artIcon} alt="" aria-hidden="true" draggable={false} className="h-full w-full object-contain pointer-events-none select-none" />
                 ) : (
                   <app.icon className="h-5 w-5" />
                 )}
@@ -255,7 +256,7 @@ export function HomeScreen({
               className="bytelight-dock-tile flex h-10 w-10 items-center justify-center rounded-xl"
               data-pressed={pressedAppId === 'apps'}
             >
-              <LayoutGrid className="h-5 w-5" />
+              <img src={launcherArt} alt="" draggable={false} className="h-full w-full pointer-events-none" />
             </div>
             <span className="bytelight-dock-label w-full truncate text-center text-[8px] font-medium tracking-[0.1em] uppercase opacity-80">Apps</span>
           </motion.button>
@@ -276,3 +277,5 @@ export function HomeScreen({
     </motion.div>
   );
 }
+
+const launcherArt = jewel("apps");

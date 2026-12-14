@@ -1675,7 +1675,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                               className={cn('flex items-center gap-2 px-3 py-2 rounded-xl border text-xs text-left', colors.panelBorder, colors.textMain)}
                               style={current === app.id ? { background: colors.accent, color: 'var(--bytelight-on-accent)', borderColor: colors.accent } : undefined}
                             >
-                              <app.icon size={14} />
+                              {app.artIcon ? <img src={app.artIcon} alt="" className="h-6 w-6 shrink-0" /> : <app.icon size={14} />}
                               <span className="flex-1 truncate">{app.name}</span>
                             </button>
                           ))}
@@ -1803,7 +1803,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                         )}
                         style={isOn ? { background: colors.accent, color: 'var(--bytelight-on-accent)', borderColor: colors.accent } : undefined}
                       >
-                        <app.icon size={14} />
+                        {app.artIcon ? <img src={app.artIcon} alt="" className="h-6 w-6 shrink-0" /> : <app.icon size={14} />}
                         <span className="flex-1 truncate">{app.name}</span>
                       </button>
                     );

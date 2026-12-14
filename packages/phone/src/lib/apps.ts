@@ -2,6 +2,7 @@
 // App registry — the single source of truth for the phone's launchable apps.
 // Consumed by the home-screen dock and the app drawer.
 
+import { jewel } from './room-jewels';
 import type { LucideIcon } from 'lucide-react';
 import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame, Clapperboard, Bird } from 'lucide-react';
 import { SPOTIFY_APP_ID } from './spotify';
@@ -11,8 +12,8 @@ export interface AppDef {
   id: string;
   name: string;
   icon: LucideIcon;
-  // Painterly room artwork used by the drawer, dock, and lock-screen doors.
-  // The Lucide icon remains the compact fallback for dense settings lists.
+  // Blackberry-glass artwork used by the drawer, dock, and lock-screen doors.
+  // The Lucide icon remains the compact fallback for new rooms without a sigil.
   artIcon?: string;
   category: 'Companion' | 'Tools' | 'System' | 'Fun';
   // 'screen' apps swap the OS into a full-screen view; 'modal' apps open an overlay.
@@ -39,9 +40,9 @@ const APP_DEFS: AppDef[] = [
   // The Theater: the couch for whatever's on the TV.
   { id: 'theater', name: 'Theater', icon: Clapperboard, category: 'Companion', kind: 'screen', screen: 'theater' },
   { id: 'fieldnotes', name: 'Field Notes', icon: Telescope, category: 'Companion', kind: 'screen', screen: 'fieldnotes' },
-  { id: 'drawer', name: 'The Drawer', icon: Archive, artIcon: '/room-icons/drawer.svg', category: 'Companion', kind: 'screen', screen: 'drawer' },
-  { id: 'yulecabinet', name: 'Yule Cabinet', icon: Flame, artIcon: '/room-icons/yulecabinet.svg', category: 'Companion', kind: 'screen', screen: 'yulecabinet' },
-  { id: 'rook', name: "Rook's Den", icon: Bird, artIcon: '/room-icons/rook.svg', category: 'Companion', kind: 'screen', screen: 'rook' },
+  { id: 'drawer', name: 'The Drawer', icon: Archive, category: 'Companion', kind: 'screen', screen: 'drawer' },
+  { id: 'yulecabinet', name: 'Yule Cabinet', icon: Flame, category: 'Companion', kind: 'screen', screen: 'yulecabinet' },
+  { id: 'rook', name: "Rook's Den", icon: Bird, category: 'Companion', kind: 'screen', screen: 'rook' },
   // Spotify (ported from Aerie): the operator's listening, played through her Spotify MCP server.
   { id: SPOTIFY_APP_ID, name: 'Spotify', icon: Music, category: 'Tools', kind: 'screen', screen: 'spotify' },
   // The companions' read-only room.
@@ -59,14 +60,9 @@ const APP_DEFS: AppDef[] = [
   { id: 'games', name: 'Games', icon: Gamepad2, category: 'Fun', kind: 'screen', screen: 'games' },
 ];
 
-// Theater arrived after the hand-painted room set. Leaving artIcon absent
-// intentionally lets every tile use its crisp Clapperboard fallback instead
-// of requesting a file that does not exist.
-const LUCIDE_ONLY_APP_IDS = new Set(['theater']);
-
 export const APPS: AppDef[] = APP_DEFS.map((app) => ({
   ...app,
-  artIcon: app.artIcon ?? (LUCIDE_ONLY_APP_IDS.has(app.id) ? undefined : `/room-icons/${app.id}.png`),
+  artIcon: app.artIcon ?? jewel(app.id),
 }));
 
 export const DOCK_APPS = APPS.filter((a) => a.dock);

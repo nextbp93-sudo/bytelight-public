@@ -1,7 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { migrateAppIds, APPS } from './apps';
 
@@ -37,19 +35,15 @@ test('X-Ray stays its own Apps-drawer tile and keeps its saved place', () => {
   assert.deepEqual(migrateAppIds(['messages', 'xray', 'agent']), ['messages', 'xray', 'agent'], 'a saved xray slot is not rewritten');
 });
 
-test('every room uses its real painterly artwork path or an intentional icon fallback', () => {
+test('each launcher has its own complete blackberry-glass jewel', () => {
+  const art = new Set<string>();
   for (const app of APPS) {
-    const expected = app.id === 'drawer' ? '/room-icons/drawer.svg'
-      : app.id === 'yulecabinet' ? '/room-icons/yulecabinet.svg'
-      : app.id === 'rook' ? '/room-icons/rook.svg'
-      : app.id === 'theater' ? undefined
-      : `/room-icons/${app.id}.png`;
-    assert.equal(app.artIcon, expected, `${app.id} artwork path drifted`);
+    assert.ok(app.artIcon?.startsWith('data:image/svg+xml,'), app.id);
+    const svg = decodeURIComponent(app.artIcon!.split(',')[1]);
+    assert.match(svg, /url\(#glass\)/);
+    assert.match(svg, /url\(#foil\)/);
+    assert.match(svg, /url\(#rose\)/);
+    assert.ok(!art.has(svg), app.id);
+    art.add(svg);
   }
-});
-
-test('Pigeon Post has Jaclyn\'s real room artwork, not a broken-image fallback', () => {
-  const pigeon = APPS.find((app) => app.id === 'pigeonpost');
-  assert.equal(pigeon?.artIcon, '/room-icons/pigeonpost.png');
-  assert.ok(existsSync(fileURLToPath(new URL('../../public/room-icons/pigeonpost.png', import.meta.url))), 'Pigeon Post artwork is missing');
 });
