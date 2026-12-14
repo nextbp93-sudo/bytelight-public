@@ -1,7 +1,8 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { clipType, splitClips } from '../lib/chat-clips';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Sticker, Film, Camera, ImagePlus, Mic, PhoneCall, Square, X, FileText, Smile, Loader2, ChevronDown } from 'lucide-react';
+import { Sticker, Film, Paperclip, Camera, ImagePlus, Mic, PhoneCall, Square, X, FileText, Smile, Loader2, ChevronDown } from 'lucide-react';
+import { StardustSend } from './StardustSend';
 import { getSendIcon } from '../lib/sendIcons';
 import { GifPicker } from './GifPicker';
 import { EmojiPicker } from './EmojiPicker';
@@ -191,6 +192,7 @@ const DRAFT_KEY_PREFIX = 'bytelight_draft_';
 export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig, themeMode, customEmojis, emojiPacks, replyTo, onCancelReply, threadId, sendIconId, isAtBottom = true, onJumpToLatest, generating = false, onStopGeneration, voiceConversationActive = false, onStartVoiceConversation }: ChatInputProps) {
   // Resolve once per render; falls back to the paper plane.
   const SendIcon = getSendIcon(sendIconId);
+  const [sendPresses, setSendPresses] = useState(0);
   const [content, setContent] = useState('');
   // The action row's disappearing act is BL's, copied whole: the row itself
   // renders always, but sits at max-height 0 until the composer has focus or
@@ -1275,7 +1277,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
             onMouseLeave={(e) => e.currentTarget.style.color = showGifPicker ? colors.accent : ''}
             title="Send a GIF"
           >
-            <Film size={18} strokeWidth={1.5} />
+            <Film className="desktop-tool-symbol" size={18} strokeWidth={1.5} />
+            <span className="star-tool-symbol font-yule-press text-sm">GIF</span>
           </button>
 
           <button
@@ -1319,7 +1322,8 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
             onMouseLeave={(e) => e.currentTarget.style.color = ''}
             title="Upload documents"
           >
-            <FileText size={18} strokeWidth={1.5} />
+            <FileText className="desktop-tool-symbol" size={18} strokeWidth={1.5} />
+            <Paperclip className="star-tool-symbol" size={18} strokeWidth={1.5} />
           </button>
 
           <button
@@ -1504,14 +1508,20 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
               </button>
             )}
             <button
-              onClick={handleSend}
+              type="button"
+              aria-label="Send message"
+              onClick={() => {
+                setSendPresses(n => n + 1);
+                void handleSend();
+              }}
               disabled={!canSend}
               className={cn(
                 "bytelight-send-button absolute right-2 bottom-3 flex items-center justify-center w-9 h-9 rounded-full disabled:opacity-50 transition-all duration-300 hover:scale-105 active:scale-95",
                 getSendIconColor(themeMode)
               )}
             >
-              <SendIcon size={16} strokeWidth={2} />
+              <SendIcon className="desktop-tool-symbol" size={16} strokeWidth={2} />
+              <StardustSend id={sendIconId} presses={sendPresses} />
             </button>
           </div>
         </div>

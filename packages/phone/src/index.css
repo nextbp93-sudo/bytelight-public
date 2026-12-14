@@ -2088,3 +2088,81 @@ h1, h2, h3, .micro-label {
 .lock-inscription svg, .lock-sky svg, .lock-inscription img {
   filter: drop-shadow(0 1px 2px #37112ddd);
 }
+
+/* Blackberry glass correspondence set. Desktop keeps its paper controls. */
+html.dk-on :is(.stardust-send, .star-tool-symbol),
+html:not(.dk-on) .desktop-tool-symbol { display: none; }
+
+html:not(.dk-on) .bytelight-toolbar {
+  justify-content: space-between;
+  gap: 0;
+  padding-inline: 0;
+}
+html:not(.dk-on) .bytelight-toolbar button[data-dk-tool] {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 0;
+  color: #ffdda1;
+  filter: drop-shadow(0 1px 2px #360e28) drop-shadow(0 0 4px #3c1028aa);
+}
+html:not(.dk-on) .bytelight-toolbar button[data-dk-tool] svg {
+  width: 21px;
+  height: 21px;
+}
+html:not(.dk-on) .dk-field-row textarea.bytelight-composer {
+  display: block;
+  border-radius: 27px !important;
+  border: 1px solid #efbd83 !important;
+  min-height: 54px;
+  padding: 14px 64px 14px 19px;
+  font-size: 16px;
+  line-height: 24px;
+  color: #fff5e8 !important;
+  background:
+    radial-gradient(ellipse 45% 30px at 10% 0%, #ffbfce55, transparent),
+    linear-gradient(165deg, #651c40cf, #320e29dc 65%, #561c3dd4) !important;
+  box-shadow: inset 0 2px 2px #ffc4d14d, inset 0 -3px 7px #ff89a329, 0 3px 10px #280b2340;
+}
+html:not(.dk-on) .dk-field-row textarea.bytelight-composer:focus {
+  border-color: #ffe5ac !important;
+  box-shadow: inset 0 2px 3px #ffd5d760, 0 0 9px #ffb47755;
+}
+html:not(.dk-on) .bytelight-composer::placeholder {
+  font: italic 18px/24px 'IM Fell English', Georgia, serif;
+  color: #ffe4d4;
+  opacity: 1;
+}
+html:not(.dk-on) .dk-field-row .bytelight-send-button {
+  width: 44px;
+  height: 44px;
+  bottom: 5px;
+  right: 5px;
+  color: #ffdc97 !important;
+  border: 1px solid #ffc389;
+  background: radial-gradient(circle at 42% 40%, #391027 25%, #561638 60%, #932e4e) !important;
+  box-shadow: inset 1px 2px 3px #ffcadb85, inset -1px -2px 4px #ffab7866, 0 1px 4px #20081e99;
+}
+html:not(.dk-on) .bytelight-send-button:disabled { opacity: .73; }
+html:not(.dk-on) .dk-field-row:has([aria-label="Stop generation"]) textarea { padding-right: 100px; }
+html:not(.dk-on) .dk-field-row [aria-label="Stop generation"] {
+  right: 54px;
+  bottom: 9px;
+  color: #ffdfab;
+}
+.stardust-send { position: absolute; inset: -1px; pointer-events: none; }
+.stardust-send > svg:first-child { overflow: visible; }
+.dk-field-row:has([aria-label="Stop generation"]) .stardust-send > svg:first-child { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .stardust-send .star-flash {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: letter-twinkle .58s ease-out;
+  }
+  @keyframes letter-twinkle {
+    35% { transform: scale(1.65) rotate(25deg); filter: drop-shadow(0 0 2px #ffdbe3) brightness(1.5); }
+    100% { transform: scale(1) rotate(90deg); }
+  }
+}
