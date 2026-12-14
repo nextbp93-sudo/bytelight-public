@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '../bytelight/api';
 import { moon, prefix, starlightMail, type Letter } from '../lib/starlight';
 import { useBackHandler } from '../lib/use-back-handler';
+import { Inkpot, LetterBody, Treehouse } from './Treehouse';
+import { outfit, stock, type Stash } from '../lib/treehouse';
 import { PerchFox } from './PerchFox';
 
 // Keep the original artwork in the owner's private theme library.
@@ -91,7 +93,7 @@ function Foil({ reveal }: {reveal:()=>void}) {
   </>;
 }
 
-type Stash = { count:number; recent:number[]; accessory:string };
+
 const key = 'mythic.pip.stash.v1';
 function readStash():Stash {
   try {
@@ -102,6 +104,9 @@ function readStash():Stash {
 }
 function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
   const n=stash.count;
+  const balance=n-(stash.spent??0);
+  const worn=(stash.accessory||'').split(' ');
+  const [shop,open]=useState(false);
   return <>
     <div className="pip-scene pip-burrow">
       {Array.from({length:Math.min(n,30)},(_,i)=><span key={i} style={{left:(6+i*37%88)+'%',top:(8+i*17%55)+'%'}}>✦</span>)}
@@ -111,7 +116,21 @@ function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
     <h2>Pip’s Secret Stash</h2>
     <small>{n} stolen star{n===1?'':'s'} · on this device</small>
     <p>{n>=1?'🥄 A suspicious spoon':'First star unlocks a treasure'}{n>=3?' · 🧡 Carnelian heart':''}{n>=7?' · 🪡 Fairy thimble':''}</p>
-    <div>{['','bow','crown'].map(a=><button key={a} aria-pressed={stash.accessory===a} onClick={()=>wear(a)}>{a==='bow'?'Lilac bow':a?'Crown':'Just fur'}</button>)}</div>
+    <div>
+      <button onClick={()=>wear('')}>Just fur</button>
+      {stock.slice(0,2).map(([id,name])=><button key={id} aria-pressed={worn.includes(id)} onClick={()=>wear(id)}>{name}</button>)}
+    </div>
+    <button aria-expanded={shop} onClick={()=>open(!shop)}>Haberdashery · {balance} ✦</button>
+    {shop && <div className="tree-shop">
+      <small>Tap a price to buy & wear. Tap again to remove.</small>
+      {stock.slice(2).map(([id,name,cost])=>{
+        const owned=stash.owned?.includes(id);
+        return <button key={id} disabled={!owned && cost>balance} aria-pressed={worn.includes(id)} onClick={()=>wear(id)}>
+          {name}{!owned && ' · '+cost+' ✦'}
+        </button>;
+      })}
+      <small>Larry’s receipt · {stash.spent??0} ✦ spent · {balance} ✦ left</small>
+    </div>}
     <section className="pip-paper">
       <strong>Criminal ledger</strong><em>Larry the Ficus, Esq.</em>
       {stash.recent.length===0 && <p>No convictions. I remain suspicious.</p>}
@@ -123,7 +142,7 @@ function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
 
 export function useStarlight(active:boolean) {
   const art = useMoonArt(active);
-  const [panel,show]=useState<'moon'|'den'|'mail'|null>(null);
+  const [panel,show]=useState<'moon'|'den'|'mail'|'tree'|null>(null);
   const [selection,select]=useState<string>();
   const [letters,setLetters]=useState<Letter[]>([]);
   const [sky,setSky]=useState(()=>moon(new Date()));
@@ -199,14 +218,15 @@ export function useStarlight(active:boolean) {
       {visible && <dialog ref={dialog} className="pip-sky" data-panel={panel} aria-label="Starlight" onCancel={close}>
         <div className="pip-scroll" key={selection ?? panel}>
         <button className="pip-close" aria-label="Close" onClick={close}>×</button>
-        <nav>{(['moon','den','mail'] as const).map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>{show(p);select(undefined);}}>{['Moon','Den','Letters'][i]}{p==='mail' && delivery?' ✦':''}</button>)}</nav>
+        <nav>{(['moon','den','mail','tree'] as const).map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>{show(p);select(undefined);}}>{['Moon','Den','Letters','Attic'][i]}{p==='mail' && delivery?' ✦':''}</button>)}</nav>
         {panel==='moon' && <>
           <div className="pip-scene pip-night"><Pearl src={art} path={sky.path}/></div><div className="pip-veil"><h2>{sky.name}</h2>
           <small>{sky.percent}% illuminated · House lore</small>
           <p className="pip-lore">{sky.lore}</p>
           <small>Hold Pip to peek beneath the floorboards.</small></div>
         </>}
-        {panel==='den' && <><Den stash={stash} wear={accessory=>change({accessory})}/>{!saved && <p>Storage unavailable. Stash won’t survive a reload.</p>}</>}
+        {panel==='den' && <><Den stash={stash} wear={id=>change(outfit(current.current,id))}/>{!saved && <p>Storage unavailable. Stash won’t survive a reload.</p>}</>}
+        {panel==='tree' && <Treehouse/>}
         {panel==='mail' && <>
           {!letter && <div className="pip-scene pip-desk" aria-hidden="true"/>}
           <div className="pip-veil">
@@ -217,7 +237,7 @@ export function useStarlight(active:boolean) {
             {letters.map(l=><button className="pip-title" key={l.id} onClick={()=>select(l.id)}><span className="pip-seal" aria-hidden="true">✧</span><span>{l.title?.slice(prefix.length)}<small>{l.state==='openable'?'Sealed · from Ash':'From Ash · read again'}</small></span></button>)}
           </> : <article className="pip-paper" key={letter.id}>
             <strong className="pip-heading"><PressedFlower/>{letter.title?.slice(prefix.length)}<PressedFlower/></strong>
-            {letter.content!==undefined ? <p>{letter.content}</p> : opening ? <p>Opening…</p> : <Foil reveal={reveal}/>}
+            {letter.content!==undefined ? <><LetterBody content={letter.content}/><Inkpot page={'letter.'+letter.id}/></> : opening ? <p>Opening…</p> : <Foil reveal={reveal}/>}
           </article>}</div>
         </>}
         </div>

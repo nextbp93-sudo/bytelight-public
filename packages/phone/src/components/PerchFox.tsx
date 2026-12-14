@@ -1,4 +1,5 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { Hat, Back } from './FoxCouture';
 import { usePipZoomies } from './usePipZoomies';
 
 type Place = 'home' | 'chat' | 'rooms';
@@ -56,6 +57,7 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
     return () => clearTimeout(id);
   }, [reaction]);
   const pose = sleeping && !reaction ? "sleep" : foxPose(place, typing, reaction?.kind ?? null);
+  const worn = accessory?.split(' ') ?? [];
   const closed = pose === 'sleep' || pose === 'pet';
   return <button ref={ref} type="button" className="perch-fox" data-place={place} data-pose={pose}
     aria-label={onMail ? 'Open Pip’s letter' : 'Pet the fox'}
@@ -78,6 +80,7 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
         <path fill={copper} d="M25 20V16H28V12H31V10H36V16H34V18H31V20Z"/>
         <path fill={cream} d="M29 12V11H30V10H32V9H36V8H38V14H37V16H36V15H34V13H32V14H31V12Z"/>
       </g>
+      <Back worn={worn}/>
       <path fill={ink} d="M3 23V20H5V17H24V18H27V20H29V23Z"/>
       <path fill={rust} d="M4 22V21H6V18H23V19H26V21H28V22Z"/>
       <path fill={cream} d="M10 18H20V21H17V23H13V21H10Z"/>
@@ -90,14 +93,19 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
         <Eyes closed={closed}/><g transform="translate(30 0) scale(-1 1)"><Eyes closed={closed}/></g>
         <path fill={ink} d="M13 15H17V16H16V17H14V16H13Z"/>
         <path fill="#ff9a84" d="M5 15H8V16H5ZM22 15H25V16H22Z"/>
-        {accessory === 'crown' && <path d="M10 5L9 0L13 2L15 -2L17 2L21 0L20 5Z" fill="#ffdc78" stroke={ink} strokeWidth=".6"/>}
-        {accessory === 'bow' && <path d="M19 4L24 6L28 3V10L24 8L19 10Z" fill="#e9a5ff" stroke={ink} strokeWidth=".6"/>}
+        <Hat worn={worn}/>
       </g>
       <g className="fox-foot"><Paw/></g><g className="fox-foot" transform="translate(30 0) scale(-1 1)"><Paw/></g>
+      {worn.includes('pjs') && <g>
+        <path fill="#196650" d="M4 20H26V24H4Z"/>
+        <path fill="#df4256" d="M4 21H26V23H4Z"/>
+        <path fill="#fff0d2" d="M6 20H8V24H6ZM22 20H24V24H22Z"/>
+      </g>}
       {onMail ? <g stroke={ink} strokeWidth=".6">
         <rect x="7" y="17" width="16" height="10" fill="#fff1bf"/>
         <path d="M7 17L15 23L23 17" fill="#ffdec4"/><circle cx="15" cy="23" r="2" fill="#b52052"/>
       </g> : <path fill="#ffce59" stroke={ink} strokeWidth=".45" d="M15 20L16 22L19 23L16 24L15 26L14 24L11 23L14 22Z"/>}
+      {!onMail && worn.includes('bow') && worn.some(a=>['crown','cap','berry','wizard'].includes(a)) && <path fill="#dfa1ff" stroke={ink} strokeWidth=".6" d="M9 20L15 22L21 20V26L15 24L9 26Z"/>}
       {pose === 'pet' && <path className="fox-love" fill="#ff95b8" stroke="#ffe2b0" strokeWidth=".5" d="M29 2H30V1H32V2H33V3H34V2H35V1H37V2H38V5H37V6H36V7H35V8H34V9H33V8H32V7H31V6H30V5H29Z"/>}
       {pose === 'send' && <path className="fox-love" fill="#ffe39b" d="M31 0L32 3L35 4L32 5L31 8L30 5L27 4L30 3ZM38 3V5H40V6H38V8H37V6H35V5H37V3Z"/>}
     </svg>
