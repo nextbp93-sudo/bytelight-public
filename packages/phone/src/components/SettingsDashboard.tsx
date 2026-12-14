@@ -25,6 +25,7 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { AppTheme, ThemeId, ThemeMode, AppSettings, type AppThemePreset, type AppearanceSaveResult } from "../types";
 import type { VoiceCompanion } from "../lib/voices";
+import { GlassCard } from "./GlassCard";
 import { MovingWallpaperRow } from "./MovingWallpaperRow";
 import { THEMES, themeRadiusPx, withAccentOverride, ACCENT_PALETTES, TYPOGRAPHY_PRESETS, fontStack } from "../lib/theme";
 import { APPS, migrateAppIds } from "../lib/apps";
@@ -725,6 +726,10 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                 </div>
                 </>}
               </section>
+
+              {/* Our Look phase 4: the Glass card (it had fallen out of Settings in an
+                  earlier merge), leading with the one See-through slider. */}
+              <GlassCard theme={theme} onThemeChange={onThemeChange} colors={colors} accent={resolvedAccent} roundness={theme.shapeRadius ?? themeRadiusPx(activeTheme.radius)} />
 
               {/* Our Look phase 4: the circle around our faces, in plain words. */}
               {(() => {
