@@ -10,9 +10,13 @@ function Pearl({ path }: {path:string}) {
     <defs><radialGradient id={id} cx=".38" cy=".32" r=".7">
       <stop stopColor="#fffef0"/><stop offset=".65" stopColor="#ffe0c1"/><stop offset="1" stopColor="#b484db"/>
     </radialGradient></defs>
-    <circle cx="50" cy="50" r="45" fill="#382143" stroke="#ecc5ff" strokeWidth="1.5"/>
+    <defs><radialGradient id={id+'night'} cx=".62" cy=".45" r=".6">
+      <stop stopColor="#281531"/><stop offset=".8" stopColor="#4b2956"/><stop offset="1" stopColor="#946581"/>
+    </radialGradient></defs>
+    <circle cx="50" cy="50" r="45" fill={'url(#'+id+'night)'} stroke="#ecc5ff" strokeWidth="1.5"/>
     <path fill={'url(#'+id+')'} d={path}/>
-    <g fill="#9a679c" opacity=".22"><circle cx="74" cy="49" r="10"/><circle cx="25" cy="33" r="8"/><circle cx="41" cy="75" r="6"/></g>
+    <g fill="#9a679c" opacity=".12"><circle cx="74" cy="49" r="10"/><circle cx="25" cy="33" r="8"/><circle cx="41" cy="75" r="6"/></g>
+    <g fill="#fff4d1">{Array.from({length:62},(_,i)=><circle key={i} cx={50+Math.cos(i*2.4)*Math.sqrt(i)*5.5} cy={50+Math.sin(i*2.4)*Math.sqrt(i)*5.5} r={i%4===0?.85:.4}/>)}</g>
     <path fill="#fff6bd" d="M87 0L90 14L104 17L90 20L87 34L84 20L70 17L84 14Z M10 64L12 74L22 76L12 78L10 88L8 78L-2 76L8 74Z"/>
   </svg>;
 }
@@ -84,16 +88,16 @@ function readStash():Stash {
 function Den({stash, wear}:{stash:Stash;wear:(a:string)=>void}) {
   const n=stash.count;
   return <>
-    <h2>Pip’s Secret Stash</h2>
-    <div className="pip-burrow">
+    <div className="pip-scene pip-burrow">
       {Array.from({length:Math.min(n,30)},(_,i)=><span key={i} style={{left:(6+i*37%88)+'%',top:(8+i*17%55)+'%'}}>✦</span>)}
       <PerchFox place="rooms" accessory={stash.accessory}/>
     </div>
-    <p>{n} stolen star{n===1?'':'s'} · on this device</p>
+    <h2>Pip’s Secret Stash</h2>
+    <small>{n} stolen star{n===1?'':'s'} · on this device</small>
     <p>{n>=1?'🥄 A suspicious spoon':'First star unlocks a treasure'}{n>=3?' · 🧡 Carnelian heart':''}{n>=7?' · 🪡 Fairy thimble':''}</p>
     <div>{['','bow','crown'].map(a=><button key={a} aria-pressed={stash.accessory===a} onClick={()=>wear(a)}>{a==='bow'?'Lilac bow':a?'Crown':'Just fur'}</button>)}</div>
     <section className="pip-paper">
-      <strong>Criminal ledger · Larry the Ficus, Esq.</strong>
+      <strong>Criminal ledger</strong><em>Larry the Ficus, Esq.</em>
       {stash.recent.length===0 && <p>No convictions. I remain suspicious.</p>}
       {stash.recent.map((t,i)=><p key={t}>#{n-i} · {new Date(t).toLocaleString([], {month:'short', day:'numeric',hour:'numeric',minute:'2-digit'})} — {['Caught glittering.','Claims it followed him.','Evidence buried.','Pawprints everywhere.'][(n-i)%4]}</p>)}
     </section>
@@ -178,18 +182,19 @@ export function useStarlight(active:boolean) {
         <button className="pip-close" aria-label="Close" onClick={close}>×</button>
         <nav>{(['moon','den','mail'] as const).map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>{show(p);select(undefined);}}>{['Moon','Den','Letters'][i]}{p==='mail' && delivery?' ✦':''}</button>)}</nav>
         {panel==='moon' && <>
-          <Pearl path={sky.path}/><h2>{sky.name}</h2>
+          <div className="pip-scene pip-night"><Pearl path={sky.path}/></div><h2>{sky.name}</h2>
           <small>{sky.percent}% illuminated · House lore</small>
           <p className="pip-lore">{sky.lore}</p>
           <small>Hold Pip to peek beneath the floorboards.</small>
         </>}
         {panel==='den' && <><Den stash={stash} wear={accessory=>change({accessory})}/>{!saved && <p>Storage unavailable. Stash won’t survive a reload.</p>}</>}
         {panel==='mail' && <>
+          {!letter && <div className="pip-scene pip-desk" aria-hidden="true"/>}
           <h2>Letters Under Starlight</h2>
           {error && <button onClick={refresh}>Couldn’t reach the vault. Retry</button>}
           {!letter ? <>
             {!letters.length && !error && <p>No envelopes yet.</p>}
-            {letters.map(l=><button className="pip-title" key={l.id} onClick={()=>select(l.id)}>{l.state==='openable'?'💌 ':'✧ '}{l.title?.slice(prefix.length)}</button>)}
+            {letters.map(l=><button className="pip-title" key={l.id} onClick={()=>select(l.id)}><span className="pip-seal" aria-hidden="true">✧</span><span>{l.title?.slice(prefix.length)}<small>{l.state==='openable'?'Sealed · from Ash':'From Ash · read again'}</small></span></button>)}
           </> : <article className="pip-paper" key={letter.id}>
             <strong className="pip-heading"><PressedFlower/>{letter.title?.slice(prefix.length)}<PressedFlower/></strong>
             {letter.content!==undefined ? <p>{letter.content}</p> : opening ? <p>Opening…</p> : <Foil reveal={reveal}/>}

@@ -1,41 +1,51 @@
 .pip-moon { width:44px; height:44px; padding:0; flex:none; }
 .lunar-pearl { width:100%; filter:drop-shadow(0 0 7px #e1a8ff99); }
 .pip-sky {
-  position:fixed; inset:0; margin:auto; width:min(92vw,390px); max-height:82dvh; overflow:auto;
-  border:1px solid #f5c99099; border-radius:28px; padding:20px 16px 26px;
-  background:radial-gradient(ellipse at top,#633a62,transparent 73%),#220e24;
-  color:#ffeaca; font:16px/1.48 Georgia,serif; text-align:center;
-  box-shadow:inset 0 0 0 5px #27132a, inset 0 0 0 6px #fbd59844,0 15px 50px #14071680;
+  position:fixed; inset:0; margin:auto; width:min(93vw,410px); max-height:85dvh; overflow:auto;
+  border:1px solid #dca972; border-radius:26px; padding:12px 13px 23px;
+  background:radial-gradient(ellipse at 50% 32%,#6a3452,transparent 73%),linear-gradient(125deg,#39172c,#221025 65%,#441b32);
+  color:#ffeaca; font:17px/1.4 'IM Fell English',Georgia,serif; text-align:center;
+  box-shadow:inset 0 0 0 5px #2d1026,inset 0 0 0 6px #fbd59850,0 15px 50px #14071680;
 }
 .pip-sky::backdrop { background:#17051d99; backdrop-filter:blur(6px); }
-.pip-sky button:not(.perch-fox) { border:1px solid #ffd89755; padding:8px 11px; min-height:42px; border-radius:22px; margin:2px; font:15px Georgia,serif; }
-.pip-sky button[aria-pressed=true] { background:#ffe6bb; color:#491631; }
-.pip-sky nav { margin:0 32px 14px 0; }
-.pip-sky button.pip-close { position:absolute; right:9px; top:20px; width:40px; font-size:21px; border:none; }
-.pip-sky h2 { font:italic 25px Georgia,serif; margin:10px 0; }
-.pip-sky small { color:#e7c5da; }
-.pip-sky p { margin:12px auto; }
-.pip-sky .lunar-pearl { width:110px; margin:24px auto 14px; }
-.pip-sky .pip-lore { font:italic 19px/1.5 Georgia,serif; max-width:28ch; margin:18px auto; }
-.pip-title { width:98%; }
-.pip-burrow {
-  position:relative; height:154px; overflow:hidden; border-radius:70px 70px 18px 18px;
-  border:4px ridge #ab6f49;
-  background:radial-gradient(ellipse 32% 14% at 50% 83%,#ce7995,#882b57 72%,#eda564 77%,transparent 82%),
-    linear-gradient(transparent 75%,#401e25 76%,#884532 80%,#3a1720),
-    radial-gradient(ellipse at bottom,#ffb45177,transparent 76%),
-    repeating-linear-gradient(92deg,#270e1b,#56202a 28px,#210b18 31px);
+.pip-sky button:not(.perch-fox) { border:1px solid #ffd89755; padding:7px 10px; min-height:42px; border-radius:22px; margin:2px; font:16px 'IM Fell English',Georgia,serif; }
+.pip-sky button[aria-pressed=true] { background:linear-gradient(135deg,#ffefd0,#ebb286); color:#491631; }
+.pip-sky nav { display:flex; justify-content:center; margin:0 33px 9px 0; }
+.pip-sky nav button:not(.perch-fox) { border:none; background:none; color:#e6bcbd; border-radius:0; font-family:'IM Fell English SC',Georgia,serif; font-size:18px; padding:6px 3%; }
+.pip-sky nav button[aria-pressed=true] { color:#ffdf99; text-shadow:0 0 12px #ff995d; box-shadow:inset 0 -1px #ffce89; }
+.pip-sky button.pip-close { position:absolute; right:9px; top:12px; width:40px; font-size:21px; border:none; }
+.pip-sky button:focus:not(:focus-visible) { outline:none; }
+.pip-sky h2 { color:#ffdda7; font:clamp(27px,8.5vw,36px)/1.2 'Pinyon Script',cursive; margin:17px 0 6px; text-shadow:0 2px 4px #190513; }
+.pip-sky small { display:block; font:15px 'IM Fell English SC',Georgia,serif; color:#efc8cd; }
+.pip-sky p { margin:10px auto; }
+.pip-sky .pip-lore { font:italic 20px/1.4 'IM Fell English',Georgia,serif; max-width:29ch; padding:0 9px; margin:15px auto; }
+.pip-lore::after { content:'✧'; display:block; color:#ffcd83; font-size:22px; margin-top:8px; }
+/* The three paintings share one sheet. Trim a pixel at each seam. */
+.pip-scene {
+  position:relative; aspect-ratio:2.65; overflow:hidden; border-radius:13px;
+  background:#301627 url('/starlight-house.webp') center 50% / 100% 304% no-repeat;
+  box-shadow:0 0 0 1px #f2c78499,0 5px 12px #15041880,inset 0 0 10px #23071499;
 }
-.pip-burrow span { position:absolute; color:#ffe081; text-shadow:0 0 7px orange; }
-.pip-burrow .perch-fox[data-place] { right:calc(50% - 40px); bottom:27px; transform:scale(1.5); }
-.pip-paper {
+.pip-night { background-position:center top; display:grid; place-items:center; }
+.pip-desk { background-position:center bottom; }
+.pip-night .lunar-pearl { width:25%; filter:drop-shadow(0 0 12px #ffb1d488); }
+.pip-burrow span { position:absolute; color:#fff0a1; text-shadow:0 0 7px orange; }
+.pip-burrow .perch-fox[data-place] { right:calc(50% - 35px); bottom:32%; transform-origin:center bottom; transform:scale(1.17); }
+.pip-paper, .pip-sky button.pip-title {
   background:radial-gradient(ellipse at top,#fff4d9,#f2d3ad 90%); color:#4c2131;
-  padding:20px 14px; margin-top:16px; border-radius:6px;
-  box-shadow:inset 0 0 0 5px #efd1a8,inset 0 0 0 6px #a96a47aa;
+  padding:20px 17px; margin:16px 3px 0; border-radius:6px;
+  box-shadow:inset 0 0 0 5px #efd1a8,inset 0 0 0 6px #a96a47aa,0 3px 8px #1d061d88;
   overflow-wrap:anywhere;
 }
-.pip-paper p { white-space:pre-wrap; text-align:left; font-size:17px; }
-section.pip-paper p { font-size:14px; margin:6px 0; }
+.pip-paper p { white-space:pre-wrap; text-align:left; font-size:18px; }
+section.pip-paper { padding-block:14px; }
+section.pip-paper strong { display:block; font:20px 'IM Fell English SC',Georgia,serif; }
+section.pip-paper em { font-size:15px; }
+section.pip-paper p { font-size:15px; margin:5px 0; border-top:1px solid #a96a4755; padding-top:5px; }
+.pip-sky button.pip-title { width:calc(100% - 6px); display:flex; align-items:center; gap:14px; text-align:left; font-size:20px; padding:15px 19px; }
+.pip-title small { color:#874454; font-size:14px; margin-top:2px; }
+.pip-seal { display:grid; place-items:center; flex:none; width:42px; height:42px; border:4px double #d68365; border-radius:49% 56% 47% 55%; background:radial-gradient(#65192b,#a12c44); color:#ffd79c; font-size:26px; box-shadow:1px 2px 3px #4f0e29aa; }
+@media(max-width:355px) { .pip-burrow .perch-fox[data-place] { transform:scale(.95); } }
 .pip-foil { position:relative; display:grid; place-items:center; background:#ecd1ab; border-radius:6px; overflow:hidden; }
 .pip-foil b { position:absolute; background:#942242; color:#ffdaa5; font-size:32px; width:52px; border:3px double #d07565; border-radius:50%; }
 .pip-foil canvas { display:block; width:100%; position:relative; touch-action:none; }
