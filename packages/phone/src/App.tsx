@@ -2214,6 +2214,7 @@ export default function App() {
         )}
         {osState === 'appdrawer' && (
           <AppDrawer
+            showFox={appSettings.showPerchFox !== false}
             key="appdrawer"
             onClose={() => setOsState('home')}
             onOpenApp={openApp}
@@ -2729,6 +2730,7 @@ export default function App() {
 
       {/* Input Area */}
       <ChatInput
+        showFox={appSettings.showPerchFox !== false}
         onSend={sendMessage}
         onError={(err) => {
           setError(err);

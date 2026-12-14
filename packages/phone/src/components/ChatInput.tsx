@@ -1,5 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
 import { clipType, splitClips } from '../lib/chat-clips';
+import { PerchFox } from './PerchFox';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Sticker, Film, Paperclip, Camera, ImagePlus, Mic, PhoneCall, Square, X, FileText, Smile, Loader2, ChevronDown } from 'lucide-react';
 import { StardustSend } from './StardustSend';
@@ -163,6 +164,7 @@ function getSendIconColor(mode: 'light' | 'dark') {
 }
 
 interface ChatInputProps {
+  showFox?: boolean;
   onSend: (content: string | any, type: 'text' | 'gif' | 'voice') => void;
   onError?: (error: string) => void;
   giphyApiKey?: string;
@@ -189,7 +191,7 @@ interface ChatInputProps {
 
 const DRAFT_KEY_PREFIX = 'bytelight_draft_';
 
-export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig, themeMode, customEmojis, emojiPacks, replyTo, onCancelReply, threadId, sendIconId, isAtBottom = true, onJumpToLatest, generating = false, onStopGeneration, voiceConversationActive = false, onStartVoiceConversation }: ChatInputProps) {
+export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabled, themeConfig, themeMode, customEmojis, emojiPacks, replyTo, onCancelReply, threadId, sendIconId, isAtBottom = true, onJumpToLatest, generating = false, onStopGeneration, voiceConversationActive = false, onStartVoiceConversation }: ChatInputProps) {
   // Resolve once per render; falls back to the paper plane.
   const SendIcon = getSendIcon(sendIconId);
   const [sendPresses, setSendPresses] = useState(0);
@@ -1466,6 +1468,9 @@ export function ChatInput({ onSend, onError, giphyApiKey, disabled, themeConfig,
               </button>
             </div>
           )}
+          {showFox && <div className="fox-ledge">
+            <PerchFox place="chat" typing={!!content} sends={sendPresses} />
+          </div>}
           {/* Textarea + absolutely-positioned send button. The button's
               top/bottom anchors are exactly mirrored, so it stays
               perfectly centred against the pill regardless of how the

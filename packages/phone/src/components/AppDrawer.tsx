@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { PerchFox } from './PerchFox';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useIsPresent } from 'motion/react';
 import { X, Pencil, Search, ChevronLeft } from 'lucide-react';
@@ -7,6 +8,7 @@ import { cn, haptic } from '../lib/utils';
 import { APPS, applyAppLayout, loadAppLayout, saveAppLayout, type AppDef, type AppSlot } from '../lib/apps';
 
 interface AppDrawerProps {
+  showFox?: boolean;
   onClose: () => void;
   onOpenApp: (app: AppDef) => void;
   themeConfig: ThemeConfig;
@@ -18,7 +20,7 @@ interface AppDrawerProps {
 // odd count. Edit mode unlocks drag-to-move; dropping a tile onto an
 // empty slot moves it there (origin slot becomes empty), dropping onto
 // a filled slot swaps the two. Tap-to-open is suppressed while editing.
-export function AppDrawer({ onClose, onOpenApp, themeConfig, themeMode }: AppDrawerProps) {
+export function AppDrawer({ showFox = true, onClose, onOpenApp, themeConfig, themeMode }: AppDrawerProps) {
   const colors = themeConfig[themeMode];
   // False for the whole of the exit animation, while this is still mounted.
   const present = useIsPresent();
@@ -196,7 +198,8 @@ export function AppDrawer({ onClose, onOpenApp, themeConfig, themeMode }: AppDra
       )}
 
       {!editing && (
-        <div className="px-5 pb-2">
+        <div className="relative px-5 pb-2">
+          {showFox && <PerchFox place="rooms" typing={!!query} />}
           <div className={cn('bytelight-field flex items-center gap-2 rounded-full px-3 py-2', colors.textMain)}>
             <Search size={14} className={colors.textMuted} />
             <input

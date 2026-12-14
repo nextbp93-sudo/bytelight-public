@@ -2166,3 +2166,49 @@ html:not(.dk-on) .dk-field-row [aria-label="Stop generation"] {
     100% { transform: scale(1) rotate(90deg); }
   }
 }
+
+/* Reserve the perch above the input, never on the toolbar or the last message.
+   Only the paws extend past the hit target. */
+.fox-ledge { position: relative; height: 46px; flex-shrink: 0; margin-bottom: -0.25rem; }
+.perch-fox {
+  position: absolute;
+  right: 56px;
+  bottom: 0;
+  z-index: 2;
+  width: 80px;
+  height: 46px;
+  padding: 0;
+  border: none;
+  background: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.perch-fox[data-place="rooms"] { bottom: 100%; right: 66px; }
+.perch-fox svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #290d2290);
+}
+.perch-fox .fox-head { transform-origin: 15px 19px; }
+.perch-fox[data-pose="sleep"] .fox-head { transform: translateY(2px) rotate(-6deg); }
+.perch-fox[data-pose="pet"] .fox-head { transform: rotate(9deg); }
+.perch-fox[data-pose="watch"] .fox-head { transform: rotate(-4deg); }
+.perch-fox[data-pose="perk"] .fox-head { transform: translateY(-1px); }
+@media (prefers-reduced-motion: no-preference) {
+  .perch-fox .fox-head { transition: transform .18s ease-out; }
+  .perch-fox .fox-eye { transform-origin: 8px 14px; animation: fox-blink 5.7s steps(2) infinite; }
+  .perch-fox .fox-ear { transform-origin: 7px 9px; animation: fox-flick 8.2s steps(3) infinite; }
+  .perch-fox .fox-tail { transform-origin: 23px 22px; animation: fox-swish 3.6s ease-in-out infinite; }
+  .perch-fox[data-pose="sleep"] .fox-tail { animation-duration: 8s; }
+  .perch-fox:is([data-pose="perk"],[data-pose="pet"],[data-pose="send"]) .fox-tail { animation-duration: .8s; }
+  .perch-fox .fox-love { animation: fox-heart 1.35s ease-out forwards; }
+  .perch-fox[data-pose="send"] .fox-head { animation: fox-hop .5s ease-out; }
+  @keyframes fox-blink { 0%,91%,96%,100% { transform: scaleY(1); } 94% { transform: scaleY(.2); } }
+  @keyframes fox-flick { 0%,82%,87%,100% { transform: rotate(0); } 84% { transform: rotate(-18deg); } }
+  @keyframes fox-swish { 50% { transform: rotate(-14deg); } }
+  @keyframes fox-hop { 45% { transform: translateY(-3px); } }
+  @keyframes fox-heart { 0% { transform: translateY(2px); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-5px); } }
+}
