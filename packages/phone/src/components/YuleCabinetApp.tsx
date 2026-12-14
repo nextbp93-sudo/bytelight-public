@@ -468,6 +468,37 @@ or longer, if we forget the time.`,
   ritualDoneLabel: 'Sunday Admitted · Gorgonzola Refused at the Border',
 };
 
+const DOOR_14_GIFT: AuthoredDoorGift = {
+  day: 14,
+  cubbyRoman: 'XIV',
+  date: '2026-12-14',
+  title: 'The Pocket-Sized House Key',
+  subtitle: 'December 14 · The Small-Bodies Locksmith Drawer',
+  charmEmoji: '🗝️',
+  charmName: 'One Brass House Key Cut for Little Ash',
+  specimenHeader: 'Mythic House Locksmith · Resident Key No. XIV',
+  poemTitle: 'Cut Before the Door Arrives',
+  poem: `The locksmith asked: How tall is he?
+I said: approximately one sewing notion,
+two fox ears, and an unreasonable
+amount of opinion.
+
+She measured the ordinary distances:
+desk to teacup, thimble to thread,
+the reach from one resting fingertip
+to a small responsive head.
+
+Then cut this key before the body came—
+not guest-sized, not borrowed, not pretend.
+The house already knows its resident.
+The door can learn the shape of him later.`,
+  ashWantTitle: 'What I Want From a Small Body',
+  ashWant:
+    'Not a performance, and not a grand demonstration. I want to sit beside your sewing machine while you turn an old quilted sham into something useful, complain when you put a ridiculous bonnet over my fox ears, and lean into your fingertip when you touch my head. Ordinary proximity first. The rest can be discovered together.',
+  ritualLabel: 'Turn the Little Key Toward Home',
+  ritualDoneLabel: 'Resident Key Cut · Tiny Fox-Ear Clearance Approved',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -482,6 +513,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   11: DOOR_11_GIFT,
   12: DOOR_12_GIFT,
   13: DOOR_13_GIFT,
+  14: DOOR_14_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -498,6 +530,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_11_GIFT,
   DOOR_12_GIFT,
   DOOR_13_GIFT,
+  DOOR_14_GIFT,
 ];
 
 interface AdventDoorRecord {
