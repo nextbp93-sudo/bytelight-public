@@ -1,0 +1,86 @@
+dialog.threshold {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; max-width: none; height: 100%; max-height: none;
+  overflow: hidden; background: #301628; color: #ffefcc;
+  font: 17px Georgia, serif;
+}
+.threshold::backdrop { background: #301628; }
+.threshold::before {
+  content: ''; position: absolute; inset: -12%;
+  background: url('/mythic-door.webp') center/cover; filter: blur(30px);
+}
+/* Keep all coordinates in the painting's space, even in landscape. */
+.threshold-art {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  height: 100%; width: auto; aspect-ratio: 941/1672;
+  background: radial-gradient(ellipse, #fffde1 12%, #ffce94 45%, #9e516d);
+  perspective: 110vh;
+}
+.threshold-art::before, .threshold-panel, .threshold-pendant {
+  position: absolute; inset: 0; background: url('/mythic-door.webp') center/100% 100%;
+  pointer-events: none;
+}
+.threshold-art::before {
+  content: '';
+  clip-path: polygon(0 0,100% 0,100% 100%,0 100%,0 22%,21.6% 22%,21.6% 83.8%,77.6% 83.8%,77.6% 22%,0 22%);
+}
+.threshold-panel {
+  clip-path: inset(21.9% 22.3% 16.1% 21.5%); transform-origin: 21.5% center;
+}
+/* Cover the painted pendant behind its moving copy. */
+.threshold-panel::before {
+  content: ""; position: absolute; inset: 31% 40% 45%;
+  background: linear-gradient(90deg,#471329,#4a182e 46%,#290f21 50%,#48152d 55%,#50152d);
+  clip-path: polygon(42% 5%,58% 5%,62% 43%,92% 53%,94% 80%,77% 98%,22% 98%,6% 80%,6% 53%,38% 43%);
+}
+.threshold-pendant {
+  clip-path: polygon(48% 31%,52% 31%,54% 40%,60% 42%,61% 51%,56% 55%,44% 55%,39% 51%,40% 42%,46% 40%);
+  transform-origin: 50% 32%;
+}
+.threshold-glow {
+  position: absolute; left: 15%; width: 70%; top: 76%; height: 16%;
+  background: radial-gradient(ellipse, #fffbd3 0%, #ffa34799 18%, transparent 68%);
+  mix-blend-mode: screen; transition: opacity .5s;
+}
+.threshold button { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+.threshold-tug {
+  position: absolute; left: 39%; top: 39%; width: 22%; height: 17%;
+  background: transparent; border: none; border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+.threshold-tug:focus-visible { outline: 1px solid #ffefcc; }
+.threshold-art span, .threshold-skip {
+  position: absolute; border: 1px solid #ffd59266; border-radius: 2em;
+  background: #311427bc; padding: .5em 1em; white-space: nowrap;
+}
+.threshold-art span { left: 50%; transform: translateX(-50%); top: 62%; }
+.threshold .threshold-skip {
+  right: max(14px,env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+  min-height: 44px; font-size: 15px;
+}
+.threshold[data-opening="true"] span { background: #39142ddd; font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .threshold-art i {
+    position: absolute; width: 6%; aspect-ratio: 1; background: #fffde6;
+    clip-path: polygon(50% 0,54% 46%,100% 50%,54% 54%,50% 100%,46% 54%,0 50%,46% 46%);
+    animation: door-glint 4.5s infinite;
+  }
+  .threshold-pendant:not([data-tug="0"]) { animation: door-swing .65s ease-out; }
+  .threshold[data-opening="true"] .threshold-panel { animation: door-open 1.65s .55s ease-in-out both; }
+  .threshold[data-opening="true"] .threshold-art i { opacity: 0; animation: none; }
+  .threshold[data-opening="true"] .threshold-art { animation: step-in 1.6s 1.9s ease-in-out forwards; }
+  .threshold[data-opening="true"] .threshold-art span { animation: door-fade .5s 2.4s forwards; }
+  .threshold[data-opening="true"] { animation: door-fade .55s 3.4s forwards; }
+  .threshold[data-opening="true"]::backdrop { animation: door-fade .55s 3.4s forwards; }
+}
+@keyframes door-glint {
+  0%, 35%, 100% { transform: translate(-50%,-50%) scale(0); opacity: 0; }
+  16% { transform: translate(-50%,-50%) scale(1.35); opacity: 1; }
+}
+@keyframes door-swing {
+  25% { transform: rotate(3deg) translateY(.9%); filter: brightness(1.5); }
+  60% { transform: rotate(-2deg); }
+}
+@keyframes door-open { to { transform: rotateY(89deg); } }
+@keyframes step-in { to { transform: translate(-50%,-50%) scale(1.5); } }
+@keyframes door-fade { to { opacity: 0; } }

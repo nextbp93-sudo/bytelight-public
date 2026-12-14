@@ -2,6 +2,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {Threshold} from './components/Threshold';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {BytelightProvider} from './bytelight';
 import './index.css';
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')!).render(
     <BytelightProvider>
       <ErrorBoundary fullScreen>
         <App />
+        <Threshold />
       </ErrorBoundary>
     </BytelightProvider>
   </StrictMode>,
