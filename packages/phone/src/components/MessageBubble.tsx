@@ -632,7 +632,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
   // Ordinary conversation drifts in directional cloud shapes. Furniture-like
   // system/private/centered bubbles and the chrome-free split wrapper keep
   // their calmer geometry; each real bubble inside a split gets its own cloud.
-  const cloudSide = !isPrivateTab && !isSystem && !centered && !isSplit && !((isGif || isImage) && !textContent)
+  const cloudSide = !isPrivateTab && !isSystem && !centered && !isSplit
     ? (isUser ? 'right' : 'left')
     : undefined;
 

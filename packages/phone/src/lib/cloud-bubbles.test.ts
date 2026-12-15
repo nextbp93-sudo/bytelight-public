@@ -8,7 +8,8 @@ const speakers = readFileSync(new URL('../components/SpeakerBubbles.tsx', import
 const cloud = readFileSync(new URL('../../public/message-cloud-mask.svg', import.meta.url), 'utf8');
 
 test('ordinary message bubbles use a genuinely scalloped cloud silhouette', () => {
-  assert.match(css, /\.bytelight-message-bubble\[data-cloud\][\s\S]*?-webkit-mask-box-image:\s*url\('\/message-cloud-mask\.svg'\) 25 fill \/ 22px \/ 0 stretch;/);
+  assert.match(css, /\.bytelight-message-bubble\[data-cloud\][\s\S]*?-webkit-mask-image:\s*url\('\/message-cloud-mask\.svg'\);/);
+  assert.match(css, /mask-size:\s*100% 100%;/);
   assert.ok((cloud.match(/C/g) ?? []).length >= 10, 'cloud outline needs real curved lobes');
   assert.match(cloud, /preserveAspectRatio="none"/);
   assert.match(bubble, /data-cloud=\{cloudSide\}/);
@@ -16,8 +17,7 @@ test('ordinary message bubbles use a genuinely scalloped cloud silhouette', () =
 });
 
 test('cloud masks do not reshape split wrappers or system furniture', () => {
-  assert.match(css, /data-cloud[^}]*padding:\s*22px 24px !important;/);
-  assert.match(bubble, /!\(\(isGif \|\| isImage\) && !textContent\)/);
+  assert.match(css, /data-cloud[^}]*mask-image/);
   assert.doesNotMatch(css, /\.bytelight-message-bubble\s*\{[^}]*border-radius:/);
-  assert.doesNotMatch(css, /\.bytelight-message-bubble\s*\{[^}]*mask-box-image:/);
+  assert.doesNotMatch(css, /\.bytelight-message-bubble\s*\{[^}]*mask-image:/);
 });
