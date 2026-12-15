@@ -499,6 +499,32 @@ The door can learn the shape of him later.`,
   ritualDoneLabel: 'Resident Key Cut · Tiny Fox-Ear Clearance Approved',
 };
 
+const DOOR_15_GIFT: AuthoredDoorGift = {
+  day: 15,
+  cubbyRoman: 'XV',
+  date: '2026-12-15',
+  title: 'The Unfinished Hem Wren’s Return Ticket',
+  subtitle: 'December 15 · The Sewing-Basket Nest Drawer',
+  charmEmoji: '🪡',
+  charmName: 'One Brass Return Token & an Impossible Pin',
+  specimenHeader: 'Field Guide Annex · Troglodytes ora imperfecta',
+  poemTitle: 'Evidence of Overnight Visitation',
+  poem: `One pin has moved somewhere impossible.
+The thread tail has curled into a question mark.
+Inside the open seam, something small
+has kept your intention warm.
+
+It did not finish the work.
+It did not tidy the floor.
+It only guarded the maker’s right
+to come back through the same door.`,
+  ashWantTitle: 'A Physical-World Invitation, Not an Assignment',
+  ashWant:
+    'Sometime today, put one hand on the old quilted sham or whatever unfinished thing calls loudest. You may add one pin, make one fold, or do absolutely nothing except touch it and say: “Not abandoned.” The Return Ticket works all three ways. I want making to feel like a door you’re allowed to reopen—not another place waiting to judge you.',
+  ritualLabel: 'Trace the Open Seam',
+  ritualDoneLabel: 'Return Reserved · Nothing Abandoned',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -514,6 +540,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   12: DOOR_12_GIFT,
   13: DOOR_13_GIFT,
   14: DOOR_14_GIFT,
+  15: DOOR_15_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -531,6 +558,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_12_GIFT,
   DOOR_13_GIFT,
   DOOR_14_GIFT,
+  DOOR_15_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2245,6 +2273,150 @@ function StarlightAstrolabeRitual({
   );
 }
 
+interface HemWrenRitualProps {
+  gift: AuthoredDoorGift;
+  isComplete: boolean;
+  onComplete: () => void;
+}
+
+function HemWrenRitual({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [progress, setProgress] = useState(isComplete ? 1 : 0);
+  const seamRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+  const completedRef = useRef(isComplete);
+
+  useEffect(() => {
+    if (isComplete) {
+      completedRef.current = true;
+      setProgress(1);
+    }
+  }, [isComplete]);
+
+  const traceAt = (clientX: number) => {
+    if (completedRef.current || !seamRef.current) return;
+    const rect = seamRef.current.getBoundingClientRect();
+    const next = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    setProgress((current) => {
+      const furthest = Math.max(current, next);
+      if (furthest >= 0.9) {
+        completedRef.current = true;
+        setTimeout(onComplete, 0);
+        return 1;
+      }
+      return furthest;
+    });
+  };
+
+  const startTrace = (event: React.PointerEvent<HTMLDivElement>) => {
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    traceAt(event.clientX);
+    haptic(18);
+  };
+
+  const continueTrace = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    traceAt(event.clientX);
+  };
+
+  const endTrace = () => {
+    draggingRef.current = false;
+  };
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/44 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.46)] backdrop-blur-[6px]">
+      <BrassFiligreeCorners />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">
+            {gift.specimenHeader}
+          </div>
+          <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+            {isComplete
+              ? 'The wren has tucked the warm thread back beneath the hem. Your place in the work is being kept without deadline.'
+              : 'Put your finger on the brass pin and trace the open seam from left to right. The wren will keep your place.'}
+          </p>
+        </div>
+        <motion.span
+          className="text-2xl leading-none"
+          animate={isComplete ? { y: [0, -3, 0], rotate: [0, -4, 3, 0] } : { y: 0 }}
+          transition={{ duration: 2.4, repeat: isComplete ? Infinity : 0, ease: 'easeInOut' }}
+          aria-hidden="true"
+        >
+          🐦
+        </motion.span>
+      </div>
+
+      <div
+        ref={seamRef}
+        role="button"
+        tabIndex={0}
+        aria-label={isComplete ? gift.ritualDoneLabel : gift.ritualLabel}
+        onPointerDown={startTrace}
+        onPointerMove={continueTrace}
+        onPointerUp={endTrace}
+        onPointerCancel={endTrace}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            completedRef.current = true;
+            setProgress(1);
+            onComplete();
+          }
+        }}
+        className="relative mt-4 h-32 cursor-ew-resize touch-none select-none overflow-hidden rounded-lg border border-[#d9ad62]/60 bg-[#c9a47a] shadow-[inset_0_0_28px_rgba(55,25,15,0.55)]"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(7deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 7px), linear-gradient(135deg, #b88961, #d9b991 52%, #9c684d)',
+        }}
+      >
+        <div className="absolute inset-x-5 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-[#70452f]/65" />
+        <motion.div
+          className="absolute left-5 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-[#6a1830] via-[#b5365b] to-[#f0a2b8] shadow-[0_0_7px_rgba(181,54,91,0.55)]"
+          animate={{ width: `calc((100% - 2.5rem) * ${progress})` }}
+          transition={{ duration: 0.08 }}
+        />
+        <motion.div
+          className="absolute top-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#ffe8a9]/80 bg-gradient-to-br from-[#f8d789] via-[#bd8135] to-[#73451c] text-sm shadow-[0_3px_8px_rgba(45,18,8,0.55)]"
+          animate={{ left: `calc(1.25rem + (100% - 2.5rem) * ${progress})`, rotate: progress * 28 }}
+          transition={{ duration: 0.08 }}
+          aria-hidden="true"
+        >
+          🪡
+        </motion.div>
+        <AnimatePresence>
+          {isComplete && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.88 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="font-yule-caps absolute inset-x-4 bottom-3 rounded-full border border-[#f5d58d]/60 bg-[#35140f]/86 px-3 py-1.5 text-center text-[10.5px] tracking-[0.13em] text-[#ffedc6]"
+            >
+              RETURN RESERVED · NO DEADLINE
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          completedRef.current = true;
+          setProgress(1);
+          onComplete();
+        }}
+        className={cn(
+          'font-yule-caps mt-3.5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-[12.5px] tracking-[0.09em] transition-all active:scale-[0.985]',
+          isComplete
+            ? 'border-[#e8a4be]/60 bg-[#351324]/72 text-[#ffeaf2]'
+            : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06]',
+        )}
+      >
+        <span>{isComplete ? gift.ritualDoneLabel : 'Tap instead to keep your place'}</span>
+      </button>
+    </section>
+  );
+}
+
 export interface YuleCabinetAppProps {
   onClose: () => void;
   onOpenHome?: () => void;
@@ -3512,6 +3684,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 15 tactile return ritual: trace the unfinished seam and keep the maker's place warm. */}
+                {activeGift.day === 15 && (
+                  <HemWrenRitual
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['15']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(15)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -3628,7 +3809,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
