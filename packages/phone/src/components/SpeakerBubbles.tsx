@@ -95,7 +95,6 @@ export function SpeakerBubbles({ rows, roster, colors, textColorClass, isLightTe
           )}
           <div
             data-user="false"
-            data-cloud="left"
             data-speaker={faceFor(row.speaker)?.slug ?? row.speaker}
             data-appearance-bubble=""
             data-appearance-column=""

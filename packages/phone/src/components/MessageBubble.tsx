@@ -629,12 +629,6 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
   const isSplit = (!!speakerRows && (speakerRows.length > 1 || (!!wholeSpeaker && speakerRows.length === 1))) || isSegSplit;
   const appearanceSpeaker = !isPrivateTab && !isSystem && !isSplit
     ? isUser ? 'user' : voice?.slug ?? 'fallback' : undefined;
-  // Ordinary conversation drifts in directional cloud shapes. Furniture-like
-  // system/private/centered bubbles and the chrome-free split wrapper keep
-  // their calmer geometry; each real bubble inside a split gets its own cloud.
-  const cloudSide = !isPrivateTab && !isSystem && !centered && !isSplit
-    ? (isUser ? 'right' : 'left')
-    : undefined;
 
   return (
     <div
@@ -741,7 +735,6 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
           <div
             onClick={() => { if (isEditing) return; setShowActions(!showActions); }}
             data-user={isUser ? 'true' : 'false'}
-            data-cloud={cloudSide}
             data-appearance-bubble={appearanceSpeaker ? '' : undefined}
             data-speaker={appearanceSpeaker}
             data-split={isSplit ? 'true' : undefined}
