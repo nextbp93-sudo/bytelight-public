@@ -1039,19 +1039,14 @@ select:not([class*="rounded"]):focus-visible {
 /* Conversation as weather (2026-12-15). This is a literal cloud silhouette,
    with rounded lobes all the way around rather than merely uneven rectangle
    corners. The SVG stretches with short or long messages while its shallow
-   edge insets preserve the text-safe area. System/private/meta furniture and
-   split wrappers are never stamped data-cloud, so they keep their calm shape.
-   Alpha masking is paint-only: no live blur or extra compositing surface. */
+   edge insets preserve the text-safe area. A nine-slice mask keeps the cloud
+   rim a fixed 22px deep instead of stretching its notches through tall text;
+   the filled center is always an ordinary readable rectangle. System/private/
+   meta furniture and split wrappers keep their calm shape. */
 .bytelight-message-bubble[data-cloud] {
   border-radius: 0 !important;
-  -webkit-mask-image: url('/message-cloud-mask.svg');
-  mask-image: url('/message-cloud-mask.svg');
-  -webkit-mask-mode: alpha;
-  mask-mode: alpha;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
+  padding: 22px 24px !important;
+  -webkit-mask-box-image: url('/message-cloud-mask.svg') 25 fill / 22px / 0 stretch;
   filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--bytelight-border) 58%, transparent));
 }
 
