@@ -629,12 +629,6 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
   const isSplit = (!!speakerRows && (speakerRows.length > 1 || (!!wholeSpeaker && speakerRows.length === 1))) || isSegSplit;
   const appearanceSpeaker = !isPrivateTab && !isSystem && !isSplit
     ? isUser ? 'user' : voice?.slug ?? 'fallback' : undefined;
-  // Keep the readable message rectangle completely ordinary. A sibling shell
-  // paints the decorative scallops behind it, so no mask or clip-path can ever
-  // take a bite out of text, media, or controls.
-  const scallopSide = !isPrivateTab && !isSystem && !centered && !isSplit
-    ? (isUser ? 'right' : 'left')
-    : undefined;
 
   return (
     <div
@@ -737,11 +731,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
             </span>
           </div>
         )}
-        <div
-          className={cn('relative max-w-full min-w-0', scallopSide && 'bytelight-scallop-shell')}
-          data-scallop={scallopSide}
-          data-user={isUser ? 'true' : 'false'}
-        >
+        <div className="relative max-w-full min-w-0">
           <div
             onClick={() => { if (isEditing) return; setShowActions(!showActions); }}
             data-user={isUser ? 'true' : 'false'}

@@ -1036,48 +1036,6 @@ select:not([class*="rounded"]):focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-/* Puffy scalloped message trim — Jaclyn's "C" (2026-12-15).
-   The bubble remains a normal, readable rounded rectangle. The billows are a
-   separate layer behind it; they never mask, clip, resize, or overlap content.
-   The ordinary-message wrapper owns the layer because the bubble deliberately
-   clips its own paint/media. Split speaker bubbles do not clip, so they can
-   wear the same class directly. */
-.bytelight-scallop-shell[data-scallop] {
-  --scallop-radius: 10px;
-  --scallop-step: 20px;
-  --scallop-fill: var(--bytelight-comp-bubble);
-  position: relative;
-  z-index: 0;
-}
-
-.bytelight-scallop-shell[data-scallop][data-user='true'] {
-  --scallop-fill: var(--bytelight-user-bubble);
-}
-
-.bytelight-scallop-shell[data-scallop]::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  inset: calc(-1 * var(--scallop-radius));
-  border-radius: calc(var(--shape-bubble) + var(--scallop-radius));
-  background:
-    radial-gradient(circle at 50% 100%, var(--scallop-fill) calc(var(--scallop-radius) - .6px), transparent var(--scallop-radius)) top left / var(--scallop-step) var(--scallop-radius) repeat-x,
-    radial-gradient(circle at 50% 0, var(--scallop-fill) calc(var(--scallop-radius) - .6px), transparent var(--scallop-radius)) bottom left / var(--scallop-step) var(--scallop-radius) repeat-x,
-    radial-gradient(circle at 100% 50%, var(--scallop-fill) calc(var(--scallop-radius) - .6px), transparent var(--scallop-radius)) top left / var(--scallop-radius) var(--scallop-step) repeat-y,
-    radial-gradient(circle at 0 50%, var(--scallop-fill) calc(var(--scallop-radius) - .6px), transparent var(--scallop-radius)) top right / var(--scallop-radius) var(--scallop-step) repeat-y;
-  filter: drop-shadow(0 7px 14px rgba(0, 0, 0, .1));
-}
-
-/* Keep the trim visually continuous with Our Look's sheer-glass bubbles. */
-html.bl-clear-glass .bytelight-scallop-shell[data-scallop] {
-  --scallop-fill: color-mix(in srgb, var(--bytelight-comp-bubble) 24%, transparent);
-}
-
-html.bl-clear-glass .bytelight-scallop-shell[data-scallop][data-user='true'] {
-  --scallop-fill: color-mix(in srgb, var(--bytelight-user-bubble) 26%, transparent);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bytelight-dock-tile,
   .bytelight-app-tile,
