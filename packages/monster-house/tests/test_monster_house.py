@@ -136,3 +136,26 @@ def test_room_can_be_renamed_and_recolored(client):
     assert response.json()["room"]["glow"] == "#ff66cc"
     bad = client.patch("/api/profiles/meepers/room", json={"accent": "purple"})
     assert bad.status_code == 422
+
+
+def test_room_habitat_glass_and_color_mode(client):
+    ok = client.patch("/api/profiles/meepers/room", json={"habitat": "candlelit-burrow", "see_through": 60, "color_mode": "mine"})
+    assert ok.status_code == 200
+    room = ok.json()["room"]
+    assert room["habitat"] == "candlelit-burrow" and room["see_through"] == 60 and room["color_mode"] == "mine"
+    assert client.patch("/api/profiles/meepers/room", json={"habitat": "lava-pit"}).status_code == 422
+    assert client.patch("/api/profiles/meepers/room", json={"see_through": 140}).status_code == 422
+    assert client.patch("/api/profiles/meepers/room", json={"color_mode": "chaos"}).status_code == 422
+
+
+def test_habitat_wallpaper_can_be_a_moving_loop(client):
+    upload = client.put("/api/profiles/meepers/media/wallpaper", content=b"loop", headers={"content-type": "video/mp4"})
+    assert upload.status_code == 200
+    assert upload.json()["wallpaper"]["mime"] == "video/mp4"
+
+
+def test_starter_habitats_are_served(client):
+    for name in ("opal-grotto", "candlelit-burrow", "starlit-meadow"):
+        for suffix in ("", "-thumb"):
+            response = client.get(f"/static/habitats/{name}{suffix}.jpg")
+            assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"

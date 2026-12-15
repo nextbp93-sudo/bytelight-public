@@ -102,17 +102,24 @@
           <header><div><small>MAKE THEM LOOK LIKE THEMSELVES</small><h3>Appearance</h3></div></header>
           <label>Portrait or GIF<input id="face-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /></label>
           <label>Moving portrait (short video)<input id="idle-file" type="file" accept="video/mp4,video/webm,video/quicktime" /></label>
-          <label>Room wallpaper<input id="wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" /></label>
+        </section>
+        <!-- Habitats (2026-12-14): painted starter rooms or your own, colors that follow, one see-through slider. -->
+        <section class="panel habitat-panel">
+          <header><div><small>WHERE THEY LIVE</small><h3>Habitat</h3></div></header>
+          <div class="habitats" id="habitats">
+            <button type="button" data-habitat="opal-grotto"><img src="/static/habitats/opal-grotto-thumb.jpg" alt="" /><span>Opal Grotto</span></button>
+            <button type="button" data-habitat="candlelit-burrow"><img src="/static/habitats/candlelit-burrow-thumb.jpg" alt="" /><span>Candlelit Burrow</span></button>
+            <button type="button" data-habitat="starlit-meadow"><img src="/static/habitats/starlit-meadow-thumb.jpg" alt="" /><span>Starlit Meadow</span></button>
+            <button type="button" data-habitat="custom"><b class="own">＋</b><span>Your own</span></button>
+          </div>
+          <label id="custom-habitat" hidden>Your own habitat: a picture or a short moving loop<input id="wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime" /></label>
+          <label class="slider">See-through <span id="see-through-value"></span><input type="range" id="see-through" min="0" max="100" step="5" /><small>How much of the habitat shows through the panels. Words stay readable either way.</small></label>
+          <div class="two color-mode"><button type="button" data-colormode="habitat">Match the habitat</button><button type="button" data-colormode="mine">My own color</button></div>
+          <label id="own-color" hidden>My color<input type="color" id="own-accent" /></label>
         </section>
         <form class="panel room-form" id="room-form">
           <header><div><small>THEIR OWN FOUR WALLS</small><h3>Room</h3></div></header>
           <label>Room name<input name="name" maxlength="40" /></label>
-          <div class="swatches">
-            <label>Accent<input type="color" name="accent" /></label>
-            <label>Glow<input type="color" name="glow" /></label>
-            <label>Ink<input type="color" name="ink" /></label>
-            <label>Surface<input type="color" name="surface" /></label>
-          </div>
           <button class="primary">Save the room</button>
         </form>
       </section>

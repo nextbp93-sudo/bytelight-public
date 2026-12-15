@@ -60,9 +60,77 @@ function applyRoom(room = {}) {
   root.style.setProperty("--glow", room.glow || "#ff91d7");
   root.style.setProperty("--ink", room.ink || "#fff7ff");
   root.style.setProperty("--surface", room.surface || "#25192f");
-  const form = $("room-form");
-  form.name.value = room.name || "";
-  for (const key of ["accent", "glow", "ink", "surface"]) form[key].value = room[key] || "#000000";
+  $("room-form").name.value = room.name || "";
+}
+
+/* ---------- habitats (2026-12-14) ---------- */
+const PRESET_HABITATS = ["opal-grotto", "candlelit-burrow", "starlit-meadow"];
+const accentCache = new Map();
+function hslHex(h, s, l) {
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return "#" + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+/** The most vivid hue in a picture, lifted to glow: {accent, glow} or null. */
+function readHabitatColors(url) {
+  if (accentCache.has(url)) return Promise.resolve(accentCache.get(url));
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 32;
+        const pen = c.getContext("2d", { willReadFrequently: true }); pen.drawImage(img, 0, 0, 32, 32);
+        const d = pen.getImageData(0, 0, 32, 32).data, buckets = Array.from({ length: 24 }, () => ({ w: 0, h: 0, s: 0 }));
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+          if (max === min) continue;
+          const dd = max - min, s = l > 0.5 ? dd / (2 - max - min) : dd / (max + min);
+          if (s < 0.2 || l < 0.12 || l > 0.92) continue;
+          let h = max === r ? (g - b) / dd + (g < b ? 6 : 0) : max === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h *= 60;
+          const w = s * (1 - Math.abs(l - 0.55)), bk = buckets[Math.floor(h / 15) % 24]; bk.w += w; bk.h += h * w; bk.s += s * w;
+        }
+        const best = buckets.reduce((a, b) => (b.w > a.w ? b : a));
+        const out = best.w < 0.5 ? null : (() => { const h = best.h / best.w, s = Math.min(0.85, Math.max(0.5, best.s / best.w)); return { accent: hslHex(h, s, 0.72), glow: hslHex((h + 25) % 360, s, 0.66) }; })();
+        accentCache.set(url, out); resolve(out);
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+function habitatOf(room, media) {
+  if (PRESET_HABITATS.includes(room.habitat)) return { kind: "image", url: `/static/habitats/${room.habitat}.jpg`, id: room.habitat };
+  if (room.habitat === "none") return { kind: "none", id: "none" };
+  if (media.wallpaper && (room.habitat === "custom" || !room.habitat)) return { kind: (media.wallpaper.mime || "").startsWith("video/") ? "video" : "image", url: media.wallpaper.url, id: "custom" };
+  return { kind: "none", id: room.habitat || "none" };
+}
+async function renderHabitat(room = {}, media = {}) {
+  const habitat = habitatOf(room, media), wall = $("wallpaper"), root = document.documentElement;
+  wall.querySelectorAll("video").forEach((v) => v.remove());
+  wall.style.backgroundImage = habitat.kind === "image" ? `url("${habitat.url}")` : "";
+  if (habitat.kind === "video") {
+    const v = document.createElement("video"); Object.assign(v, { src: habitat.url, autoplay: true, loop: true, muted: true, playsInline: true }); wall.append(v);
+  }
+  wall.classList.toggle("on", habitat.kind !== "none");
+  const see = Number.isInteger(room.see_through) ? room.see_through : 55;
+  root.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.9)) + "%");
+  root.classList.toggle("clear-glass", see >= 60);
+  $("see-through").value = see; $("see-through-value").textContent = `${see}%`;
+  document.querySelectorAll("[data-habitat]").forEach((b) => b.classList.toggle("active", b.dataset.habitat === habitat.id));
+  $("custom-habitat").hidden = habitat.id !== "custom";
+  const mine = room.color_mode === "mine";
+  document.querySelectorAll("[data-colormode]").forEach((b) => b.classList.toggle("active", (b.dataset.colormode === "mine") === mine));
+  $("own-color").hidden = !mine; $("own-accent").value = room.accent || "#d9a7ff";
+  if (!mine && habitat.kind === "image") {
+    const colors = await readHabitatColors(habitat.url);
+    if (colors && activeProfile && activeProfile.room === room) { root.style.setProperty("--accent", colors.accent); root.style.setProperty("--glow", colors.glow); }
+  }
+}
+async function saveRoom(changes, message) {
+  if (!activeId) return;
+  await api(`profiles/${activeId}/room`, { method: "PATCH", body: JSON.stringify(changes) });
+  await openProfile(activeId);
+  if (message) say(message);
 }
 
 function renderMedia(media, name) {
@@ -74,7 +142,6 @@ function renderMedia(media, name) {
   } else if (media.face) {
     const image = document.createElement("img"); image.src = media.face.url; image.alt = `${name}'s portrait`; portrait.prepend(image);
   }
-  $("wallpaper").style.backgroundImage = media.wallpaper ? `url("${media.wallpaper.url}")` : "";
 }
 
 function renderChemistry(state) {
@@ -97,6 +164,7 @@ async function openProfile(id) {
   $("talk-title").textContent = `Tell ${data.profile.name} something`;
   renderChemistry(data.state);
   renderMedia(data.media, data.profile.name);
+  renderHabitat(data.profile.room, data.media).catch(() => {});
   $("treasures").innerHTML = data.treasures.length ? data.treasures.map((x) => `<div><strong>${escapeHTML(x.name)}</strong><small>${escapeHTML(x.note)}</small></div>`).join("") : "Nothing tucked away yet.";
   $("history").innerHTML = data.activity.map((x) => `<div><strong>${escapeHTML(x.summary)}</strong><small>${when(x.occurred_at)}</small></div>`).join("");
   const modules = data.profile.modules || [];
@@ -194,9 +262,25 @@ async function upload(kind, file) {
   await openProfile(activeId);
   say("There they are.");
 }
-for (const kind of ["face", "idle", "wallpaper"]) {
+for (const kind of ["face", "idle"]) {
   $(`${kind}-file`).addEventListener("change", (e) => upload(kind, e.target.files[0]).catch(fail));
 }
+$("wallpaper-file").addEventListener("change", async (e) => {
+  try { await upload("wallpaper", e.target.files[0]); await saveRoom({ habitat: "custom" }, "Their own habitat is up on the walls."); } catch (error) { fail(error); }
+});
+document.querySelectorAll("[data-habitat]").forEach((b) => b.addEventListener("click", () => {
+  const id = b.dataset.habitat;
+  if (id === "custom") { $("custom-habitat").hidden = false; document.querySelectorAll("[data-habitat]").forEach((x) => x.classList.toggle("active", x === b)); if (!activeProfile?.room?.habitat || activeProfile.room.habitat !== "custom") saveRoom({ habitat: "custom" }).catch(fail); return; }
+  saveRoom({ habitat: id }, "They pad around their new habitat, inspecting everything.").catch(fail);
+}));
+$("see-through").addEventListener("input", (e) => {
+  const see = Number(e.target.value); $("see-through-value").textContent = `${see}%`;
+  document.documentElement.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.9)) + "%");
+  document.documentElement.classList.toggle("clear-glass", see >= 60);
+});
+$("see-through").addEventListener("change", (e) => saveRoom({ see_through: Number(e.target.value) }).catch(fail));
+document.querySelectorAll("[data-colormode]").forEach((b) => b.addEventListener("click", () => saveRoom({ color_mode: b.dataset.colormode }).catch(fail)));
+$("own-accent").addEventListener("change", (e) => saveRoom({ color_mode: "mine", accent: e.target.value, glow: e.target.value }).catch(fail));
 $("room-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.currentTarget));

@@ -82,7 +82,8 @@ MEDIA_RULES = {
     "face": ({"image/png", "image/jpeg", "image/webp", "image/gif"}, 4 * 1024 * 1024),
     "idle": ({"video/mp4", "video/webm", "video/quicktime"}, 15 * 1024 * 1024),
     "call": ({"audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/webm"}, 3 * 1024 * 1024),
-    "wallpaper": ({"image/png", "image/jpeg", "image/webp", "image/gif"}, 8 * 1024 * 1024),
+    # Habitats (2026-12-14): a still picture or a short moving loop.
+    "wallpaper": ({"image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime"}, 20 * 1024 * 1024),
 }
 
 
@@ -264,6 +265,9 @@ class RoomBody(BaseModel):
     glow: str | None = None
     ink: str | None = None
     surface: str | None = None
+    habitat: str | None = None
+    see_through: int | None = None
+    color_mode: str | None = None
 
 
 class DiceOpenBody(BaseModel):

@@ -6,6 +6,25 @@
 /* --- tabs, lock, games (Monster House v1 layout) --- */
 [hidden]{display:none!important}
 .wallpaper{position:fixed;inset:0;background-size:cover;background-position:center;opacity:.28;pointer-events:none;z-index:-1}
+/* Habitats (2026-12-14): the habitat is the room, at full strength, with glass panels over it. */
+.wallpaper.on{opacity:1}
+.wallpaper video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wallpaper.on::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d091233,#0d091299)}
+body:has(.wallpaper.on){background:#0d0912}
+.panel,.portrait-card,.actions button,.reply{background:color-mix(in srgb,var(--surface) var(--panel-alpha,50%),transparent)!important}
+html.clear-glass .panel,html.clear-glass .reply,html.clear-glass .identity,html.clear-glass .actions button{text-shadow:0 1px 2px #000c,0 0 8px #0008}
+.habitats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.habitats button{border:1px solid #ffffff1f;background:#ffffff08;border-radius:16px;padding:6px;color:var(--ink);display:grid;gap:6px;font-size:.72rem;cursor:pointer}
+.habitats img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:11px}
+.habitats .own{display:grid;place-items:center;aspect-ratio:2/3;border-radius:11px;border:1px dashed #ffffff40;font-size:1.6rem;color:var(--accent)}
+.habitats button.active{border-color:var(--accent);box-shadow:0 0 14px color-mix(in srgb,var(--glow) 45%,transparent)}
+.habitat-panel label{display:grid;gap:7px;color:#cbbfd0;font-size:.85rem;margin-top:10px}
+.habitat-panel .slider small{font-size:.72rem;letter-spacing:0;color:#a99cad}
+.habitat-panel input[type=range]{width:100%;accent-color:var(--accent)}
+.color-mode{margin-top:12px}
+.color-mode button.active{border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--glow));color:#211326;font-weight:700}
+#custom-habitat input{padding:13px;border:1px dashed #ffffff29;border-radius:13px;background:#ffffff06}
+@media(max-width:700px){.habitats{grid-template-columns:repeat(2,1fr)}}
 #house{padding-bottom:96px}
 .house-header h1{margin:.05em 0 0}
 .tab{animation:rise .28s ease}

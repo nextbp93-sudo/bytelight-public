@@ -431,7 +431,9 @@ def roll_dice(profile_id: str, player_id: str) -> dict:
         return {"message": message, "dice": _dice_view(profile, state)}
 
 
-ROOM_KEYS = {"name", "accent", "glow", "ink", "surface"}
+ROOM_KEYS = {"name", "accent", "glow", "ink", "surface", "habitat", "see_through", "color_mode"}
+# Habitats (2026-12-14): three painted starter rooms, her own uploaded one, or none.
+HABITATS = {"opal-grotto", "candlelit-burrow", "starlit-meadow", "custom", "none"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -444,8 +446,19 @@ def update_room(profile_id: str, changes: dict) -> dict:
         for key, value in changes.items():
             if key not in ROOM_KEYS or value is None:
                 continue
+            if key == "see_through":
+                if not isinstance(value, int) or not 0 <= value <= 100:
+                    raise ValueError("See-through is 0–100.")
+                room[key] = value
+                continue
             value = str(value).strip()
-            if key == "name":
+            if key == "habitat":
+                if value not in HABITATS:
+                    raise ValueError("Unknown habitat.")
+            elif key == "color_mode":
+                if value not in {"habitat", "mine"}:
+                    raise ValueError("Colors match the habitat or are your own.")
+            elif key == "name":
                 if not 1 <= len(value) <= 40 or "<" in value or ">" in value:
                     raise ValueError("Room names are 1–40 characters.")
             elif not HEX.match(value):
