@@ -1036,30 +1036,23 @@ select:not([class*="rounded"]):focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-/* Conversation as weather (2026-12-15). Ordinary messages have an uneven,
-   pillowy outline instead of a software-perfect rounded rectangle. The small
-   corner nearest the speaker still points the eye toward its owner without a
-   hard square tail. System/private/meta furniture stays calm, and split
-   wrappers stay chrome-free; only elements explicitly stamped data-cloud get
-   this silhouette. Border-radius (rather than masks or live filters) keeps
-   long text, pictures, reactions, painted glass and Android WebView reliable. */
-.bytelight-message-bubble[data-cloud='left'] {
-  border-radius: 26px 34px 30px 14px / 22px 30px 26px 16px !important;
-}
-
-.bytelight-message-bubble[data-cloud='right'] {
-  border-radius: 34px 26px 14px 30px / 30px 22px 16px 26px !important;
-}
-
-/* Keep the billows visible without letting them eat a narrow phone's text. */
-@media (max-width: 390px) {
-  .bytelight-message-bubble[data-cloud='left'] {
-    border-radius: 23px 30px 27px 12px / 20px 27px 23px 14px !important;
-  }
-
-  .bytelight-message-bubble[data-cloud='right'] {
-    border-radius: 30px 23px 12px 27px / 27px 20px 14px 23px !important;
-  }
+/* Conversation as weather (2026-12-15). This is a literal cloud silhouette,
+   with rounded lobes all the way around rather than merely uneven rectangle
+   corners. The SVG stretches with short or long messages while its shallow
+   edge insets preserve the text-safe area. System/private/meta furniture and
+   split wrappers are never stamped data-cloud, so they keep their calm shape.
+   Alpha masking is paint-only: no live blur or extra compositing surface. */
+.bytelight-message-bubble[data-cloud] {
+  border-radius: 0 !important;
+  -webkit-mask-image: url('/message-cloud-mask.svg');
+  mask-image: url('/message-cloud-mask.svg');
+  -webkit-mask-mode: alpha;
+  mask-mode: alpha;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--bytelight-border) 58%, transparent));
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,21 +5,19 @@ import test from 'node:test';
 const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
 const bubble = readFileSync(new URL('../components/MessageBubble.tsx', import.meta.url), 'utf8');
 const speakers = readFileSync(new URL('../components/SpeakerBubbles.tsx', import.meta.url), 'utf8');
+const cloud = readFileSync(new URL('../../public/message-cloud-mask.svg', import.meta.url), 'utf8');
 
-test('ordinary message bubbles use directional cloud silhouettes', () => {
-  assert.match(
-    css,
-    /\.bytelight-message-bubble\[data-cloud='left'\][\s\S]*?border-radius:\s*26px 34px 30px 14px \/ 22px 30px 26px 16px !important;/,
-  );
-  assert.match(
-    css,
-    /\.bytelight-message-bubble\[data-cloud='right'\][\s\S]*?border-radius:\s*34px 26px 14px 30px \/ 30px 22px 16px 26px !important;/,
-  );
+test('ordinary message bubbles use a genuinely scalloped cloud silhouette', () => {
+  assert.match(css, /\.bytelight-message-bubble\[data-cloud\][\s\S]*?-webkit-mask-image:\s*url\('\/message-cloud-mask\.svg'\);/);
+  assert.match(css, /mask-size:\s*100% 100%;/);
+  assert.ok((cloud.match(/C/g) ?? []).length >= 10, 'cloud outline needs real curved lobes');
+  assert.match(cloud, /preserveAspectRatio="none"/);
   assert.match(bubble, /data-cloud=\{cloudSide\}/);
   assert.match(speakers, /data-cloud="left"/);
 });
 
-test('cloud corners stay calm on narrow phones and do not reshape split wrappers', () => {
-  assert.match(css, /@media \(max-width: 390px\)[\s\S]*?\[data-cloud='left'\][\s\S]*?border-radius:\s*23px 30px 27px 12px \/ 20px 27px 23px 14px !important;/);
+test('cloud masks do not reshape split wrappers or system furniture', () => {
+  assert.match(css, /data-cloud[^}]*mask-image/);
   assert.doesNotMatch(css, /\.bytelight-message-bubble\s*\{[^}]*border-radius:/);
+  assert.doesNotMatch(css, /\.bytelight-message-bubble\s*\{[^}]*mask-image:/);
 });
