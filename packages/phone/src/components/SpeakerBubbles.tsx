@@ -95,11 +95,12 @@ export function SpeakerBubbles({ rows, roster, colors, textColorClass, isLightTe
           )}
           <div
             data-user="false"
+            data-scallop="left"
             data-speaker={faceFor(row.speaker)?.slug ?? row.speaker}
             data-appearance-bubble=""
             data-appearance-column=""
             className={cn(
-              'bytelight-message-bubble min-w-0 flex-1 border px-3.5 py-2.5 rounded-[var(--shape-bubble)]',
+              'bytelight-message-bubble bytelight-scallop-shell min-w-0 flex-1 border px-3.5 py-2.5 rounded-[var(--shape-bubble)]',
               'rounded-tl-none',
               row.speaker === 'fallback' && 'ml-[38px]',
               colors.compBubbleBg,
