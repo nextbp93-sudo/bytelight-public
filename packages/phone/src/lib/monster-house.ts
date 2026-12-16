@@ -3,7 +3,8 @@ export function monsterHouseUrl(pageHref: string): string {
   const url = new URL(pageHref);
   url.port = '9443';
   url.pathname = '/';
-  url.search = '';
+  // Use a new entry URL for the glass release; iOS can restore the old document across launches.
+  url.search = '?room=1dd5fe1';
   url.hash = '';
   return url.href;
 }
