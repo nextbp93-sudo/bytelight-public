@@ -1036,35 +1036,6 @@ select:not([class*="rounded"]):focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-/* Dream clouds (2026-12-15).
-   Clip the bubble's REAL paint instead of drawing a second coloured object
-   behind it. That keeps Our Look's fill, wallpaper matching, overlays and
-   See-through control as the single source of truth. The two solid middle
-   bands protect a calm rectangular reading area; only the outside edge is
-   made from broad, deliberately uneven lobes. Photo-only messages keep their
-   clean media silhouette and house/system furniture stays unclouded. */
-.bytelight-message-bubble[data-cloud='true'] {
-  --dream-cloud-mask:
-    radial-gradient(ellipse 24% 38px at 12% 38px, #000 98%, transparent 100%),
-    radial-gradient(ellipse 25% 34px at 40% 34px, #000 98%, transparent 100%),
-    radial-gradient(ellipse 27% 40px at 70% 40px, #000 98%, transparent 100%),
-    radial-gradient(ellipse 21% 35px at 94% 35px, #000 98%, transparent 100%),
-    radial-gradient(ellipse 22% 36px at 10% calc(100% - 36px), #000 98%, transparent 100%),
-    radial-gradient(ellipse 27% 40px at 38% calc(100% - 40px), #000 98%, transparent 100%),
-    radial-gradient(ellipse 23% 35px at 68% calc(100% - 35px), #000 98%, transparent 100%),
-    radial-gradient(ellipse 24% 39px at 94% calc(100% - 39px), #000 98%, transparent 100%),
-    radial-gradient(ellipse 34px 25% at 34px 27%, #000 98%, transparent 100%),
-    radial-gradient(ellipse 38px 29% at 38px 73%, #000 98%, transparent 100%),
-    radial-gradient(ellipse 36px 27% at calc(100% - 36px) 24%, #000 98%, transparent 100%),
-    radial-gradient(ellipse 40px 30% at calc(100% - 40px) 76%, #000 98%, transparent 100%),
-    linear-gradient(#000 0 0) center / 100% calc(100% - 64px) no-repeat,
-    linear-gradient(#000 0 0) center / calc(100% - 64px) calc(100% - 32px) no-repeat;
-  -webkit-mask: var(--dream-cloud-mask);
-  mask: var(--dream-cloud-mask);
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.16));
-  padding: 1rem 1.25rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bytelight-dock-tile,
   .bytelight-app-tile,
