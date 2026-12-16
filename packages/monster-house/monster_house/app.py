@@ -54,7 +54,7 @@ async def private_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'self' https://*.ts.net http://localhost:* http://127.0.0.1:*"
     return response
 
 
@@ -142,8 +142,8 @@ def login(body: LoginBody, response: Response):
     if not verify_owner_passphrase(body.password):
         raise HTTPException(401, "That passphrase did not open the House.")
     csrf_value = secrets.token_urlsafe(32)
-    response.set_cookie("monster_house_session", token(), httponly=True, secure=settings.production, samesite="strict", max_age=settings.mobile_session_days * 86400)
-    response.set_cookie("monster_house_csrf", csrf_value, secure=settings.production, samesite="strict", max_age=settings.mobile_session_days * 86400)
+    response.set_cookie("monster_house_session", token(), httponly=True, secure=settings.production, samesite="lax", max_age=settings.mobile_session_days * 86400)
+    response.set_cookie("monster_house_csrf", csrf_value, secure=settings.production, samesite="lax", max_age=settings.mobile_session_days * 86400)
     return {"ok": True, "csrf_token": csrf_value}
 
 

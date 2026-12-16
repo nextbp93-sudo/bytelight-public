@@ -4,7 +4,7 @@
 
 import { jewel } from './room-jewels';
 import type { LucideIcon } from 'lucide-react';
-import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame, Clapperboard, Bird } from 'lucide-react';
+import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame, Clapperboard, Bird, Sparkles } from 'lucide-react';
 import { SPOTIFY_APP_ID } from './spotify';
 import type { OsScreen } from '../App';
 
@@ -43,6 +43,7 @@ const APP_DEFS: AppDef[] = [
   { id: 'drawer', name: 'The Drawer', icon: Archive, category: 'Companion', kind: 'screen', screen: 'drawer' },
   { id: 'yulecabinet', name: 'Yule Cabinet', icon: Flame, category: 'Companion', kind: 'screen', screen: 'yulecabinet' },
   { id: 'rook', name: "Rook's Den", icon: Bird, category: 'Companion', kind: 'screen', screen: 'rook' },
+  { id: 'monsterhouse', name: 'Monster House', icon: Sparkles, category: 'Companion', kind: 'screen', screen: 'monsterhouse' },
   // Spotify (ported from Aerie): the operator's listening, played through her Spotify MCP server.
   { id: SPOTIFY_APP_ID, name: 'Spotify', icon: Music, category: 'Tools', kind: 'screen', screen: 'spotify' },
   // The companions' read-only room.

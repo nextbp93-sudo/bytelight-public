@@ -27,6 +27,7 @@ import { FieldNotesApp } from './components/FieldNotesApp';
 import { DrawerApp } from './components/DrawerApp';
 import { YuleCabinetApp } from './components/YuleCabinetApp';
 import { RookApp } from './components/RookApp';
+import { MonsterHouseApp } from './components/MonsterHouseApp';
 import { StudioApp } from './components/StudioApp';
 import { ThreadSwitcher } from './components/ThreadSwitcher';
 import { AppDrawer } from './components/AppDrawer';
@@ -366,6 +367,7 @@ export type OsScreen =
   | 'drawer'
   | 'yulecabinet'
   | 'rook'
+  | 'monsterhouse'
   | 'spotify'
   | 'treehouse'
   | 'studio'
@@ -2411,6 +2413,14 @@ export default function App() {
         {osState === 'rook' && (
           <RookApp
             key="rook"
+            onClose={closeApp}
+            themeConfig={activeTheme}
+            themeMode={theme.mode}
+          />
+        )}
+        {osState === 'monsterhouse' && (
+          <MonsterHouseApp
+            key="monsterhouse"
             onClose={closeApp}
             themeConfig={activeTheme}
             themeMode={theme.mode}

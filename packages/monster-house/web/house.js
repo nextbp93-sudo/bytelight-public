@@ -102,6 +102,7 @@ function habitatOf(room, media) {
   if (PRESET_HABITATS.includes(room.habitat)) return { kind: "image", url: `/static/habitats/${room.habitat}.jpg`, id: room.habitat };
   if (room.habitat === "none") return { kind: "none", id: "none" };
   if (media.wallpaper && (room.habitat === "custom" || !room.habitat)) return { kind: (media.wallpaper.mime || "").startsWith("video/") ? "video" : "image", url: media.wallpaper.url, id: "custom" };
+  if (!room.habitat && (activeId === "meepers" || room.name === "Opal Grotto")) return { kind: "image", url: "/static/habitats/opal-grotto.jpg", id: "opal-grotto" };
   return { kind: "none", id: room.habitat || "none" };
 }
 async function renderHabitat(room = {}, media = {}) {
@@ -112,7 +113,7 @@ async function renderHabitat(room = {}, media = {}) {
     const v = document.createElement("video"); Object.assign(v, { src: habitat.url, autoplay: true, loop: true, muted: true, playsInline: true }); wall.append(v);
   }
   wall.classList.toggle("on", habitat.kind !== "none");
-  const see = Number.isInteger(room.see_through) ? room.see_through : 55;
+  const see = Number.isInteger(room.see_through) ? room.see_through : 60;
   root.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.9)) + "%");
   root.classList.toggle("clear-glass", see >= 60);
   $("see-through").value = see; $("see-through-value").textContent = `${see}%`;

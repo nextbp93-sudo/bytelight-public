@@ -5,13 +5,17 @@
 
 /* --- tabs, lock, games (Monster House v1 layout) --- */
 [hidden]{display:none!important}
-.wallpaper{position:fixed;inset:0;background-size:cover;background-position:center;opacity:.28;pointer-events:none;z-index:-1}
+.wallpaper{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;pointer-events:none;z-index:0}
 /* Habitats (2026-12-14): the habitat is the room, at full strength, with glass panels over it. */
 .wallpaper.on{opacity:1}
 .wallpaper video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.wallpaper.on::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d091233,#0d091299)}
-body:has(.wallpaper.on){background:#0d0912}
-.panel,.portrait-card,.actions button,.reply{background:color-mix(in srgb,var(--surface) var(--panel-alpha,50%),transparent)!important}
+.wallpaper.on::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d091212,#0d091242)}
+body:has(.wallpaper.on){background:transparent}
+.aurora{z-index:0}
+.lock,#house{position:relative;z-index:1}
+.panel,.portrait-card,.actions button,.reply{background:color-mix(in srgb,var(--surface) var(--panel-alpha,38%),transparent)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body:has(.wallpaper.on) .portrait:not(:has(img,video)){background:radial-gradient(circle at 50% 44%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 52%)}
+body:has(.wallpaper.on) .portrait-card:not(:has(.portrait img,.portrait video)) .identity{background:linear-gradient(transparent,color-mix(in srgb,var(--surface) var(--panel-alpha,38%),transparent))}
 html.clear-glass .panel,html.clear-glass .reply,html.clear-glass .identity,html.clear-glass .actions button{text-shadow:0 1px 2px #000c,0 0 8px #0008}
 .habitats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
 .habitats button{border:1px solid #ffffff1f;background:#ffffff08;border-radius:16px;padding:6px;color:var(--ink);display:grid;gap:6px;font-size:.72rem;cursor:pointer}

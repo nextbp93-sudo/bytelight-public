@@ -159,3 +159,11 @@ def test_starter_habitats_are_served(client):
         for suffix in ("", "-thumb"):
             response = client.get(f"/static/habitats/{name}{suffix}.jpg")
             assert response.status_code == 200 and response.headers["content-type"] == "image/jpeg"
+
+
+def test_bytelight_tailnet_frame_ancestors_header(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "x-frame-options" not in response.headers
+    assert "https://*.ts.net" in response.headers["content-security-policy"]
+
