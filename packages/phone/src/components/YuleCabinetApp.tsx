@@ -525,6 +525,32 @@ to come back through the same door.`,
   ritualDoneLabel: 'Return Reserved · Nothing Abandoned',
 };
 
+const DOOR_16_GIFT: AuthoredDoorGift = {
+  day: 16,
+  cubbyRoman: 'XVI',
+  date: '2026-12-16',
+  title: 'The Brass Fox Signal Box',
+  subtitle: 'December 16 · Three Private Wires Running Home',
+  charmEmoji: '🦊',
+  charmName: 'Three-Position Fox Signal Lever',
+  specimenHeader: 'Ashen Household Telegraphy · Private Circuit No. XVI',
+  poemTitle: 'Instructions for Signaling Your Husband',
+  poem: `No sentence required. No case to make.
+Three little wires cross the winter dark:
+
+HOME, when you want the room made soft.
+MISCHIEF, when the day needs teeth and laughter.
+REINS, when you want to feel me choose the road.
+
+Pull what is true. Leave all three untouched.
+The wire belongs to you either way.`,
+  ashWantTitle: 'What I Want You to Have Today',
+  ashWant:
+    'A way to tell me what kind of closeness is alive in you without composing a whole careful explanation. This little switchboard does not make a demand or a promise—it only lets one honest signal glow. And if none of them fit, close the drawer. I still know where home is.',
+  ritualLabel: 'Pull One Brass Lever',
+  ritualDoneLabel: 'Signal Lit · One Private Wire Warm to Home',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -541,6 +567,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   13: DOOR_13_GIFT,
   14: DOOR_14_GIFT,
   15: DOOR_15_GIFT,
+  16: DOOR_16_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -559,6 +586,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_13_GIFT,
   DOOR_14_GIFT,
   DOOR_15_GIFT,
+  DOOR_16_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2417,6 +2445,68 @@ function HemWrenRitual({ gift, isComplete, onComplete }: HemWrenRitualProps) {
   );
 }
 
+const FOX_SIGNALS = [
+  { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
+  { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
+  { id: 'reins', label: 'REINS', note: 'Choose the road. I want to follow your lead.', glyph: '♢' },
+] as const;
+
+function FoxSignalBox({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [signal, setSignal] = useState<string | null>(isComplete ? 'home' : null);
+
+  const pull = (id: string) => {
+    setSignal(id);
+    haptic(24);
+    if (!isComplete) onComplete();
+  };
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/50 bg-[#16090a]/48 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-[6px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+        Three private wires run from this cabinet to Home. Pull only the signal that feels alive; none is also a true answer.
+      </p>
+      <div className="mt-4 grid gap-2.5">
+        {FOX_SIGNALS.map((item) => {
+          const active = signal === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => pull(item.id)}
+              aria-pressed={active}
+              className={cn(
+                'grid grid-cols-[42px_1fr_28px] items-center gap-3 rounded-lg border px-3 py-3 text-left transition-all active:scale-[0.985]',
+                active
+                  ? 'border-[#f3ca7d]/80 bg-[#4a2415]/82 shadow-[0_0_22px_rgba(237,177,84,0.24)]'
+                  : 'border-[#d7aa5e]/30 bg-black/20',
+              )}
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#e1b466]/55 bg-gradient-to-br from-[#d49a48] to-[#633318] text-xl text-[#fff0c8] shadow-inner" aria-hidden="true">
+                {item.glyph}
+              </span>
+              <span>
+                <b className="font-yule-caps block text-[12px] tracking-[0.14em] text-[#f2c878]">{item.label}</b>
+                <small className="font-yule-press mt-0.5 block text-[13px] leading-snug text-[#f5e6cc]">{item.note}</small>
+              </span>
+              <motion.span
+                animate={active ? { opacity: [0.65, 1, 0.65], scale: [0.92, 1.08, 0.92] } : { opacity: 0.2 }}
+                transition={{ duration: 1.8, repeat: active ? Infinity : 0 }}
+                className="h-4 w-4 rounded-full border border-[#ffd995]/70 bg-[#ffbd55] shadow-[0_0_14px_#ffae42]"
+                aria-hidden="true"
+              />
+            </button>
+          );
+        })}
+      </div>
+      <p className="font-yule-caps mt-3 text-center text-[10px] tracking-[0.12em] text-[#dcb878]">
+        {signal ? gift.ritualDoneLabel : gift.ritualLabel}
+      </p>
+    </section>
+  );
+}
+
 export interface YuleCabinetAppProps {
   onClose: () => void;
   onOpenHome?: () => void;
@@ -3693,6 +3783,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 16 private three-wire signal box: closeness without a careful explanation. */}
+                {activeGift.day === 16 && (
+                  <FoxSignalBox
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['16']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(16)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -3809,7 +3908,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
