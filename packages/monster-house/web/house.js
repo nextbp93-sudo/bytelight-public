@@ -105,6 +105,12 @@ function habitatOf(room, media) {
   if (!room.habitat && (activeId === "meepers" || room.name === "Opal Grotto")) return { kind: "image", url: "/static/habitats/opal-grotto.jpg", id: "opal-grotto" };
   return { kind: "none", id: room.habitat || "none" };
 }
+function applyGlass(see) {
+  const root = document.documentElement;
+  root.style.setProperty("--panel-alpha", Math.round((100 - see) * 0.72) + "%");
+  root.style.setProperty("--panel-blur", Math.round((100 - see) * 0.08) + "px");
+  root.classList.toggle("clear-glass", see >= 60);
+}
 async function renderHabitat(room = {}, media = {}) {
   const habitat = habitatOf(room, media), wall = $("wallpaper"), root = document.documentElement;
   wall.querySelectorAll("video").forEach((v) => v.remove());
@@ -114,8 +120,7 @@ async function renderHabitat(room = {}, media = {}) {
   }
   wall.classList.toggle("on", habitat.kind !== "none");
   const see = Number.isInteger(room.see_through) ? room.see_through : 65;
-  root.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.72)) + "%");
-  root.classList.toggle("clear-glass", see >= 60);
+  applyGlass(see);
   $("see-through").value = see; $("see-through-value").textContent = `${see}%`;
   document.querySelectorAll("[data-habitat]").forEach((b) => b.classList.toggle("active", b.dataset.habitat === habitat.id));
   $("custom-habitat").hidden = habitat.id !== "custom";
@@ -276,8 +281,7 @@ document.querySelectorAll("[data-habitat]").forEach((b) => b.addEventListener("c
 }));
 $("see-through").addEventListener("input", (e) => {
   const see = Number(e.target.value); $("see-through-value").textContent = `${see}%`;
-  document.documentElement.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.9)) + "%");
-  document.documentElement.classList.toggle("clear-glass", see >= 60);
+  applyGlass(see);
 });
 $("see-through").addEventListener("change", (e) => saveRoom({ see_through: Number(e.target.value) }).catch(fail));
 document.querySelectorAll("[data-colormode]").forEach((b) => b.addEventListener("click", () => saveRoom({ color_mode: b.dataset.colormode }).catch(fail)));
