@@ -738,6 +738,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
             data-appearance-bubble={appearanceSpeaker ? '' : undefined}
             data-speaker={appearanceSpeaker}
             data-split={isSplit ? 'true' : undefined}
+            data-cloud={!isSplit && !isSystem && !((isGif || isImage) && !textContent) ? 'true' : undefined}
             className={cn(
               "bytelight-message-bubble transition-all duration-500 cursor-pointer rounded-[var(--shape-bubble)]",
               !isSplit && "overflow-hidden",
