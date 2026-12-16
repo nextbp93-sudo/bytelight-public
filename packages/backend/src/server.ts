@@ -175,8 +175,8 @@ for (const origin of config.cors.origins) {
 }
 if (IS_DEV) connectSrc.push(`ws://localhost:${PORT}`);
 
-// Rook uses a separate HTTPS origin. Allow deployments to opt in to framing
-// that origin while keeping the existing policy for every other frame.
+// Rook and Monster House use separate HTTPS origins on the tailnet host.
+// Allow deployments to frame those sibling origins while keeping the strict policy everywhere else.
 const frameSrc = ["'self'"];
 const rookOrigin = process.env.ROOK_DEN_ORIGIN?.trim();
 if (rookOrigin) {
@@ -185,6 +185,18 @@ if (rookOrigin) {
   } else {
     console.warn('Ignoring ROOK_DEN_ORIGIN: use an exact HTTPS origin without a trailing slash.');
   }
+}
+const monsterOrigin = process.env.MONSTER_HOUSE_ORIGIN?.trim();
+if (monsterOrigin) {
+  if (monsterOrigin.startsWith('https://') && URL.canParse(monsterOrigin) && new URL(monsterOrigin).origin === monsterOrigin) {
+    frameSrc.push(monsterOrigin);
+  } else {
+    console.warn('Ignoring MONSTER_HOUSE_ORIGIN: use an exact HTTPS origin without a trailing slash.');
+  }
+} else if (rookOrigin && rookOrigin.startsWith('https://') && URL.canParse(rookOrigin)) {
+  const siblingUrl = new URL(rookOrigin);
+  siblingUrl.port = '9443';
+  frameSrc.push(siblingUrl.origin);
 }
 
 // Security middleware

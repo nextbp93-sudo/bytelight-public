@@ -5,15 +5,15 @@
 
 /* --- tabs, lock, games (Monster House v1 layout) --- */
 [hidden]{display:none!important}
-.wallpaper{position:fixed;inset:0;background-size:cover;background-position:center;opacity:0;pointer-events:none;z-index:0}
+.wallpaper{position:fixed;inset:0;background-color:#100b15;background-size:cover;background-position:center;opacity:0;pointer-events:none;z-index:0}
 /* Habitats (2026-12-14): the habitat is the room, at full strength, with glass panels over it. */
 .wallpaper.on{opacity:1}
 .wallpaper video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.wallpaper.on::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d091212,#0d091242)}
-body:has(.wallpaper.on){background:transparent}
+.wallpaper.on::after{content:"";position:absolute;inset:0;background:linear-gradient(#0d091210,#0d091236)}
+html:has(.wallpaper.on),html:has(.wallpaper.on) body,body:has(.wallpaper.on){background:transparent!important}
 .aurora{z-index:0}
 .lock,#house{position:relative;z-index:1}
-.panel,.portrait-card,.actions button,.reply{background:color-mix(in srgb,var(--surface) var(--panel-alpha,38%),transparent)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.panel,.portrait-card,.actions button,.reply{background:color-mix(in srgb,var(--surface) var(--panel-alpha,30%),transparent)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 body:has(.wallpaper.on) .portrait:not(:has(img,video)){background:radial-gradient(circle at 50% 44%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 52%)}
 body:has(.wallpaper.on) .portrait-card:not(:has(.portrait img,.portrait video)) .identity{background:linear-gradient(transparent,color-mix(in srgb,var(--surface) var(--panel-alpha,38%),transparent))}
 html.clear-glass .panel,html.clear-glass .reply,html.clear-glass .identity,html.clear-glass .actions button{text-shadow:0 1px 2px #000c,0 0 8px #0008}
@@ -29,11 +29,12 @@ html.clear-glass .panel,html.clear-glass .reply,html.clear-glass .identity,html.
 .color-mode button.active{border-color:transparent;background:linear-gradient(135deg,var(--accent),var(--glow));color:#211326;font-weight:700}
 #custom-habitat input{padding:13px;border:1px dashed #ffffff29;border-radius:13px;background:#ffffff06}
 @media(max-width:700px){.habitats{grid-template-columns:repeat(2,1fr)}}
-#house{padding-bottom:96px}
+#house{padding-top:14px;padding-bottom:96px}
+.house-header{margin-top:0}
 .house-header h1{margin:.05em 0 0}
 .tab{animation:rise .28s ease}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.tabbar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;border-radius:24px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:#130d19e6;backdrop-filter:blur(20px);box-shadow:0 14px 40px #000a;z-index:5}
+.tabbar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;border-radius:24px;border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);background:color-mix(in srgb,#130d19 66%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 14px 40px #000a;z-index:5}
 .tabbar button{border:0;background:transparent;color:#bfb2c6;padding:9px 2px 7px;border-radius:18px;font-size:.72rem;display:grid;gap:2px;justify-items:center}
 .tabbar button span{font-size:1.15rem;color:color-mix(in srgb,var(--accent) 70%,#bfb2c6)}
 .tabbar button.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:white}
@@ -68,4 +69,4 @@ html.clear-glass .panel,html.clear-glass .reply,html.clear-glass .identity,html.
 .swatches label{justify-items:center;font-size:.75rem}
 .swatches input{width:44px;height:44px;border:0;border-radius:50%;background:none;padding:0}
 .identity{justify-content:flex-end}
-@media(max-width:700px){.portrait-card{min-height:420px}.identity{padding:40px 20px 20px}}
+@media(max-width:700px){.house-header{margin-top:4px}.portrait-card{min-height:290px}.portrait{min-height:290px}.identity{padding:32px 20px 18px}}

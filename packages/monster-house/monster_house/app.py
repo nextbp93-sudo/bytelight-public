@@ -134,7 +134,7 @@ def health():
 
 @app.get("/")
 def home():
-    return FileResponse(WEB / "index.html")
+    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/api/session/login")

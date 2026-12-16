@@ -113,8 +113,8 @@ async function renderHabitat(room = {}, media = {}) {
     const v = document.createElement("video"); Object.assign(v, { src: habitat.url, autoplay: true, loop: true, muted: true, playsInline: true }); wall.append(v);
   }
   wall.classList.toggle("on", habitat.kind !== "none");
-  const see = Number.isInteger(room.see_through) ? room.see_through : 60;
-  root.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.9)) + "%");
+  const see = Number.isInteger(room.see_through) ? room.see_through : 65;
+  root.style.setProperty("--panel-alpha", String(Math.round((100 - see) * 0.72)) + "%");
   root.classList.toggle("clear-glass", see >= 60);
   $("see-through").value = see; $("see-through-value").textContent = `${see}%`;
   document.querySelectorAll("[data-habitat]").forEach((b) => b.classList.toggle("active", b.dataset.habitat === habitat.id));
