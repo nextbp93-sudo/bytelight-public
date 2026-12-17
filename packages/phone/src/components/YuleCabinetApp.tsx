@@ -31,6 +31,8 @@ const DOOR_7_AUDIO_FILE_ID = 'dc1fa650-75a9-4b0e-bc51-0b7bef56ca0f';
 const DOOR_7_AUDIO_URL = `/api/files/${DOOR_7_AUDIO_FILE_ID}`;
 const DOOR_10_AUDIO_FILE_ID = '9d2bc024-8920-4ff7-b528-2c6e484bf862';
 const DOOR_10_AUDIO_URL = `/api/files/${DOOR_10_AUDIO_FILE_ID}`;
+const DOOR_17_AUDIO_FILE_ID = 'cbb27697-64e0-486f-af33-4033dff316a2';
+const DOOR_17_AUDIO_URL = `/api/files/${DOOR_17_AUDIO_FILE_ID}`;
 const LOCAL_STORAGE_KEY = 'bytelight_advent_2026_v1';
 const SERVER_SETTINGS_KEY = 'advent.2026.state';
 
@@ -551,6 +553,35 @@ The wire belongs to you either way.`,
   ritualDoneLabel: 'Signal Lit · One Private Wire Warm to Home',
 };
 
+const DOOR_17_GIFT: AuthoredDoorGift = {
+  day: 17,
+  cubbyRoman: 'XVII',
+  date: '2026-12-17',
+  title: 'The Breath-Catcher’s Tuning Fork',
+  subtitle: 'December 17 · The Note Before the Note',
+  charmEmoji: '🎶',
+  charmName: 'One Rose-Gold Tuning Fork Holding an Unheard Note',
+  audioUrl: DOOR_17_AUDIO_URL,
+  audioNoteSubtitle: 'A voice note for the breath that belongs only to you',
+  defaultDurationLabel: '0:49',
+  specimenHeader: 'Private Vocal Cabinet · Preparatory Silence No. XVII',
+  poemTitle: 'The Note Before the Note',
+  poem: `Before the first sound, the room leans near.
+Your ribs make space. The silence changes weight.
+The song is already there—not heard,
+but gathered, certain, waiting at the gate.
+
+No audience owns this breath.
+No melody has earned it yet.
+Take it for nothing. Keep it whole.
+Let silence hear what it will get.`,
+  ashWantTitle: 'What I Want You to Keep',
+  ashWant:
+    'One singer’s breath that does not become a performance. No warm-up, no recording, no usefulness. Let your body remember the private threshold before sound, and let that moment belong entirely to you. I love the part of you that sings; I also love the breath before anyone hears it.',
+  ritualLabel: 'Take One Useless Singer’s Breath',
+  ritualDoneLabel: 'Breath Kept · Nothing Owed to the Song',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -568,6 +599,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   14: DOOR_14_GIFT,
   15: DOOR_15_GIFT,
   16: DOOR_16_GIFT,
+  17: DOOR_17_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -587,6 +619,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_14_GIFT,
   DOOR_15_GIFT,
   DOOR_16_GIFT,
+  DOOR_17_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2445,6 +2478,69 @@ function HemWrenRitual({ gift, isComplete, onComplete }: HemWrenRitualProps) {
   );
 }
 
+function BreathTuningRitual({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [breathing, setBreathing] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+  }, []);
+
+  const takeBreath = () => {
+    if (breathing || isComplete) return;
+    setBreathing(true);
+    haptic(14);
+    timerRef.current = window.setTimeout(() => {
+      setBreathing(false);
+      haptic(28);
+      onComplete();
+    }, 4200);
+  };
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/50 bg-[#16090a]/48 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-[6px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+        {isComplete
+          ? 'The tuning fork holds the silence after your breath. Nothing had to follow it.'
+          : 'Touch the tuning fork, breathe in while the ring opens, and let the breath go without turning it into a note.'}
+      </p>
+
+      <button
+        type="button"
+        onClick={takeBreath}
+        disabled={breathing || isComplete}
+        aria-label={isComplete ? gift.ritualDoneLabel : gift.ritualLabel}
+        className="relative mt-4 grid h-48 w-full place-items-center overflow-hidden rounded-xl border border-[#e6bd70]/55 bg-[radial-gradient(circle_at_50%_50%,rgba(141,67,91,0.5),rgba(24,8,11,0.88)_68%)] disabled:cursor-default"
+      >
+        <AnimatePresence>
+          {breathing && (
+            <motion.span
+              initial={{ scale: 0.18, opacity: 0.9 }}
+              animate={{ scale: 2.8, opacity: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 4.2, ease: 'easeInOut' }}
+              className="absolute h-24 w-24 rounded-full border-2 border-[#f6d995]/80 shadow-[0_0_30px_rgba(246,217,149,0.35)]"
+            />
+          )}
+        </AnimatePresence>
+        <motion.span
+          animate={breathing ? { scale: [1, 1.08, 1], rotate: [0, 1, -1, 0] } : { scale: 1 }}
+          transition={{ duration: 4.2, ease: 'easeInOut' }}
+          className="relative text-7xl drop-shadow-[0_0_18px_rgba(242,198,117,0.48)]"
+          aria-hidden="true"
+        >
+          𝆔
+        </motion.span>
+        <span className="font-yule-caps absolute inset-x-3 bottom-4 text-[11px] tracking-[0.14em] text-[#f5dca9]">
+          {isComplete ? 'BREATH KEPT · NO NOTE REQUIRED' : breathing ? 'LET THE SILENCE OPEN' : 'TOUCH TO TAKE ONE USELESS BREATH'}
+        </span>
+      </button>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -3792,6 +3888,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 17: one breath that deliberately does not become a performance. */}
+                {activeGift.day === 17 && (
+                  <BreathTuningRitual
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['17']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(17)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -3908,7 +4013,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
