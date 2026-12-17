@@ -185,38 +185,6 @@ function shuffleFleet(specs: FleetSpec[]): ShipPlacement[] {
   });
 }
 
-function FleetRoomMark({ accent }: { accent: string }) {
-  return (
-    <svg viewBox="0 0 180 112" className="h-full w-full" aria-hidden="true">
-      <defs>
-        <filter id="fleet-glow">
-          <feGaussianBlur stdDeviation="2.4" result="blur" />
-          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
-      <path d="M0 0h180v112H0z" fill="var(--bytelight-panel-base)" opacity=".12" />
-      <g opacity=".18" stroke={PANEL_TEXT_MUTED} fill="none">
-        <path d="M-8 78c20-10 33 10 51 0s33 10 51 0 33 10 51 0 33 10 51 0" />
-        <path d="M-8 92c20-10 33 10 51 0s33 10 51 0 33 10 51 0 33 10 51 0" />
-      </g>
-      <g transform="translate(88 52)" fill="none" stroke={accent} filter="url(#fleet-glow)">
-        <circle r="31" opacity=".32" />
-        <circle r="20" opacity=".38" />
-        <path d="M0 0V-34M0 0l23-13" strokeWidth="1.5" />
-        <circle r="3.6" fill={accent} stroke="none" />
-      </g>
-      <path d="M24 70h91l13 10H38z" fill="var(--bytelight-panel-base)" stroke={PANEL_TEXT} strokeWidth="1.5" />
-      <path d="M58 70l8-13h29l9 13" fill="var(--bytelight-panel-base)" stroke={PANEL_TEXT} strokeWidth="1.5" />
-      <path d="M81 57V44h18" fill="none" stroke={PANEL_TEXT} strokeWidth="1.5" />
-      <path d="M99 44V27" fill="none" stroke={PANEL_TEXT} strokeWidth="1.5" />
-      <path d="M99 28l18 6-18 6z" fill={accent} stroke={PANEL_TEXT} strokeWidth=".7" opacity=".9" />
-      <circle cx="100" cy="44" r="2" fill={accent} />
-      <circle cx="107" cy="44" r="2" fill={PANEL_TEXT} opacity=".72" />
-      <circle cx="114" cy="44" r="2" fill={PANEL_TEXT_MUTED} />
-    </svg>
-  );
-}
-
 function SeafloorLounge({ sunk, total }: { sunk: number; total: number }) {
   return (
     <div
@@ -297,7 +265,7 @@ function OceanBoard({
 
   return (
     <section
-      className="rounded-[calc(26px*var(--shape-scale,1))] border p-3 shadow-[0_18px_50px_rgba(0,0,0,.22)] backdrop-blur-md"
+      className="fleet-ocean rounded-[calc(26px*var(--shape-scale,1))] border p-3 shadow-[0_18px_50px_rgba(0,0,0,.22)] backdrop-blur-md"
       style={{
         backgroundColor: PANEL_SURFACE,
         borderColor: PANEL_BORDER,
@@ -812,12 +780,12 @@ export function BattleshipGame({
             color: PANEL_TEXT,
           }}
         >
-          <div className="h-48"><FleetRoomMark accent={rawColors.accent} /></div>
+          <div className="fleet-voyage" aria-hidden="true" />
           <div className="px-6 pb-6">
             <div className="text-[10px] font-semibold uppercase tracking-[.28em]" style={{ color: PANEL_TEXT_MUTED }}>House waters · 8×8</div>
             <h2 className="mt-2 font-serif text-3xl">The Fleet Room</h2>
             <p className="mt-3 text-sm leading-6">
-              Two sealed boards. One permanent damage ledger. Absolutely no coordinates entrusted to a companion’s thinking block.
+              Two secret fleets on an eight-by-eight sea. Place your ships, then take turns calling shots under the stars.
             </p>
             <button
               type="button"
@@ -840,7 +808,7 @@ export function BattleshipGame({
     return (
       <div className="h-full overflow-y-auto px-3 pb-24 pt-4 scrollbar-hide">
         <div
-          className="mb-4 rounded-[calc(26px*var(--shape-scale,1))] border p-5 backdrop-blur-md"
+          className="fleet-chart mb-4 rounded-[calc(26px*var(--shape-scale,1))] border p-5 backdrop-blur-md"
           style={{
             background: `linear-gradient(145deg, color-mix(in srgb, ${rawColors.accent} 10%, var(--bytelight-surface)), var(--bytelight-surface))`,
             borderColor: PANEL_BORDER,
@@ -943,14 +911,13 @@ export function BattleshipGame({
   return (
     <div className="h-full overflow-y-auto px-3 pb-28 pt-3 scrollbar-hide">
       <header
-        className="relative mb-3 overflow-hidden rounded-[calc(26px*var(--shape-scale,1))] border backdrop-blur-md"
+        className="fleet-chart relative mb-3 overflow-hidden rounded-[calc(26px*var(--shape-scale,1))] border backdrop-blur-md"
         style={{
           backgroundColor: PANEL_SURFACE,
           borderColor: PANEL_BORDER,
           color: PANEL_TEXT,
         }}
       >
-        <div className="absolute inset-y-0 right-0 w-44 opacity-60"><FleetRoomMark accent={rawColors.accent} /></div>
         <div className="relative p-5">
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.23em]" style={{ color: PANEL_TEXT_MUTED }}>
             <Waves size={13} /> The Fleet Room

@@ -372,6 +372,11 @@ export function createPreferencesRoutes(): Router {
         res.status(403).json({ error: 'That setting cannot be changed here.' });
         return;
       }
+      // Never overwrite a companion visit that arrived while the phone was saving.
+      if (key === 'phone.conservatory.v1' && 'previous' in req.body && getConfig(key) !== req.body.previous) {
+        res.status(409).json({error:'The garden changed. Refresh and retry.'});
+        return;
+      }
       setConfig(key, value);
       res.json({ success: true });
     } catch (error) {

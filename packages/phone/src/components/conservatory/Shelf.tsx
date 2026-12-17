@@ -14,8 +14,10 @@ const clues = [
 export function Shelf({ garden }: { garden: ReturnType<typeof useGarden> }) {
   const { book, busy, notes, update } = garden;
   const unlocked = collection(book, notes.filter((n) => n.flower >= 0).length);
-  const [id, pick] = useState(3);
-  const [cycle, shake] = useState(0);
+  const recent = book.visits[0]?.globe;
+  const start = typeof recent === 'number' && recent >= 3 && recent <= 5 && unlocked[recent] ? recent : 3;
+  const [id, pick] = useState(start);
+  const [cycle, shake] = useState(recent === start ? 1 : 0);
   const grab = useRef(0);
   const snow = id >= 3,
     available = unlocked[id];

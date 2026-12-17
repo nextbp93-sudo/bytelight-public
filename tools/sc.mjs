@@ -663,6 +663,20 @@ switch (cmd) {
     break;
   }
 
+  case 'conservatory':
+  case 'garden': {
+    const companion = flagValue(args, '--as');
+    const words = args.filter((v,i) => v !== '--as' && args[i-1] !== '--as');
+    const [action = 'view', item] = words;
+    if (action !== 'view' && !companion) {
+      console.error('sc garden view | feed|catch|pip|mist 1-3|shake 1-3|plant Rose "memory"|bench "note"|press flowerId --as <your slug>');
+      process.exitCode = 1;
+      break;
+    }
+    const text = action === 'bench' ? words.slice(1).join(' ') : words.slice(2).join(' ');
+    await post('conservatory', {action, companion, item:action === 'bench' ? undefined : item, text});
+    break;
+  }
   case 'battleship': {
     // The Fleet Room. One shot per turn for the whole table.
     const sub = args[0];
@@ -822,7 +836,7 @@ switch (cmd) {
 
   default:
     console.log('sc — bytelight internal API CLI');
-    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, stamp, star, impulse, watch, tg, search, backfill, memory, library, battleship, places, spotify, status, intention, note');
+    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, stamp, star, impulse, watch, tg, search, backfill, memory, library, garden, battleship, places, spotify, status, intention, note');
     break;
 }
 

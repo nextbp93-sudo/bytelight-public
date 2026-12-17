@@ -47,7 +47,10 @@ export function message(kind: number, body: string) {
   return (kind < 0 ? '[Bench]' : '[Garden ' + kinds[kind] + ']') + ' ' + body.trim();
 }
 export const setting = 'phone.conservatory.v1';
+type Visit = { who: string; when: string; line: string; globe?: number };
 export type Book = {
+  crumbs: number;
+  visits: Visit[];
   names: string[];
   pressed: string[];
   finds: number;
@@ -68,6 +71,11 @@ export function readBook(value?: string): Book {
     names: nicknames.map((name, i) =>
       typeof b.names?.[i] === 'string' ? b.names[i].trim().slice(0, 22) || name : name,
     ),
+    crumbs: bounded(b.crumbs, Number.MAX_SAFE_INTEGER),
+    visits: Array.isArray(b.visits)
+      ? b.visits.filter((v: Visit) => typeof v?.who === 'string' && typeof v.line === 'string' &&
+          typeof v.when === 'string' && Number.isFinite(Date.parse(v.when))).slice(0,12)
+      : [],
     pressed: list(b.pressed),
     finds: bounded(b.finds, 99),
     bugs: bounded(b.bugs, lights.length),

@@ -1179,6 +1179,31 @@ export const CHAT_TOOL_BELT: BeltTool[] = [
 
   // ── Games and places ────────────────────────────────────────────────
 
+  {
+    schema: {
+      name: 'conservatory',
+      description: 'Visit the shared greenhouse. View lists flowers, notes, koi and unlocked keepsakes. Feed koi, catch a firefly, play with Pip, mist a terrarium, shake a globe, plant or press a flower, or leave a bench note. Changes are visible to the household.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          action: {type:'string', enum:['view','feed','catch','pip','mist','shake','plant','press','bench']},
+          companion: {type:'string', description:'Your own companion slug. Required for changes.'},
+          item: {type:'string', description:'Terrarium or globe number 1-3, flower id to press, or Rose, Wisteria, Lily, Sunflower, Dahlia, Forget-me-not to plant.'},
+          text: {type:'string', description:'Bench note or flower memory.'},
+        },
+        required: ['action'],
+      },
+    },
+    handler: async ({action,companion,item,text}) => {
+      try {
+        const r = await postInternal('conservatory', {action,companion,item,text});
+        return {ok:r.ok, result:r.text};
+      } catch (e) {
+        return {ok:false, result:JSON.stringify({error:errMessage(e)})};
+      }
+    },
+  },
+
   // 15. battleship_fire → POST /internal/games/battleship/fire
   {
     schema: {

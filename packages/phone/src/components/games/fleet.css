@@ -1,0 +1,44 @@
+.fleet-harbor {
+  --bytelight-panel-base: #24243f;
+  --bytelight-surface: #21172b;
+  --bytelight-surface-strong: #1b1429ee;
+  --custom-panelBg: #1c152cf0;
+  --custom-panelBorder: #e0ad7580;
+  --bytelight-border: #e0ad7580;
+  --bytelight-text: #fff2df;
+  --bytelight-text-muted: #e9cfbd;
+  --bytelight-accent: #ffd797;
+  --bytelight-on-accent: #28172b;
+  --bytelight-accent-text: #28172b;
+  color: var(--bytelight-text);
+  background: linear-gradient(#28163270,#0e1128ee), url('/mythic-door.webp') center/cover;
+  isolation: isolate;
+}
+.fleet-harbor > div {max-width: 620px; margin: 0 auto;}
+.fleet-harbor h2, .fleet-harbor h3 {font-family: 'IM Fell English', Georgia, serif; color: #ffe1ac;}
+.fleet-harbor h2 {font-size: clamp(24px,7vw,32px); font-weight: 400; line-height:1.1; text-shadow: 0 2px 6px #160f26;}
+.fleet-harbor h3 {font-size: 19px; font-weight: 400;}
+.fleet-voyage {height:200px; background: url('./voyage.svg') center right/cover; mask-image:linear-gradient(black 75%,transparent);}
+.fleet-chart {
+  overflow:hidden;
+  position:relative;
+  isolation:isolate;
+  background: #21172d !important;
+  box-shadow: inset 0 0 0 4px #251932, inset 0 0 0 5px #f6c58a35;
+}
+.fleet-chart::before {
+  content:'';
+  background: linear-gradient(90deg,#21172d 1%,#21172df2 29%,#21172d00 68%), url('./voyage.svg') right center/auto 100% no-repeat;
+  position:absolute; inset:0; z-index:-1; pointer-events:none;
+}
+.fleet-chart > div {max-width:70%;}
+.fleet-chart > p {position:relative; margin:12px -10px -10px; padding:10px; background:#21172dce; border-radius:14px;}
+.fleet-chart > div > svg {display:none;}
+.fleet-ocean {background:linear-gradient(160deg,#33203bf2, #15182ef5 68%, #251d39f7) !important;}
+.fleet-ocean button:enabled:hover,.fleet-ocean button:focus-visible {outline: 1px solid #ffe2ae; outline-offset:1px;}
+.fleet-harbor textarea {color: var(--bytelight-text);}
+@media(max-width:360px){
+  .fleet-chart > div {max-width: 80%;}
+  .fleet-chart::before {background-position: right -18px center;}
+  .fleet-chart h2 {font-size: 22px;}
+}

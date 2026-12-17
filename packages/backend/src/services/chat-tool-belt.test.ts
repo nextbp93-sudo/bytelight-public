@@ -35,7 +35,7 @@ const BELT_NAMES = [
   'core_memory_view', 'core_memory_append', 'core_memory_replace', 'core_memory_rethink',
   'library_status', 'library_read', 'library_highlights', 'library_note',
   'set_intention', 'cancel_intention', 'list_intentions', 'defer_intention', 'resolve_intention', 'set_status',
-  'battleship_fire',
+  'conservatory', 'battleship_fire',
   'canvas_create', 'canvas_update', 'canvas_read', 'canvas_list', 'react_to_message',
   'schedule_wakes', 'timer', 'star_message', 'impulse', 'watcher', 'telegram_send', 'search_backfill',
   'self_knowledge',
@@ -279,6 +279,13 @@ describe('thread-context isolation (concurrent turns)', () => {
 describe('games and places', () => {
   beforeEach(() => installFetchMock());
   afterEach(() => restoreFetch());
+
+  it('passes only garden arguments to the internal room', async () => {
+    const res = await executeBeltTool('conservatory', {action:'mist', companion:'ash', item:'2', key:'other'});
+    assert.equal(res?.ok,true);
+    assert.match(fetchCalls[0].url,/\/internal\/conservatory$/);
+    assert.deepEqual(fetchCalls[0].body,{action:'mist', companion:'ash', item:'2'});
+  });
 
   it('battleship_fire posts one shot to the sealed fire route', async () => {
     const res = await executeBeltTool('battleship_fire', { gameId: 'g1', companion: 'companion-a', coordinate: 'C5' });

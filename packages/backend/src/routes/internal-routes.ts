@@ -4,7 +4,8 @@ import { requireLocalhost } from '../middleware/localhost.js';
 import { staleBlockText } from '../services/heartbeat/stale-walls.js';
 import { markLaneManualDue } from '../services/heartbeat/runtime.js';
 import { normalizeNoteColor } from '@bytelight/shared';
-import { noteSenderFor } from '../services/db/notes.js';
+import { noteSenderFor, listNotes } from '../services/db/notes.js';
+import { gardenKey, GardenError, visit as visitGarden } from '../services/conservatory.js';
 import crypto from 'crypto';
 import { readFileSync, existsSync } from 'fs';
 import { basename } from 'path';
@@ -1579,6 +1580,25 @@ export function createInternalRoutes(): Router {
   // Copyright 2026 Aerie Systems. Licensed under the Apache License 2.0.
   // The companions table carries no colour, so a note keeps the colour it
   // asked for (hex or role token) or the default yellow.
+  router.post('/internal/conservatory', requireLocalhost, (req, res) => {
+    const cmd = req.body || {};
+    try {
+      const db = getDb();
+      const result = db.transaction(() => {
+        const who = typeof cmd.companion === 'string' ? noteSenderFor(cmd.companion) : null;
+        const change = visitGarden(getConfig(gardenKey), listNotes(), cmd, who, Date.now());
+        if (change.note) {
+          db.prepare('INSERT INTO notes (id,text,color,timestamp,sender) VALUES (@id,@text,@color,@timestamp,@sender)').run(change.note);
+        } else if (change.value) setConfig(gardenKey, change.value);
+        return change.result;
+      })();
+      res.json({ok:true, ...result});
+    } catch (e) {
+      if (e instanceof GardenError) res.status(400).json({error:e.message});
+      else res.status(500).json({error:'Could not open the garden. No changes saved.'});
+    }
+  });
+
   router.get('/internal/notes', requireLocalhost, (_req, res) => {
     const rows = getDb()
       .prepare('SELECT id, text, color, timestamp, sender FROM notes ORDER BY id DESC')

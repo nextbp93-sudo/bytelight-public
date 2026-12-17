@@ -102,7 +102,21 @@ export function Planting({
       <button className="cg-btn gold" disabled={busy} onClick={() => compose(true)}>
         {bench ? 'Leave a note' : 'Plant a flower'}
       </button>
-      {!entries.length && (
+      {bench && book.visits.length > 0 && (
+        <details className="cg-visits">
+          <summary>
+            <small>Visitor book · {dateLabel(book.visits[0].when)}</small>
+            {book.visits[0].who} {book.visits[0].line}
+          </summary>
+          {book.visits.slice(1).map((v,i) => (
+            <p key={v.when + i}>
+              <small>{dateLabel(v.when)} · {new Date(v.when).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small>
+              {v.who} {v.line}
+            </p>
+          ))}
+        </details>
+      )}
+      {!entries.length && (!bench || !book.visits.length) && (
         <p className="cg-verse">
           {bench
             ? 'The velvet is still warm. Someone saved you a seat.'

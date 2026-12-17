@@ -5,7 +5,7 @@
 import { jewel } from './room-jewels';
 import { Flower2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Gamepad2, TreePine, Archive, Flame, Clapperboard, Bird, Sparkles } from 'lucide-react';
+import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Anchor, TreePine, Archive, Flame, Clapperboard, Bird, Sparkles } from 'lucide-react';
 import { SPOTIFY_APP_ID } from './spotify';
 import type { OsScreen } from '../App';
 
@@ -60,7 +60,7 @@ const APP_DEFS: AppDef[] = [
   { id: 'notes', name: 'Notes', icon: StickyNote, category: 'Tools', kind: 'screen', screen: 'notes', dock: true },
   // Pigeon Post (from Em's Virelle): slow mail between paired houses, carried by adopted birds.
   { id: 'pigeonpost', name: 'Pigeon Post', icon: Bird, category: 'Fun', kind: 'screen', screen: 'pigeonpost' },
-  { id: 'games', name: 'Games', icon: Gamepad2, category: 'Fun', kind: 'screen', screen: 'games' },
+  { id: 'games', name: 'Fleet Room', icon: Anchor, category: 'Fun', kind: 'screen', screen: 'games' },
 ];
 
 export const APPS: AppDef[] = APP_DEFS.map((app) => ({

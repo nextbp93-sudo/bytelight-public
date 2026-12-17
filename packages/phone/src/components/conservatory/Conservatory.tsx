@@ -93,7 +93,7 @@ export default function Conservatory({ onClose }: { onClose: () => void }) {
     timer.current = window.setTimeout(() => say(''), 3600);
   }
   function enter(d: Door | null) {
-    if (d === 'Garden' || d === 'Bench') void refresh();
+    if (d) void refresh();
     say('');
     open(d);
   }

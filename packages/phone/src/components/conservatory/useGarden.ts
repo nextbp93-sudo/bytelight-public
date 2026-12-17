@@ -14,7 +14,7 @@ async function getBook() {
   if (!r.ok) throw Error('Settings unavailable');
   const { config } = await r.json();
   if (!config || typeof config !== 'object') throw Error('Missing settings');
-  return readBook(config[setting]);
+  return { current: readBook(config[setting]), previous: config[setting] ?? null };
 }
 export function useGarden() {
   const [book, setBook] = useState<Book>(() => readBook());
@@ -30,7 +30,7 @@ export function useGarden() {
     try {
       const [next, mail] = await Promise.all([getBook(), getNotes()]);
       if (id !== generation.current) return;
-      setBook(next);
+      setBook(next.current);
       setNotes(mail);
       warn('');
       setReady(true);
@@ -68,10 +68,17 @@ export function useGarden() {
   }
   const update = (fn: (b: Book) => Book) =>
     change(async () => {
-      const next = fn(await getBook());
-      const r = await api.put('/api/settings', { key: setting, value: JSON.stringify(next) });
-      if (!r.ok) throw Error();
-      setBook(next);
+      // Reapply the edit to a fresh book if another visitor just saved.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const {current, previous} = await getBook();
+        const next = fn(current);
+        const r = await api.put('/api/settings', { key: setting, value: JSON.stringify(next), previous });
+        if (r.status === 409) continue;
+        if (!r.ok) throw Error();
+        setBook(next);
+        return;
+      }
+      throw Error('Busy garden');
     });
   const leave = (flower: number, body: string) =>
     change(async () => {
