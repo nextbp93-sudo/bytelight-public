@@ -286,6 +286,21 @@ switch (cmd) {
     }
     break;
 
+  case 'stamp': {
+    if (!args[0] || !args[1]) {
+      console.log('Usage: sc stamp <last|last-N|note:last|letter:last|journal:last|type:id> <sticker> [--x N] [--y N] [remove]');
+      break;
+    }
+    const body = { target: args[0], sticker: args[1], threadId: thread };
+    const xi = args.indexOf('--x');
+    const yi = args.indexOf('--y');
+    if (xi !== -1 && args[xi + 1] !== undefined) body.x = Number(args[xi + 1]);
+    if (yi !== -1 && args[yi + 1] !== undefined) body.y = Number(args[yi + 1]);
+    if (args.includes('remove')) body.action = 'remove';
+    await post('stamp', body);
+    break;
+  }
+
   case 'star':
     if (!args[0]) {
       console.log('Usage: sc star <last|last-N> [by] [remove]');
@@ -807,7 +822,7 @@ switch (cmd) {
 
   default:
     console.log('sc — bytelight internal API CLI');
-    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, star, impulse, watch, tg, search, backfill, memory, library, battleship, places, spotify, status, intention, note');
+    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, stamp, star, impulse, watch, tg, search, backfill, memory, library, battleship, places, spotify, status, intention, note');
     break;
 }
 

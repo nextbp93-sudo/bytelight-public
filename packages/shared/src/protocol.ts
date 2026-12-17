@@ -96,6 +96,7 @@ export type ServerMessage =
   | { type: 'message_reaction_removed'; messageId: string; emoji: string; user: string }
   | { type: 'message_starred'; messageId: string; starredBy: string; starredAt: string; note: string | null }
   | { type: 'message_unstarred'; messageId: string; starredBy: string }
+  | { type: 'stamps_updated'; target: string; stamps: Array<{ id: string; x: number; y: number }> }
   | { type: 'generation_stopped' }
   | { type: 'rate_limit'; status: string; resetsAt?: number; rateLimitType?: string; utilization?: number }
   | { type: 'limit_warning'; lane: string; label: string; percent: number; resetsAt: string | null }

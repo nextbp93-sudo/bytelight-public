@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseStamps, saveStamps, readStamps, restoreStamps} from './sticker-placements';
+import {applyStampsUpdate, parseStamps, saveStamps, readStamps, restoreStamps} from './sticker-placements';
 
 test('placement decoder bounds size and rejects invalid coordinates and broken values', () => {
   const stamp = {id:'s',x:0,y:1};
   assert.deepEqual(parseStamps('{'), []);
   assert.deepEqual(parseStamps(JSON.stringify([null, {}, {...stamp,y:-1}, {...stamp,x:2},stamp])),[stamp]);
   assert.equal(parseStamps(Array(25).fill(stamp)).length,6);
+});
+
+test('live stamp updates replace the target immediately', () => {
+  applyStampsUpdate('message.live', [{id: 'pip', x: 0.2, y: 0.8}]);
+  assert.deepEqual(readStamps('message.live'), [{id: 'pip', x: 0.2, y: 0.8}]);
 });
 test('only IDs and positions are persisted and failed saves preserve the last good state',async () => {
   const original = globalThis.fetch;

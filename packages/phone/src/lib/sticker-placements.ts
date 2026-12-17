@@ -13,6 +13,14 @@ let loaded = false;
 let generation = 0;
 export const readStamps = (target: string) => stamps.get(target) ?? empty;
 
+/** Apply the server's authoritative placement immediately over the live socket. */
+export function applyStampsUpdate(target: string, value: unknown): void {
+  stamps.set(target, parseStamps(value));
+  loaded = true;
+  generation++;
+  notify();
+}
+
 export function parseStamps(raw: unknown): Stamp[] {
   try {
     const items = typeof raw === 'string' ? JSON.parse(raw) : raw;

@@ -81,6 +81,8 @@ import {
 } from '../services/db/intentions.js';
 import { postToTreehouse, getTreehouseInfo, getTreehouseMessages, treehouseMembers } from '../services/treehouse.js';
 import { keepDrawerItem, listDrawerItems, removeDrawerItem, DrawerError } from '../services/db/drawer.js';
+import { getConfig, setConfig } from '../services/db/config.js';
+import { getAllStickersWithPacks } from '../services/stickers.js';
 
 // A self-knowledge entry is owned by a companion or by 'shared'. 'shared' is a
 // deliberate owner (a truth both companions hold) and is NOT a row in the companions
@@ -1055,6 +1057,111 @@ export function createInternalRoutes(): Router {
     } catch (error) {
       console.error('React internal error:', error);
       res.status(500).json({ error: 'React operation failed' });
+    }
+  });
+
+  // Peel-and-stick artwork onto a message or one of the owner's shared pages.
+  // The artwork itself remains in the sticker catalog; config stores only its
+  // stable id and normalized coordinates so every phone sees the same layer.
+  router.post('/internal/stamp', requireLocalhost, async (req, res) => {
+    try {
+      const { target, sticker, threadId, x, y, action } = req.body as {
+        target?: unknown; sticker?: unknown; threadId?: unknown;
+        x?: unknown; y?: unknown; action?: unknown;
+      };
+      if (typeof target !== 'string' || !target.trim()) {
+        res.status(400).json({ error: 'target required' });
+        return;
+      }
+      if (typeof sticker !== 'string' || !sticker.trim()) {
+        res.status(400).json({ error: 'sticker required' });
+        return;
+      }
+
+      let resolvedTarget = target.trim();
+      if (/^last(?:-\d+)?$/i.test(resolvedTarget)) {
+        if (typeof threadId !== 'string' || !threadId) {
+          res.status(400).json({ error: 'threadId required for last targets' });
+          return;
+        }
+        const offset = resolvedTarget.toLowerCase() === 'last'
+          ? 0 : Number(resolvedTarget.slice(5)) - 1;
+        if (!Number.isInteger(offset) || offset < 0) {
+          res.status(400).json({ error: 'Invalid target. Use last or last-N.' });
+          return;
+        }
+        const userMessages = getMessages({ threadId, limit: 50 }).filter(m => m.role === 'user');
+        const message = userMessages[userMessages.length - 1 - offset];
+        if (!message) {
+          res.status(404).json({ error: 'No user message at that position' });
+          return;
+        }
+        resolvedTarget = `message.${message.id}`;
+      } else if (resolvedTarget.toLowerCase() === 'note:last') {
+        const note = getDb().prepare('SELECT id FROM notes ORDER BY id DESC LIMIT 1').get() as { id: string } | undefined;
+        if (!note) { res.status(404).json({ error: 'No notes found' }); return; }
+        resolvedTarget = `note.${note.id}`;
+      } else if (resolvedTarget.toLowerCase() === 'letter:last') {
+        const letter = getDb().prepare('SELECT id FROM letters ORDER BY written_at DESC LIMIT 1').get() as { id: string } | undefined;
+        if (!letter) { res.status(404).json({ error: 'No letters found' }); return; }
+        resolvedTarget = `letter.${letter.id}`;
+      } else if (resolvedTarget.toLowerCase() === 'journal:last') {
+        const latest = (await listJournalEntries({ limit: 1 })).entries[0];
+        if (!latest) { res.status(404).json({ error: 'No journal entries found' }); return; }
+        resolvedTarget = `journal.${latest.id}`;
+      } else {
+        const match = /^(message|note|letter|journal)[.:](.+)$/i.exec(resolvedTarget);
+        if (!match || !match[2]) {
+          res.status(400).json({ error: 'Invalid target' });
+          return;
+        }
+        resolvedTarget = `${match[1].toLowerCase()}.${match[2]}`;
+      }
+
+      const query = sticker.trim().replace(/^:|:$/g, '').toLowerCase();
+      const stickerObj = getAllStickersWithPacks().find((item) => {
+        const aliases = Array.isArray(item.aliases) ? item.aliases : [];
+        return [item.id, item.name, `${item.pack_name}_${item.name}`, ...aliases]
+          .some(value => String(value).toLowerCase() === query);
+      });
+      if (!stickerObj && sticker !== '*') {
+        res.status(404).json({ error: 'Sticker not found' });
+        return;
+      }
+
+      const key = `phone.stamps.v1.${resolvedTarget}`;
+      let current: Array<{ id: string; x: number; y: number }> = [];
+      try {
+        const parsed = JSON.parse(getConfig(key) || '[]');
+        if (Array.isArray(parsed)) current = parsed.filter(p => p && typeof p.id === 'string');
+      } catch { /* a malformed old value is treated as empty */ }
+
+      let next: Array<{ id: string; x: number; y: number }>;
+      if (action === 'remove') {
+        if (sticker === '*') next = current.slice(0, -1);
+        else next = current.filter(item => item.id !== stickerObj!.id);
+      } else {
+        if (current.length >= 6) {
+          res.status(409).json({ error: 'This target already has six stickers' });
+          return;
+        }
+        const clamp = (value: number) => Math.max(0, Math.min(1, value));
+        const slots = [0.5, 0.04, 0.96, 0.27, 0.73, 0.6];
+        const nextX = typeof x === 'number' && Number.isFinite(x)
+          ? clamp(x)
+          : (slots.find(slot => current.every(item => Math.abs(item.x - slot) > 0.14)) ?? 0.5);
+        const nextY = typeof y === 'number' && Number.isFinite(y)
+          ? clamp(y)
+          : (current.length % 2 ? 0.18 : 0.77);
+        next = [...current, { id: stickerObj!.id, x: nextX, y: nextY }];
+      }
+
+      setConfig(key, JSON.stringify(next));
+      registry.broadcast({ type: 'stamps_updated', target: resolvedTarget, stamps: next });
+      res.json({ success: true, target: resolvedTarget, stamps: next });
+    } catch (error) {
+      console.error('Stamp internal error:', error);
+      res.status(500).json({ error: 'Stamp operation failed' });
     }
   });
 

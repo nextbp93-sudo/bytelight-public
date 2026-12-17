@@ -948,7 +948,10 @@ if (h.digest) {
   try {
     const stickerBlock = buildStickerCatalogBlock(getAllStickersWithPacks());
     if (stickerBlock) {
-      parts.push({ label: 'Stickers', content: stickerBlock });
+      parts.push({
+        label: 'Stickers',
+        content: `${stickerBlock}\n  Peel-and-stick one onto a page: node /home/bytelight/workspace/bytelight/tools/sc.mjs stamp last :packname_stickername:`,
+      });
       const packCount = (stickerBlock.match(/^    /gm) ?? []).length;
       const refCount = (stickerBlock.match(/:/g) ?? []).length / 2;
       console.log(`[Orientation] sticker catalog injected: ${packCount} packs / ${refCount} refs`);

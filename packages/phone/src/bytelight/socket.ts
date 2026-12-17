@@ -11,6 +11,7 @@ import { apiFetch } from './api';
 import { applyStarFrame } from './stars';
 import { emitCanvasFrame } from './canvas-frames';
 import { loadHouseRoster } from '../lib/residents';
+import { applyStampsUpdate } from '../lib/sticker-placements';
 
 // --- Connection internals (non-reactive) ---
 let ws: WebSocket | null = null;
@@ -194,6 +195,10 @@ function handleMessage(event: MessageEvent): void {
     case 'pong':
       lastPongAt = Date.now();
       if (heartbeatTimeout) { clearTimeout(heartbeatTimeout); heartbeatTimeout = null; }
+      break;
+
+    case 'stamps_updated':
+      applyStampsUpdate(msg.target, msg.stamps);
       break;
 
     case 'connected': {
