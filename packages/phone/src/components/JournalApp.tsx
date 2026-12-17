@@ -40,7 +40,8 @@ interface Companion {
 }
 
 type Filter = 'all' | 'dreams' | string; // string = companion slug
-type Source = 'house' | 'mind';
+type Source = 'house' | 'mind' | 'pressings';
+const Pressings = React.lazy(async () => ({ default: (await import('./conservatory/GardenPages')).Pressings }));
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -63,6 +64,7 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
   // Journals live HERE — including the Neuralis Mind-side ones (the operator's
   // routing: one journal door, two sources).
   const [source, setSource] = useState<Source>('house');
+  const [pressRevision,refreshPress] = useState(0);
   const [mindJournals, setMindJournals] = useState<any[]>([]);
   const [mindLoading, setMindLoading] = useState(false);
   const [mindNotConnected, setMindNotConnected] = useState(false);
@@ -240,7 +242,7 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
       themeMode={themeMode}
       headerRight={
         <button
-          onClick={() => load()}
+          onClick={() => source === 'pressings' ? refreshPress(v=>v+1) : load()}
           className={cn('rounded-full p-2 transition-colors hover:bg-black/10 dark:hover:bg-white/10', colors.textMuted)}
           title="Refresh"
         >
@@ -248,11 +250,9 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
         </button>
       }
     >
-      <div className={cn('p-3 rounded-2xl border backdrop-blur-md mb-4 flex items-center gap-2', colors.panelBg, colors.panelBorder)}>
-        {/* One journal door, two sources — the house's own pages and the
-            Neuralis Mind-side journals (the operator's routing). */}
+      <div className={cn('p-3 rounded-2xl border backdrop-blur-md mb-4 flex flex-wrap items-center gap-2', colors.panelBg, colors.panelBorder)}>
         <div className="flex gap-1.5 shrink-0">
-          {(['house', 'mind'] as const).map((s) => (
+          {(['house', 'mind', 'pressings'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setSource(s)}
@@ -263,12 +263,12 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
               )}
               style={source === s ? { background: colors.accent + '33', borderColor: colors.accent } : undefined}
             >
-              {s === 'house' ? 'House' : 'Mind'}
+              {s === 'house' ? 'House' : s === 'mind' ? 'Mind' : 'Pressings'}
             </button>
           ))}
         </div>
         {source === 'house' && (
-          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide flex-1">
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-hide w-full">
             {filterChip('all', 'All')}
             {companions.map((c) => filterChip(c.slug, c.display_name, c.color))}
             {filterChip('dreams', 'Dreams')}
@@ -276,7 +276,7 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
         )}
       </div>
 
-      {source === 'mind' ? (
+      {source === 'pressings' ? <React.Suspense fallback="Opening the press…"><Pressings key={pressRevision}/></React.Suspense> : source === 'mind' ? (
         mindLoading ? (
           <div className={cn('rounded-2xl border py-6 text-center text-xs backdrop-blur-md', colors.panelBg, colors.panelBorder, colors.textMuted)}>Loading…</div>
         ) : mindJournals.length === 0 ? (

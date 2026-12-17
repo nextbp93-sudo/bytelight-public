@@ -2,6 +2,7 @@
 // (x, y, radius), and optional solid foil. No text or wallpaper in the tile.
 type Design = [wire: string, x: number, y: number, radius: number, foil?: string];
 const designs: Record<string, Design> = {
+  conservatory: ['M14 79H86M20 79V49C20 32 37 29 50 17C63 29 80 32 80 49V79M34 79V49Q34 33 50 17Q66 33 66 49V79M20 49H34M66 49H80M50 78V53M50 74Q37 71 39 59Q50 60 50 74M50 74Q63 71 61 59Q50 60 50 74',50,42,14],
   library: ['M50 78Q37 66 14 73L23 47Q40 43 50 55Q60 43 77 47L86 73Q63 66 50 78ZM50 40V78M21 64Q38 60 50 73Q62 60 79 64',50,29,19,'M39 14A15 15 0 0 0 39 44A19 19 0 0 1 39 14M72 19L74 24L79 26L74 28L72 33L70 28L65 26L70 24Z'],
   messages: ['M32 72C2 54 17 20 50 20C93 20 99 72 53 74L27 84Z',50,46,20],
   status: ['M12 52H29L39 30L51 74L62 44L68 52H88',65,26,13],

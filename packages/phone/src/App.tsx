@@ -158,6 +158,8 @@ import { pushJumpFromMessage, pushJumpFromSearch, stripPushJumpParams, type Push
 import { WallpaperMedia } from './components/WallpaperMedia';
 import { AppearanceRuntime } from './components/AppearanceRuntime';
 
+const Conservatory = React.lazy(() => import('./components/conservatory/Conservatory'));
+
 // A push tap that cold-started the app carries its target in the URL. Read
 // once at load and strip it, so a later reload doesn't jump again.
 const launchPushJump: PushJump | null = (() => {
@@ -177,6 +179,7 @@ const PATH_APP_ALIASES: Record<string, string> = {
   'command-center': 'commandcenter',
   yule: 'yulecabinet',
   advent: 'yulecabinet',
+  greenhouse: 'conservatory',
 };
 const launchPathApp: AppDef | null = (() => {
   if (typeof window === 'undefined') return null;
@@ -370,6 +373,7 @@ export type OsScreen =
   | 'monsterhouse'
   | 'spotify'
   | 'treehouse'
+  | 'conservatory'
   | 'studio'
   | 'files'
   | 'artifacts'
@@ -2362,6 +2366,11 @@ export default function App() {
             themeConfig={activeTheme}
             themeMode={theme.mode}
           />
+        )}
+        {osState === 'conservatory' && (
+          <React.Suspense key="conservatory" fallback={<button className="absolute inset-0 bg-[#281326] text-[#ffdcaa]" onClick={closeApp}>Opening the Conservatory…</button>}>
+            <Conservatory onClose={closeApp}/>
+          </React.Suspense>
         )}
         {osState === 'treehouse' && (
           <TreehouseApp
