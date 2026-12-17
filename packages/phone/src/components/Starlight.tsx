@@ -1,42 +1,11 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { MoonPearl, useMoonArt } from './MoonPearl';
 import { apiFetch } from '../bytelight/api';
 import { moon, prefix, starlightMail, type Letter } from '../lib/starlight';
 import { useBackHandler } from '../lib/use-back-handler';
 import { Inkpot, LetterBody, Treehouse } from './Treehouse';
 import { outfit, stock, type Stash } from '../lib/treehouse';
 import { PerchFox } from './PerchFox';
-
-// Keep the original artwork in the owner's private theme library.
-function useMoonArt(active:boolean) {
-  const [src,setSrc] = useState<string>();
-  useEffect(() => {
-    if (!active) return;
-    const abort = new AbortController();
-    apiFetch('/api/theme-assets',{signal:abort.signal})
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        const art = data?.assets?.find((a:{name:string}) => a.name === 'starlight-moon.jpg');
-        if (!abort.signal.aborted && art?.url?.startsWith('/api/theme-assets/')) setSrc(art.url);
-      }).catch(() => { /* Offline: keep the phase visible in pearl. */ });
-    return () => abort.abort();
-  },[active]);
-  return active ? src : undefined;
-}
-
-function Pearl({ path, src }: {path:string; src?:string}) {
-  const id = useId();
-  // Map the disc in the 717 x 1280 portrait (centre 358, 647; radius 332)
-  // onto the phase geometry. One shadow, so texture survives on both sides.
-  return <svg className="lunar-pearl" viewBox="-8 -8 116 116" aria-hidden="true">
-    <defs><clipPath id={id}><circle cx="50" cy="50" r="45"/></clipPath></defs>
-    <g clipPath={'url(#'+id+')'}>
-      <circle cx="50" cy="50" r="45" fill="#ffe7c6"/>
-      {src && <image href={src} x="1.47" y="-37.7" width="97.2" height="173.5"/>}
-      <path d={'M0 0H100V100H0Z '+path} fillRule="evenodd" fill="#170b24" opacity=".88"/>
-    </g>
-    <circle cx="50" cy="50" r="45" fill="none" stroke="#ffdbb6" strokeOpacity=".55" strokeWidth=".7"/>
-  </svg>;
-}
 
 function PressedFlower() {
   return <svg viewBox="0 0 40 48" width="32" height="40" aria-hidden="true">
@@ -214,13 +183,13 @@ export function useStarlight(active:boolean) {
     busy:visible || !!delivery,
     fox:{ onHeist, accessory:stash.accessory, onDen:()=>show('den'), onMail:delivery?()=>{select(delivery.id);show('mail');}:undefined },
     header:<>
-      <button className="pip-moon" aria-label={sky.name+' · Starlight'} onClick={()=>show('moon')}><Pearl src={art} path={sky.path}/></button>
+      <button className="pip-moon" aria-label={sky.name+' · Starlight'} onClick={()=>show('moon')}><MoonPearl src={art} path={sky.path}/></button>
       {visible && <dialog ref={dialog} className="pip-sky" data-panel={panel} aria-label="Starlight" onCancel={close}>
         <div className="pip-scroll" key={selection ?? panel}>
         <button className="pip-close" aria-label="Close" onClick={close}>×</button>
         <nav>{(['moon','den','mail','tree'] as const).map((p,i)=><button key={p} aria-pressed={panel===p} onClick={()=>{show(p);select(undefined);}}>{['Moon','Den','Letters','Attic'][i]}{p==='mail' && delivery?' ✦':''}</button>)}</nav>
         {panel==='moon' && <>
-          <div className="pip-scene pip-night"><Pearl src={art} path={sky.path}/></div><div className="pip-veil"><h2>{sky.name}</h2>
+          <div className="pip-scene pip-night"><MoonPearl src={art} path={sky.path}/></div><div className="pip-veil"><h2>{sky.name}</h2>
           <small>{sky.percent}% illuminated · House lore</small>
           <p className="pip-lore">{sky.lore}</p>
           <small>Hold Pip to peek beneath the floorboards.</small></div>

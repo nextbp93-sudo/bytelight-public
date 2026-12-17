@@ -113,9 +113,22 @@
   left: 50%;
   top: 21%;
   transform: translate(-50%, -50%);
-  width: 16%;
+  width: 19%;
   aspect-ratio: 1;
   filter: drop-shadow(0 0 11px #ffcc9a88);
+}
+.cg-pearl .lunar-pearl {
+  display: block;
+  width: 100%;
+  filter: none;
+}
+.cg-almanac-moon {
+  width: min(56%, 26dvh, 200px);
+  margin: 0 auto;
+}
+.cg-almanac-moon .lunar-pearl {
+  display: block;
+  width: 100%;
 }
 .morning .cg-pearl {
   opacity: 0.72;
@@ -698,6 +711,6 @@
     width: min(100%, max(310px, 68cqh));
   }
   .cg-pearl {
-    width: 12%;
+    width: 14%;
   }
 }

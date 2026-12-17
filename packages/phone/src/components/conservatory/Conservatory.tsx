@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, Flower2, Fish, Mail, Lamp, Orbit, X, Sun, Moon, Clock3 } from 'lucide-react';
 import { useBackHandler } from '../../lib/use-back-handler';
+import { MoonPearl, useMoonArt } from '../MoonPearl';
 import { moon } from '../../lib/starlight';
 import { PerchFox } from '../PerchFox';
 import { Pond, colors } from './Pond';
@@ -68,6 +69,7 @@ function FishNames({ garden }: { garden: ReturnType<typeof useGarden> }) {
 
 export default function Conservatory({ onClose }: { onClose: () => void }) {
   const garden = useGarden();
+  const moonArt = useMoonArt();
   const { book, notes, update, busy, error, refresh } = garden;
   const [now, tick] = useState(() => new Date());
   const [lighting, setLighting] = useState<'auto' | 'sun' | 'night'>('auto');
@@ -199,17 +201,7 @@ export default function Conservatory({ onClose }: { onClose: () => void }) {
           </button>
         </header>
         <button className="cg-pearl" aria-label={phase.name + ' · Open almanac'} onClick={() => enter('Almanac')}>
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <defs>
-              <radialGradient id="cg-pearl">
-                <stop stopColor="#fffdeb" />
-                <stop offset="1" stopColor="#ebba97" />
-              </radialGradient>
-            </defs>
-            <circle cx="50" cy="50" r="45" fill="#292039" />
-            <path d={phase.path} fill="url(#cg-pearl)" />
-            <circle cx="50" cy="50" r="45" stroke="#fff3d799" strokeWidth=".8" fill="none" />
-          </svg>
+          <MoonPearl src={moonArt} path={phase.path} />
         </button>
         {(['Shelf', 'Garden', 'Bench'] as const).map((d) => (
           <button key={d} className={'cg-spot cg-' + d} onClick={() => enter(d)} aria-label={'Open ' + d}>
@@ -385,6 +377,9 @@ export default function Conservatory({ onClose }: { onClose: () => void }) {
               )}
               {door === 'Almanac' && (
                 <>
+                  <div className="cg-almanac-moon">
+                    <MoonPearl src={moonArt} path={phase.path} />
+                  </div>
                   <h3>
                     {phase.name} · {phase.percent}%
                   </h3>
