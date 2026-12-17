@@ -2,8 +2,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { X, Sticker as StickerIcon, Loader2 } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { X } from 'lucide-react';
+import { currentReward, burst } from '../lib/sticker-burst';
+import { useBackHandler } from '../lib/use-back-handler';
+import './stickers.css';
 import {
   loadStickers,
   getStickerPacks,
@@ -13,6 +15,7 @@ import {
 import type { ThemeConfig } from '../lib/theme';
 
 interface StickerPickerProps {
+  placing?: boolean;
   onSelect: (insertText: string, sticker: BackendSticker, pack: BackendPack) => void;
   onClose: () => void;
   themeConfig?: ThemeConfig;
@@ -21,8 +24,7 @@ interface StickerPickerProps {
   colors?: ThemeConfig['light'];
 }
 
-export function StickerPicker({ onSelect, onClose, themeConfig, themeMode, colors: given }: StickerPickerProps) {
-  const colors = given ?? themeConfig![themeMode ?? 'dark'];
+export function StickerPicker({ onSelect, onClose, placing }: StickerPickerProps) {
   const initial = getStickerPacks();
   const [packs, setPacks] = useState<BackendPack[]>(initial);
   const [loading, setLoading] = useState(initial.length === 0);
@@ -42,7 +44,7 @@ export function StickerPicker({ onSelect, onClose, themeConfig, themeMode, color
   }, []);
 
   useEffect(() => {
-    if (packs.length > 0 && !activePackId) setActivePackId(packs[0].id);
+    if (packs.length > 0 && !packs.some(p => p.id === activePackId)) setActivePackId(packs[0].id);
   }, [packs, activePackId]);
 
   const activePack = useMemo(() => packs.find((p) => p.id === activePackId) || null, [packs, activePackId]);
@@ -52,113 +54,46 @@ export function StickerPicker({ onSelect, onClose, themeConfig, themeMode, color
     onSelect(insertText, sticker, pack);
   };
 
+  const [reward, setReward] = useState(currentReward);
+  useBackHandler(true, onClose);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if(e.key==='Escape') onClose(); };
+    document.addEventListener('keydown',key);
+    return () => document.removeEventListener('keydown',key);
+  },[onClose]);
   if (typeof document === 'undefined') return null;
-
   return createPortal(
-    <>
-      <motion.div
-        key="sticker-backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[90] bg-black/60"
-        onClick={onClose}
-      />
-      <motion.div
-        key="sticker-sheet"
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-        className={cn(
-          'fixed bottom-0 left-0 right-0 z-[91] border-t rounded-t-3xl p-4 flex flex-col',
-          colors.panelBg,
-          colors.panelBorder,
-          'backdrop-blur-xl',
-        )}
-        style={{ maxHeight: '60vh' }}
-      >
-      <div className="flex items-center justify-between mb-3 px-1">
-        <div className="flex items-center gap-2">
-          <StickerIcon size={16} style={{ color: colors.accent }} />
-          <h3 className={cn('text-xs font-bold uppercase tracking-widest', colors.accentText)}>Stickers</h3>
+    <div onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()}>
+      <div className="bl-book-scrim" onClick={onClose}/>
+      <motion.section className="bl-book" role="dialog" aria-modal="true" aria-label="Sticker book"
+        initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}} transition={{duration:.22}}>
+        <header>
+          <h3>✧ {placing ? 'Place a sticker' : 'Sticker book'}</h3>
+          <button type="button" aria-label="Close sticker book" onClick={onClose}><X size={20}/></button>
+        </header>
+        <nav aria-label="Sticker packs">
+          {packs.map(pack=><button key={pack.id} type="button" aria-pressed={pack.id===activePack?.id}
+            onClick={()=>setActivePackId(pack.id)}>{pack.name}</button>)}
+        </nav>
+        <div className="bl-book-grid" key={activePackId}>
+          {loading ? <p>Opening the book…</p> : !activePack?.stickers?.length ?
+            <p>{packs.length ? 'This pack is empty.' : 'Add stickers in Packs.'}</p> :
+            activePack.stickers.map(s=><button key={s.id} type="button" title={':' + activePack.name + '_' + s.name + ':'}
+              onClick={e=>{if(!placing) void burst(e.currentTarget); handlePick(s,activePack);}}>
+              <img src={s.url} alt="" draggable={false} referrerPolicy="no-referrer"/>
+              <span>{s.name.replaceAll('_',' ')}</span>
+            </button>)}
         </div>
-        <button
-          onClick={onClose}
-          className={cn(
-            'p-1.5 rounded-full transition-colors opacity-60 hover:opacity-100',
-            colors.textMuted,
-            'hover:bg-black/5 dark:hover:bg-white/5',
-          )}
-        >
-          <X size={14} />
-        </button>
-      </div>
-
-      {packs.length > 0 && (
-        <div className="flex flex-wrap gap-1 mb-2 px-0.5">
-          {packs.map((pack) => {
-            const active = pack.id === activePackId;
-            return (
-              <button
-                key={pack.id}
-                onClick={() => setActivePackId(pack.id)}
-                className={cn(
-                  'rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                  colors.panelBorder,
-                  // Only the selected pill set a colour, so the rest inherited the panel's
-                  // and came out near-black on a dark sheet. textMain is white in the dark
-                  // themes and black in the daylight ones, which is the whole requirement.
-                  !active && colors.textMain,
-                )}
-                style={active ? { background: colors.accent, color: 'white', borderColor: colors.accent } : undefined}
-                title={pack.name}
-              >
-                {pack.name.slice(0, 8)}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="flex-1 overflow-y-auto max-h-60 pr-1 scrollbar-hide">
-        {loading ? (
-          <div className={cn('flex items-center justify-center gap-2 py-10 text-xs', colors.textMuted)}>
-            <Loader2 size={14} className="animate-spin" />
-            Loading…
-          </div>
-        ) : packs.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 opacity-40 text-center">
-            <StickerIcon size={32} className="mb-2" />
-            <p className="text-[10px] uppercase font-bold tracking-tighter">No sticker packs</p>
-            <p className="text-[10px] mt-1 italic">Add them in the Packs app</p>
-          </div>
-        ) : !activePack || !activePack.stickers || activePack.stickers.length === 0 ? (
-          <div className={cn('text-[11px] text-center py-10 opacity-60', colors.textMuted)}>
-            This pack is empty.
-          </div>
-        ) : (
-          <div className="grid grid-cols-4 gap-2 py-1">
-            {activePack.stickers.map((sticker) => (
-              <button
-                key={sticker.id}
-                onClick={() => handlePick(sticker, activePack)}
-                className="flex aspect-square items-center justify-center rounded-lg p-1 transition-all hover:scale-110 active:scale-95"
-                title={`:${activePack.name}_${sticker.name}:`}
-              >
-                <img
-                  src={sticker.url}
-                  alt={sticker.name}
-                  className="h-full w-full object-contain"
-                  referrerPolicy="no-referrer"
-                />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      </motion.div>
-    </>,
-    document.body
+        <footer>
+          <span>On release</span>
+          {(['hearts','stars','both'] as const).map(mode=><button type="button" key={mode}
+            aria-pressed={mode===reward} onClick={e=>{
+              setReward(mode);
+              try { localStorage.setItem('phone.sticker.reward',mode); } catch {}
+              void burst(e.currentTarget);
+            }}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}
+        </footer>
+      </motion.section>
+    </div>,document.body
   );
 }

@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { StickerMargin } from './StickerMargin';
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
@@ -9,7 +10,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
 import { CodeBlock } from './CodeBlock';
-import { Check, CheckCheck, Star, Heart, Smile, ThumbsUp, MoreHorizontal, Trash2, Play, Square, Loader2, Mic, FileText, Download, Pencil, RefreshCw, Copy, Reply, X, Volume2, Plus, ChevronDown } from 'lucide-react';
+import { Sticker as StickerIcon, Check, CheckCheck, Star, Heart, Smile, ThumbsUp, MoreHorizontal, Trash2, Play, Square, Loader2, Mic, FileText, Download, Pencil, RefreshCw, Copy, Reply, X, Volume2, Plus, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { MessageSegments } from './MessageSegments';
 import { SpeakerBubbles, SpeakerSegmentStack } from './SpeakerBubbles';
@@ -212,6 +213,7 @@ const SILENT_WAV_DATA_URI =
 export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, onReroll, rerollRemoves, onReply, onCopy, copyText, onJumpToReply, themeConfig, themeMode, elevenLabsApiKey, contacts, voiceRoster, isPrivateTab, onMediaLoad, customEmojis, voice, groupPos = 'only', userAvatar, userAvatarColor, centered }: MessageBubbleProps) {
   const [showReactions, setShowReactions] = useState(false);
   const [showCustomReactions, setShowCustomReactions] = useState(false);
+  const [placeSticker, setPlaceSticker] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // A guest's picture lives on someone else's CDN and can stop answering.
@@ -627,6 +629,7 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
     (segTextRows.length > 1 ||
       (segTextRows.length === 1 && segTextRows[0].kind === 'text' && segTextRows[0].speaker !== 'fallback'));
   const isSplit = (!!speakerRows && (speakerRows.length > 1 || (!!wholeSpeaker && speakerRows.length === 1))) || isSegSplit;
+  const canDecorate = isGroupLast && !isPrivateTab && !isSystem && !!message.id && !!onBookmark;
   const appearanceSpeaker = !isPrivateTab && !isSystem && !isSplit
     ? isUser ? 'user' : voice?.slug ?? 'fallback' : undefined;
 
@@ -1226,6 +1229,8 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
             })()}
             </div>
             </>)}
+            {canDecorate && <StickerMargin key={message.id} target={'message.' + message.id} colors={colors}
+              open={placeSticker} close={()=>setPlaceSticker(false)}/>}
           </div>
 
           {/* Actions belong to the stored message, not each virtual
@@ -1251,6 +1256,11 @@ export function MessageBubble({ message, onReact, onBookmark, onDelete, onEdit, 
                     <Smile size={16} />
                   </button>
                 )}
+                {canDecorate && <button type="button" title="Place sticker" aria-label="Place sticker"
+                  className={cn("p-1", colors.textMuted)}
+                  onClick={e=>{e.stopPropagation(); setShowActions(false); setPlaceSticker(true);}}>
+                  <StickerIcon size={16}/>
+                </button>}
                 <button
                   onClick={(e) => { e.stopPropagation(); onBookmark?.(message.id); }}
                   className={cn("p-1 transition-colors", "hover:opacity-100", colors.textMuted)}

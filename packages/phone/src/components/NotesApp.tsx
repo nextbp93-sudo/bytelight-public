@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { StickerMargin } from './StickerMargin';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronLeft, Plus, Trash2, Edit2, Check, X, Flame, Feather } from 'lucide-react';
@@ -375,6 +376,7 @@ export function NotesApp({ onClose, themeConfig, themeMode, stickyNoteColors, th
                     <p className="text-sm font-medium whitespace-pre-wrap flex-1">
                       {note.text}
                     </p>
+                    <StickerMargin target={'note.' + note.id} colors={colors}/>
                     <div className={cn(
                       "flex items-center justify-between mt-3 pt-3 border-t transition-opacity opacity-50 group-hover:opacity-100",
                       !isMyNote(note) ? "border-white/20" : "border-black/10"

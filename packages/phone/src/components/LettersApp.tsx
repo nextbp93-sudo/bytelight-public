@@ -4,6 +4,7 @@
 // feel like sealing. There is no edit and no delete anywhere in this UI
 // because the vault has no routes for them — the absence is the contract.
 
+import { StickerMargin } from './StickerMargin';
 import { useEffect, useState } from 'react';
 import { useBackHandler } from '../lib/use-back-handler';
 import ReactMarkdown from 'react-markdown';
@@ -283,6 +284,7 @@ export function LettersApp({ onClose, themeConfig, themeMode, embedded }: Letter
           {letter.content !== undefined ? (
             <div className={cn('text-sm leading-relaxed', colors.textMain)}>
               <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]}>{letter.content}</ReactMarkdown>
+              <StickerMargin key={letter.id} target={'letter.' + letter.id} colors={colors}/>
             </div>
           ) : (
             <div className="flex flex-col items-center py-8 gap-4 text-center">

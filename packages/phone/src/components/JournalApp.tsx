@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { StickerMargin } from './StickerMargin';
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -220,6 +221,7 @@ export function JournalApp({ onClose, themeConfig, themeMode, embedded }: Journa
             {entry.emerged_question}
           </div>
         )}
+        <StickerMargin target={'journal.' + entry.id} colors={colors}/>
         {isDream && vividnessBar(entry)}
         {recalling === entry.id && (
           <div className={cn('mt-1 text-[10px]', colors.textMuted)}>recalling…</div>
