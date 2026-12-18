@@ -96,7 +96,7 @@ export const PerchFox = memo(function PerchFox({ place, typing = false, sends = 
         <path fill={honey} d="M9 8H12V9H9ZM18 8H21V9H18ZM14 7H16V10H15V9H14Z"/>
         <path fill={cream} d="M3 15H8V16H12V15H14V13H16V15H18V16H22V15H27V16H25V17H23V18H20V19H17V20H13V19H10V18H7V17H5V16H3Z"/>
         <Eyes closed={closed}/><g transform="translate(30 0) scale(-1 1)"><Eyes closed={closed}/></g>
-        <path fill={ink} d="M13 15H17V16H16V17H14V16H13Z"/>
+        <path className="fox-nose" fill={ink} d="M13 15H17V16H16V17H14V16H13Z"/>
         <path fill="#ff9a84" d="M5 15H8V16H5ZM22 15H25V16H22Z"/>
         <Hat worn={worn}/>
       </g>

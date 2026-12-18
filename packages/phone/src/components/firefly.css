@@ -1,0 +1,32 @@
+/* Below widgets and the dock: even a landing never steals a scritch. */
+.home-firefly ~ [data-meadow] [data-widget-cell] { position: relative; }
+.home-firefly {
+  position: absolute; top: 0; left: 0; width: 48px; height: 48px;
+  transform: translate(20vw, 28vh); background: transparent; border: 0;
+  padding: 0; display: grid; place-items: center; touch-action: manipulation;
+}
+.home-firefly i {
+  width: 6px; height: 7px; border-radius: 55%; background: #fffde1;
+  box-shadow: 0 0 3px 1px #ffdb63, 0 0 10px 4px #ffc233bf, 0 0 21px 7px #ffa22266, 0 1px 3px #52230d;
+}
+.home-firefly i::before, .home-firefly i::after {
+  content: ''; position: absolute; width: 4px; height: 7px; margin: -5px 0 0 -4px;
+  background: #fff4c6bd; border-radius: 100% 0; transform: rotate(-66deg);
+}
+.home-firefly i::after { margin-left: 1px; transform: scaleX(-1) rotate(-66deg); }
+.firefly-paper {
+  position: fixed; inset: 0; margin: auto; width: min(78vw, 290px);
+  padding: 34px 24px 18px; text-align: center; color: #482339; border-radius: 5px;
+  background: linear-gradient(172deg,#fff8df,#f8e2bd 49%,#efd2aa 50%,#ffedcb 53%,#ffe6be);
+  border: 1px solid #ffe395; box-shadow: inset 0 0 0 5px #fff6da, inset 0 0 0 6px #b58447, 0 4px 36px #ffbb4755;
+  font: 26px/1.28 'Pinyon Script', cursive;
+}
+.firefly-paper::backdrop { background: #200e25a6; }
+.firefly-paper button { position:absolute; right:0; top:0; width:44px; height:44px; font:22px serif; }
+.firefly-paper span { display:block; text-align:right; margin-top:8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-firefly i { animation: ember-breathe 1.7s ease-in-out infinite alternate; }
+  .firefly-paper[open] { animation: ember-unfold .45s ease-out; }
+}
+@keyframes ember-breathe { from { opacity:.65; transform:scale(.85); } to { transform:scale(1.12); } }
+@keyframes ember-unfold { from { opacity:.2; transform:scale(.08,.02) rotate(-8deg); } 55% { transform:scale(1,.12); } }

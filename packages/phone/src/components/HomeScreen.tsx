@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react';
 import { useStarlight } from './Starlight';
 import { PerchFox } from './PerchFox';
+import { Firefly } from './Firefly';
 import { Nameplate } from './Nameplate';
 import type { Nameplate as NameplateData } from '../lib/nameplate';
 import { motion, useIsPresent } from 'motion/react';
@@ -180,6 +181,8 @@ export function HomeScreen({
         <h1 className="bytelight-home-wordmark">Mythic House</h1>
         <p className="bytelight-home-subtitle">quiet · private · becoming</p>
       </div>
+
+      {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <Firefly />}
 
       {/* The middle: the widgets, sitting low so the wallpaper keeps the top,
           and the long press that opens the widget sheet. */}
