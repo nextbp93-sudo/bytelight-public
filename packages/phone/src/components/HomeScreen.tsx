@@ -23,6 +23,7 @@ import { NookNowPlaying } from './NookNowPlaying';
 import { useNookPlayerMaybe } from '../lib/nook-player';
 
 interface HomeScreenProps {
+  plantSlot?: React.Ref<HTMLDivElement>;
   onOpenApp: (app: AppDef) => void;
   onOpenDrawer: () => void;
   onLock: () => void;
@@ -50,6 +51,7 @@ interface HomeScreenProps {
 }
 
 export function HomeScreen({
+  plantSlot,
   onOpenApp,
   onOpenDrawer,
   onLock,
@@ -185,6 +187,7 @@ export function HomeScreen({
       </div>
 
       {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <Firefly />}
+      {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <div ref={plantSlot} className="plant-slot" />}
 
       {/* The middle: the widgets, sitting low so the wallpaper keeps the top,
           and the long press that opens the widget sheet. */}

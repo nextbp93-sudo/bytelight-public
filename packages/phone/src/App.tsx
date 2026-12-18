@@ -15,6 +15,7 @@ import { cn, haptic } from './lib/utils';
 import { SettingsDashboard } from './components/SettingsDashboard';
 import { ContactInfo } from './components/ContactInfo';
 import { HomeScreen } from './components/HomeScreen';
+import { PlantLaw } from "./components/PlantLaw";
 import { LockScreen } from './components/LockScreen';
 import { NotesApp } from './components/NotesApp';
 import { JournalApp } from './components/JournalApp';
@@ -863,6 +864,7 @@ export default function App() {
   // locally. Guarded by serverSettingsHydrated so we don't re-fire on
   // every state change.
   const authenticated = useBytelight((s) => s.auth.authenticated);
+  const [plantSlot, setPlantSlot] = React.useState<HTMLDivElement | null>(null);
 
   // A native crash cannot report itself — the session cookie is HttpOnly, so
   // the dying process has nothing to authenticate with. The shell leaves the
@@ -2163,6 +2165,7 @@ export default function App() {
 
       {/* Bytelight auth gate — overlays everything when a passcode is required */}
       <BytelightLoginGate />
+      {authenticated && appSettings.plantLaw !== false && <PlantLaw slot={plantSlot} room={showSettings ? "locked" : osState} />}
       <HouseMagic foil={!showSettings && (osState === "home" || osState === "appdrawer") && appSettings.jewelFoil !== false}
         tilt={!!appSettings.jewelTilt} dust={appSettings.touchDust !== false} />
 
@@ -2205,6 +2208,7 @@ export default function App() {
         )}
         {osState === 'home' && !showSettings && (
           <HomeScreen
+            plantSlot={setPlantSlot}
             authenticated={authenticated}
             zoomies={appSettings.pipZoomies !== false}
             showFox={appSettings.showPerchFox !== false}

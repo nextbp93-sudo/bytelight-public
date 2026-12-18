@@ -67,6 +67,9 @@ export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled:
     const chase = (e: MouseEvent) => {
       if (e.target === meadow) run(e.clientX, e.clientY);
     };
+    const pursuit = () => run(innerWidth * .74, cyTarget());
+    function cyTarget() { return (pip?.getBoundingClientRect().top ?? innerHeight) * .55; }
+    window.addEventListener("banana-chase", pursuit);
     const pet = () => {
       rest();
       const now = Date.now();
@@ -94,6 +97,7 @@ export function usePipZoomies(ref: RefObject<HTMLButtonElement | null>, enabled:
       window.clearTimeout(timer);
       window.clearTimeout(sleep);
       pip.removeEventListener('click', pet);
+      window.removeEventListener("banana-chase", pursuit);
       meadow.removeEventListener('click', chase);
       document.removeEventListener('visibilitychange', visibility);
     };

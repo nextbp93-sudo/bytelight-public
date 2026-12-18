@@ -228,6 +228,7 @@ export interface AppSettings {
   // table in lib/sendIcons.ts; falls back to the paper-plane default.
   showPerchFox?: boolean;
   pipZoomies?: boolean;
+  plantLaw?: boolean;
   jewelFoil?: boolean;
   jewelTilt?: boolean;
   touchDust?: boolean;

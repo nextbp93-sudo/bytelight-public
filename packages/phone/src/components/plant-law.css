@@ -1,0 +1,273 @@
+.plant-slot {
+  position: absolute;
+  right: 10px;
+  top: calc(var(--sat, 0px) + 86px);
+  z-index: 11;
+  width: 78px;
+  height: 90px;
+  pointer-events: none;
+}
+.plant-slot button {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.pl-pot {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 3px #160d21aa);
+  transition: transform 0.35s;
+  transform-origin: center bottom;
+}
+.pl-pot svg,
+.pl-fruit svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pl-pot svg {
+  transform-origin: center bottom;
+  animation: pl-sway 6s ease-in-out infinite;
+}
+.pl-pot.boss {
+  transform: scale(1.24) translateX(-6px);
+}
+.pl-pot.coup {
+  transform: translate(-43px, -30px) rotate(64deg);
+}
+.pl-pot:active {
+  filter: drop-shadow(0 0 8px #fed67c);
+}
+.pl-blink {
+  opacity: 0;
+  animation: pl-wink 7s infinite;
+}
+.pl-zap {
+  opacity: 0;
+  filter: drop-shadow(0 0 13px #4ca0ff);
+  animation: pl-wink 9s infinite;
+}
+.boss .pl-zap,
+.pl-pot:active .pl-zap {
+  opacity: 1;
+  animation: none;
+}
+.pl-clip {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: -7px;
+  bottom: -19px;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  filter: drop-shadow(0 2px 3px #000);
+}
+.pl-note {
+  position: absolute;
+  right: 82px;
+  top: 14px;
+  width: min(196px, 55vw);
+  padding: 10px 12px;
+  border: 1px solid #c29954;
+  background: #171916f2;
+  border-radius: 14px 14px 2px 14px;
+  font: italic 15px/1.25 Georgia;
+  color: #ffe7b8;
+  box-shadow: 0 3px 12px #0006;
+}
+.pl-weather {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 55;
+}
+.pl-weather * {
+  pointer-events: none !important;
+}
+.pl-fruit {
+  position: absolute;
+  width: 59px;
+  top: 42%;
+  left: 0;
+  animation: pl-roll 12s linear infinite;
+}
+.pl-weather.peel .pl-fruit,
+.pl-weather.chat .pl-fruit {
+  top: auto;
+  bottom: calc(105px + env(safe-area-inset-bottom));
+  animation: pl-peek 11s infinite;
+}
+.pl-eye {
+  animation: pl-wobble 0.47s infinite alternate;
+}
+.pl-eye.other {
+  animation-duration: 0.31s;
+}
+.pl-weather i {
+  position: absolute;
+  top: -15px;
+  width: 6px;
+  height: 10px;
+  animation: pl-fall 11s linear infinite;
+}
+.pl-weather.burst i {
+  animation: pl-fall 1.6s ease-in both;
+}
+.pl-weather.burst .pl-fruit {
+  left: 53%;
+  top: 39%;
+  animation: pl-banish 0.85s ease-in both;
+}
+body:has(.pl-pot.boss) .bytelight-dock-button:first-child::after {
+  content: 'CLOSED FOR VIBE INSPECTION';
+  position: absolute;
+  top: 6px;
+  left: 1px;
+  width: 47px;
+  transform: rotate(-9deg);
+  font: bold 7px/1.2 Georgia;
+  color: #ffe3a9;
+  background: #591326;
+  border: 1px solid gold;
+  padding: 3px 0;
+  pointer-events: none;
+}
+body:has(.pl-weather.coup) :is([data-slot-idx]:nth-child(5n + 2), .bytelight-dock-button:nth-child(3n + 1)) {
+  position: relative;
+}
+body:has(.pl-weather.coup)
+  :is([data-slot-idx]:nth-child(5n + 2), .bytelight-dock-button:nth-child(3n + 1))::after {
+  content: '🍌';
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 18px;
+  pointer-events: none;
+}
+dialog.plant-book {
+  margin: auto;
+  width: min(380px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  border: 4px double #c29855;
+  border-radius: 19px;
+  color: #ffe6ac;
+  background: linear-gradient(160deg, #283022, #120f15);
+  font: 16px/1.4 Georgia;
+  text-align: center;
+}
+.plant-book::backdrop {
+  background: #100818aa;
+}
+.plant-book h2 {
+  font: italic 23px Georgia;
+  margin: 12px 0;
+}
+.plant-book img {
+  width: 145px;
+  margin: 10px auto;
+  display: block;
+}
+.plant-book p {
+  margin: 10px 0;
+}
+.plant-book li {
+  border-top: 1px solid #d8ae6555;
+  padding: 12px 0;
+  text-align: left;
+}
+.plant-book button {
+  padding: 9px 16px;
+  border: 1px solid #dbb661;
+  border-radius: 16px;
+  background: #45172b;
+  margin-bottom: 6px;
+}
+@keyframes pl-sway {
+  50% {
+    transform: skewX(3deg) scaleY(0.98);
+  }
+}
+@keyframes pl-wink {
+  0%,
+  91%,
+  95%,
+  100% {
+    opacity: 0;
+  }
+  93% {
+    opacity: 1;
+  }
+}
+@keyframes pl-wobble {
+  from {
+    transform: translate(-3px, 1px);
+  }
+  to {
+    transform: translate(3px, -2px);
+  }
+}
+@keyframes pl-peek {
+  0%,
+  75%,
+  100% {
+    transform: translateX(-110%);
+  }
+  10%,
+  58% {
+    transform: translateX(-32%) rotate(15deg);
+  }
+}
+@keyframes pl-roll {
+  0% {
+    transform: translateX(-110%);
+  }
+  12%,
+  18% {
+    transform: translateX(9vw);
+  }
+  32%,
+  42% {
+    transform: translateX(68vw);
+  }
+  51%,
+  100% {
+    transform: translateX(110vw);
+  }
+}
+@keyframes pl-fall {
+  0% {
+    transform: translateY(-20px);
+  }
+  65%,
+  100% {
+    transform: translateY(110dvh) rotate(620deg);
+  }
+}
+@keyframes pl-banish {
+  0% {
+    transform: scale(1.5);
+  }
+  100% {
+    transform: scale(0) rotate(720deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-pot,
+  .pl-pot *,
+  .pl-weather * {
+    animation: none !important;
+    transition: none;
+  }
+  .pl-weather i,
+  .pl-weather.burst,
+  .pl-weather.chat {
+    display: none;
+  }
+  .pl-weather .pl-fruit {
+    left: -12px;
+  }
+}

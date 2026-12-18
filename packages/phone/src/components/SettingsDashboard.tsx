@@ -1332,6 +1332,7 @@ export const SettingsDashboard: React.FC<SettingsDashboardProps> = ({
                   ["jewelFoil", "Holographic gold", "Light sweeps across the Home and Rooms buttons."],
                   ["touchDust", "Stardust fingertips", "Little stars on wallpaper, jewel, fox and send taps."],
                   ["pipZoomies", "Pip’s zoomies", "Tap empty Home wallpaper to send Pip chasing. Double-tap him to steal a star."],
+                  ["plantLaw", "Larry & Glitterbane", "Tap Larry on Home to keep the banana at bay. His clipboard keeps the incident ledger."],
                 ] as const).map(([key, label, hint]) => (
                   <div key={key} className="flex items-center justify-between gap-3">
                     <div>{label}<p className={cn("text-xs", colors.textMuted)}>{hint}</p></div>
