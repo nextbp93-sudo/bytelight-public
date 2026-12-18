@@ -664,6 +664,43 @@ switch (cmd) {
   }
 
   case 'conservatory':
+  case 'tree': {
+    if (args[0] !== 'view' || args.length > 2 || (args[1] && !/^\d{4}$/.test(args[1]))) {
+      console.error('sc tree view [year]');
+      process.exitCode = 1;
+      break;
+    }
+    // Local companion only. Read just the tree, never dump the settings table.
+    const { DatabaseSync } = await import('node:sqlite');
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const db = new DatabaseSync('/opt/bytelight/data/bytelight.db', { readOnly: true });
+    try {
+      const date = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Chicago', year: 'numeric', month: '2-digit',
+      }).formatToParts(new Date());
+      const part = type => Number(date.find(p => p.type === type).value);
+      const year = Number(args[1]) || part('year') - Number(part('month') === 1);
+      let dir;
+      const ornaments = db.prepare("SELECT value FROM config WHERE key GLOB 'phone.yule.charm.*' ORDER BY rowid").all()
+        .map(({ value }, index) => {
+          const o = JSON.parse(value);
+          let art = o.art;
+          const match = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(art);
+          if (match) {
+            dir ??= mkdtempSync(join(tmpdir(), 'yule-view-'));
+            art = join(dir, index + '.' + match[1]);
+            writeFileSync(art, Buffer.from(match[2], 'base64'), { mode: 0o600 });
+          }
+          return { name: o.name, maker: o.maker, made: o.year, story: o.story,
+            positionPercent: o.places[year] ?? 'in box', art };
+        });
+      console.log(JSON.stringify({ year, ornaments }, null, 2));
+    } finally {
+      db.close();
+    }
+    break;
+  }
   case 'garden': {
     const companion = flagValue(args, '--as');
     const words = args.filter((v,i) => v !== '--as' && args[i-1] !== '--as');
@@ -836,7 +873,7 @@ switch (cmd) {
 
   default:
     console.log('sc — bytelight internal API CLI');
-    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, stamp, star, impulse, watch, tg, search, backfill, memory, library, garden, battleship, places, spotify, status, intention, note');
+    console.log('Commands: share, canvas, voice, discord, image, spellbook, schedule, timer, react, stamp, star, impulse, watch, tg, search, backfill, memory, library, tree view [year], garden, battleship, places, spotify, status, intention, note');
     break;
 }
 
