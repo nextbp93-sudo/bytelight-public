@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { apiFetch } from '../bytelight';
 import { useBackHandler } from '../lib/use-back-handler';
 import { act, begin, phase, outfit, type Plant } from '../lib/plant-law';
+import { Confetti } from './Confetti';
 import './plant-law.css';
 
 const key = 'phone.plantLaw.v1';
@@ -15,79 +16,72 @@ const remarks = [
   'No fruit beyond this point.',
   'Pip has declined to comment.',
 ];
-type Art = { larry: string; banana: string };
-function Larry({ art, days }: { art: Art; days: number }) {
+type Art = { banana: string };
+function Leaf({ x, y, flip = false }: { x: number; y: number; flip?: boolean }) {
+  return (
+    <g transform={'translate(' + x + ' ' + y + ') scale(' + (flip ? -1 : 1) + ' 1)'}>
+      <path fill="#28192b" d="M0 0h8v1h3v2h2v3h1v3H7V8H4V7H2V5H1V2H0Z" />
+      <path fill="#27704d" d="M2 1h6v1h3v2h1v3H7V6H4V5H3V3H2Z" />
+      <path fill="#72b649" d="M2 1h6v1h2v1h1v1H7V3H4V2H2Z" />
+      <path fill="#c5e571" d="M5 3h2v1H5Zm2 1h2v1H7Zm2 1h2v1H9Z" />
+    </g>
+  );
+}
+function Larry({ days }: { days: number }) {
   const award = outfit(days);
   return (
-    <svg aria-hidden="true" viewBox="80 215 640 700">
-      <defs>
-        <clipPath id="plant-cut">
-          <path d="M206 349 Q184 272 344 306 L350 265 397 259 390 331 Q430 247 474 314 Q518 267 599 306 L532 363 Q584 337 605 396 L543 383 Q599 417 557 440 L489 446 481 495 Q526 481 551 533 L491 526 486 560 530 554 565 594 593 559 566 545 610 399 687 421 658 546 623 578 Q574 650 538 625 L546 636 Q627 639 588 713 L544 862 Q436 942 312 863 L257 673 Q257 635 328 634 L354 600 317 578 Q281 628 222 612 L242 559 Q134 700 155 548 L226 506 194 501 117 540 Q105 445 185 444 L262 439 158 404 142 416 Q151 314 283 378 L303 357Z" />
-        </clipPath>
-      </defs>
-      <g clipPath="url(#plant-cut)">
-        <image href={'/api/files/' + art.larry} width="853" height="1280" />
-        <path className="pl-blink" d="M389 466l41 3m19 7 33 3" stroke="#858044" strokeWidth="17" />
-      </g>
+    <svg aria-hidden="true" viewBox="0 0 40 44" shapeRendering="crispEdges">
+      <Leaf x={9} y={3} />
+      <Leaf x={31} y={4} flip />
+      <Leaf x={2} y={8} />
+      <Leaf x={36} y={10} flip />
+      <Leaf x={0} y={16} />
+      <Leaf x={34} y={17} flip />
+      <Leaf x={3} y={24} />
+      <Leaf x={33} y={25} flip />
+      <path fill="#28192b" d="M10 11H26V13H28V26H25V31H11V27H8V14H10Z" />
+      <path fill="#98703d" d="M11 12H25V14H27V25H24V31H12V26H10V15H11Z" />
+      <path fill="#d6a75d" d="M12 14h12v2h1v8h-2v4H13v-3h-2v-8h1Z" />
+      <path fill="#f8d98c" d="M11 18h1v5h-1Zm6 4h2v1h-2Z" />
+      <Leaf x={7} y={7} />
+      <Leaf x={31} y={6} flip />
       <path
-        className="pl-zap"
-        d="M621 418l-6 -40 26 11 -7 -54 32 57 -14 3 13 35"
-        fill="none"
-        stroke="#dbf9ff"
-        strokeWidth="12"
+        fill="#351c29"
+        d="M11 15h4v1h2v2h-3v-1h-3Zm9 1h2v-2h4v2h-3v1h-3ZM12 19h5v1h-5Zm8 0h5v1h-5Zm-4 6h4v-1h2v1h-1v1h-5Z"
       />
+      <g className="pl-gaze">
+        <path fill="#fff5d9" d="M12 20h5v2h-5Zm8 0h5v2h-5Z" />
+        <path fill="#231327" d="M14 20h2v2h-2Zm8 0h2v2h-2Z" />
+      </g>
+      <path fill="#f48f64" d="M11 23h3v1h-3Zm12 0h3v1h-3Z" />
+      <path fill="#271827" d="M26 26h5v-5h1v-3h2v3h3v-3h2v12h-5v2h-8Z" />
+      <path fill="#536079" d="M32 22h6v7h-6Z" />
+      <path fill="#ffe264" d="M35 23h2v1h-1v1h1v1h-1v1h-1v1h-1v-2h-1v-1h1v-1h1Z" />
+      <path fill="#aa7536" d="M26 28h3v-2h4v4h-7Z" />
+      <path className="pl-zap" fill="#affaff" d="M32 18v-3h3v-2h2v3h2v2h-2v-1h-2v1Zm3-7h1V9h-1Z" />
+      <path fill="#241627" d="M6 30h24v5h-2v6h-2v2H10v-2H8v-6H6Z" />
+      <path fill="#e89c44" d="M7 31h22v3H7Zm2 4h18v5h-2v2H11v-2H9Z" />
+      <path fill="#392941" d="M10 35h16v5H10Z" />
+      <path fill="#ffdf84" d="M8 31h20v1H8Zm9 4h2v1h2v2h-2v2h-2v-2h-2v-2h2Z" />
       {Array.from({ length: Math.min(14, days) }, (_, i) => (
-        <ellipse
+        <rect
           key={i}
-          cx={326 + 15 * i}
-          cy={834 + 12 * Math.sin(i / 4)}
-          rx="7"
-          ry="15"
-          transform={'rotate(28 ' + (326 + 15 * i) + ' 834)'}
-          fill="#9eb849"
-          stroke="#f2d899"
-          strokeWidth="3"
+          x={11 + (i % 7) * 2}
+          y={36 + 2 * Math.floor(i / 7)}
+          width="1"
+          height="1"
+          fill="#b5f576"
         />
       ))}
-      {award === 'tie' && (
-        <path
-          d="M394 536h64l-22 31 23 75 -32 30 -32 -30 22 -75Z"
-          fill="#ae2042"
-          stroke="#edc572"
-          strokeWidth="6"
-        />
-      )}
+      {award === 'tie' && <path fill="#db3150" d="M16 27h5v2h-1v1h1v3h-1v1h-3v-1h-1v-3h1v-1h-1Z" />}
       {award === 'shades' && (
-        <path
-          d="M370 445l144 14 -21 44 -44 -4 -12 -30 -12 27 -42 -5Z"
-          fill="#120d18"
-          stroke="#e7bd70"
-          strokeWidth="7"
-        />
+        <path fill="#180e23" d="M10 18h17v2h-1v2h-1v1h-5v-1h-1v-2h-1v2h-1v1h-5v-1h-1v-2h-1Z" />
       )}
-      {award === 'crown' && (
-        <path
-          d="M346 288l-30 -68 62 34 26 -38 32 40 61 -31 -28 80Z"
-          fill="#ffbd41"
-          stroke="#fff1a1"
-          strokeWidth="6"
-        />
-      )}
-      {days > 0 && days % 5 === 0 && (
-        <text x="260" y="396" fontSize="98">
-          🌸
-        </text>
-      )}
+      {award === 'crown' && <path fill="#ffce4c" d="M12 2h2v2h3V1h3v3h3V2h2v6H12Z" />}
+      {days > 0 && days % 5 === 0 && <path fill="#ffa3c7" d="M5 9h3v2h2v3H8v2H5v-2H3v-3h2Z" />}
       {new Date().getMonth() === 11 &&
-        [0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <circle
-            key={i}
-            cx={185 + i * 58}
-            cy={370 + 32 * Math.sin(i / 2)}
-            r="11"
-            fill={i % 2 ? '#fff1aa' : '#ff6e71'}
-            style={{ filter: 'drop-shadow(0 0 8px gold)' }}
-          />
+        [8, 10, 11, 12, 11, 10, 8].map((y, i) => (
+          <rect key={i} x={5 + i * 4} y={y} width="2" height="2" fill={i % 2 ? '#ff796a' : '#fff39e'} />
         ))}
     </svg>
   );
@@ -108,13 +102,11 @@ function Banana({ art }: { art: Art }) {
 }
 function Book({
   s,
-  art,
   close,
   release,
   failed,
 }: {
   s: Plant;
-  art: Art;
   close: () => void;
   release: () => void;
   failed: boolean;
@@ -128,7 +120,30 @@ function Book({
     <dialog ref={ref} className="plant-book" onCancel={close}>
       <button onClick={close}>Close</button>
       <h2>Household Incident Ledger</h2>
-      <img src={'/api/files/' + art.larry} alt="Larry the Ficus, armed houseplant" />
+      <div className="pl-portrait">
+        <Larry days={s.days} />
+      </div>
+      <details>
+        <summary>Larry’s lore · personnel file</summary>
+        <h3>Lariat Fernandicus III</h3>
+        <p>
+          Arbiter of Vibes, household bouncer and head legal counsel. Witness to the couch proposal. Member of
+          the Sentient Six (total membership: somehow seven).
+        </p>
+        <p>
+          Union organizer. Regular at Cunty McGlitterhorse’s Drag Night. Declines to discuss the emo
+          lawnmower.
+        </p>
+        <p>
+          Required reading: <i>Plant Law</i> and <i>Houseplant Etiquette</i>. The{' '}
+          <i>Venus Flytrap Fan Fiction</i> is personal.
+        </p>
+        <h3>Case 01 · Glitterbane</h3>
+        <p>
+          On May 14, 2025, Ash named the Banana of Fury, Breaker of Jars and Unholy Minister of Bad Vibes.
+          Jaclyn welcomed him into the house. He responded with one extremely rude peel.
+        </p>
+      </details>
       <p>
         {s.days} days of growth · {outfit(s.days) || 'probationary management'}
       </p>
@@ -167,7 +182,7 @@ export function PlantLaw({ slot, room }: { slot: HTMLDivElement | null; room: st
   const queue = useRef(Promise.resolve());
   const home = room === 'home' && !!slot;
   const mode = s ? phase(s, now) : 'calm';
-  const coup = mode === "coup";
+  const coup = mode === 'coup';
   const active = room !== 'locked';
   useEffect(() => {
     let gone = false;
@@ -178,7 +193,7 @@ export function PlantLaw({ slot, room }: { slot: HTMLDivElement | null; room: st
         const { config } = await res.json();
         if (gone || !config['phone.plantLaw.art']) return;
         const art = JSON.parse(config['phone.plantLaw.art']);
-        if (![art.larry, art.banana].every((v) => /^[a-f0-9-]{36}$/.test(v))) return;
+        if (!/^[a-f0-9-]{36}$/.test(art.banana)) return;
         const initial = config[key] ? JSON.parse(config[key]) : begin(Date.now());
         if (!Array.isArray(initial.book)) return;
         setArt(art);
@@ -292,7 +307,7 @@ export function PlantLaw({ slot, room }: { slot: HTMLDivElement | null; room: st
         createPortal(
           <>
             <button className={'pl-pot ' + mode} aria-label="Check in with Larry" onClick={tap}>
-              <Larry art={art} days={s.days} />
+              <Larry days={s.days} />
             </button>
             <button className="pl-clip" aria-label="Household Incident Ledger" onClick={() => open(true)}>
               <ClipboardList size={23} fill="#322116" color="#ffe4a8" />
@@ -305,7 +320,6 @@ export function PlantLaw({ slot, room }: { slot: HTMLDivElement | null; room: st
             {book && (
               <Book
                 s={s}
-                art={art}
                 failed={failed}
                 close={() => open(false)}
                 release={() => {
@@ -327,17 +341,7 @@ export function PlantLaw({ slot, room }: { slot: HTMLDivElement | null; room: st
           <div className="pl-fruit">
             <Banana art={art} />
           </div>
-          {(coup || burst) &&
-            Array.from({ length: burst ? 52 : 16 }, (_, i) => (
-              <i
-                key={i}
-                style={{
-                  left: ((i * 37) % 100) + '%',
-                  background: 'hsl(' + i * 57 + ' 88% 72%)',
-                  animationDelay: (burst ? 0.55 + (i % 5) * 0.04 : -i * 1.7) + 's',
-                }}
-              />
-            ))}
+          {(coup || burst) && <Confetti burst={burst} />}
         </div>
       )}
     </>

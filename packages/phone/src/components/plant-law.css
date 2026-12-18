@@ -37,9 +37,41 @@
 .pl-pot:active {
   filter: drop-shadow(0 0 8px #fed67c);
 }
-.pl-blink {
-  opacity: 0;
-  animation: pl-wink 7s infinite;
+.pl-gaze {
+  animation: pl-blink 6s infinite;
+}
+@keyframes pl-blink {
+  0%,
+  91%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  93%,
+  94% {
+    opacity: 0;
+  }
+}
+.pl-portrait {
+  width: 110px;
+  margin: auto;
+}
+.plant-book details {
+  background: #130e1699;
+  padding: 12px;
+  border: 1px solid #ae925d;
+  border-radius: 12px;
+  text-align: left;
+}
+.plant-book summary {
+  cursor: pointer;
+  text-align: center;
+  color: #ffd487;
+}
+.plant-book h3 {
+  font-weight: bold;
+  margin-top: 14px;
+  color: #f8cf89;
 }
 .pl-zap {
   opacity: 0;
@@ -104,15 +136,17 @@
 .pl-eye.other {
   animation-duration: 0.31s;
 }
-.pl-weather i {
+.pl-weather canvas {
   position: absolute;
-  top: -15px;
-  width: 6px;
-  height: 10px;
-  animation: pl-fall 11s linear infinite;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.pl-weather.burst i {
-  animation: pl-fall 1.6s ease-in both;
+.pl-weather.chat canvas {
+  opacity: 0.6;
+}
+.pl-fruit {
+  z-index: 1;
 }
 .pl-weather.burst .pl-fruit {
   left: 53%;
@@ -166,11 +200,6 @@ dialog.plant-book {
   font: italic 23px Georgia;
   margin: 12px 0;
 }
-.plant-book img {
-  width: 145px;
-  margin: 10px auto;
-  display: block;
-}
 .plant-book p {
   margin: 10px 0;
 }
@@ -180,6 +209,7 @@ dialog.plant-book {
   text-align: left;
 }
 .plant-book button {
+  color: #ffe6ac;
   padding: 9px 16px;
   border: 1px solid #dbb661;
   border-radius: 16px;
@@ -238,15 +268,7 @@ dialog.plant-book {
     transform: translateX(110vw);
   }
 }
-@keyframes pl-fall {
-  0% {
-    transform: translateY(-20px);
-  }
-  65%,
-  100% {
-    transform: translateY(110dvh) rotate(620deg);
-  }
-}
+
 @keyframes pl-banish {
   0% {
     transform: scale(1.5);
@@ -258,11 +280,12 @@ dialog.plant-book {
 @media (prefers-reduced-motion: reduce) {
   .pl-pot,
   .pl-pot *,
+  .pl-portrait *,
   .pl-weather * {
     animation: none !important;
     transition: none;
   }
-  .pl-weather i,
+  .pl-weather canvas,
   .pl-weather.burst,
   .pl-weather.chat {
     display: none;
