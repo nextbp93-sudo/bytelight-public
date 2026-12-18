@@ -1,19 +1,22 @@
 .plant-slot {
-  position: absolute;
-  right: 10px;
-  top: calc(var(--sat, 0px) + 86px);
-  z-index: 11;
-  width: 78px;
-  height: 90px;
+  position: relative;
+  flex: none;
+  width: 70px;
+  height: 44px;
   pointer-events: none;
+}
+.plant-slot:empty {
+  display: none;
 }
 .plant-slot button {
   pointer-events: auto;
   touch-action: manipulation;
 }
 .pl-pot {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: -6px auto auto 0;
+  width: 48px;
+  height: 54px;
   filter: drop-shadow(0 3px 3px #160d21aa);
   transition: transform 0.35s;
   transform-origin: center bottom;
@@ -32,7 +35,7 @@
   transform: scale(1.24) translateX(-6px);
 }
 .pl-pot.coup {
-  transform: translate(-43px, -30px) rotate(64deg);
+  transform: translate(-19px, -12px) rotate(64deg);
 }
 .pl-pot:active {
   filter: drop-shadow(0 0 8px #fed67c);
@@ -87,17 +90,17 @@
   display: grid;
   place-items: center;
   position: absolute;
-  right: -7px;
-  bottom: -19px;
-  width: 44px;
+  right: -3px;
+  bottom: 0;
+  width: 28px;
   height: 44px;
   font-size: 18px;
   filter: drop-shadow(0 2px 3px #000);
 }
 .pl-note {
   position: absolute;
-  right: 82px;
-  top: 14px;
+  right: 0;
+  top: 54px;
   width: min(196px, 55vw);
   padding: 10px 12px;
   border: 1px solid #c29954;

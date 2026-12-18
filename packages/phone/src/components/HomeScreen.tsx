@@ -150,11 +150,12 @@ export function HomeScreen({
     >
       {/* Header */}
       <div
-        className="z-10 flex w-full items-center justify-between px-6 py-6 gap-3"
+        className="z-10 flex w-full items-center justify-between px-3 py-6 gap-1 min-[390px]:gap-2"
         style={{ paddingTop: 'calc(var(--sat) + 1.5rem)' }}
       >
         {/* Her house nameplate, top left (App Identity). Empty space when off. */}
         <div className="min-w-0 flex-1">{nameplate && <Nameplate plate={nameplate} />}</div>
+        {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <div ref={plantSlot} className="plant-slot" />}
         {sky.header}
         {authenticated && present && <TreeDoor seasonal />}
         <button
@@ -187,7 +188,6 @@ export function HomeScreen({
       </div>
 
       {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <Firefly />}
-      {authenticated && present && !sheet && statusSheet === undefined && !sky.busy && <div ref={plantSlot} className="plant-slot" />}
 
       {/* The middle: the widgets, sitting low so the wallpaper keeps the top,
           and the long press that opens the widget sheet. */}
