@@ -1,0 +1,182 @@
+dialog.yule-tree[open] {
+  position: fixed;
+  border: 0;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background:
+    radial-gradient(ellipse at 50% 64%, #49303e88, #130f21ed 78%),
+    url(/yule-drawer-liner.jpg) center/360px;
+  color: #ffe6ad;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--sat, 0px) + 10px) 8px calc(env(safe-area-inset-bottom) + 16px);
+  font:
+    17px/1.4 Georgia,
+    serif;
+  text-align: center;
+}
+.yule-tree header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 470px);
+}
+.yule-tree strong,
+.yule-tree h2 {
+  font: italic 23px Georgia;
+  margin: 10px 0;
+}
+.yule-tree button,
+.yule-tree select {
+  background: #381c29;
+  color: inherit;
+  border: 1px solid #d8b57388;
+  border-radius: 16px;
+  padding: 8px;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+.yule-tree .yt-scene {
+  position: relative;
+  width: min(100%, 460px, calc((100dvh - 190px) * 0.7826));
+  aspect-ratio: 360/460;
+  flex: none;
+  user-select: none;
+}
+.yt-scene canvas {
+  width: 100%;
+  height: 100%;
+}
+.yt-scene i {
+  position: absolute;
+  pointer-events: none;
+  color: #fff8cf;
+  text-shadow: 0 0 9px gold;
+  font: 14px Georgia;
+  animation: yt-shine 5s infinite;
+  opacity: 0;
+}
+@keyframes yt-shine {
+  12% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  25%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yt-scene i {
+    animation: none;
+  }
+}
+.yule-tree .yt-charm {
+  position: absolute;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+  width: 12%;
+  aspect-ratio: 1;
+  min-height: 0;
+  background: radial-gradient(circle at 32% 22%, #ffefaeaa, #8d2841 40%, #370e28 74%);
+  border: 1px solid #f6d388;
+  border-radius: 50%;
+  box-shadow: 0 3px 6px #130a1b;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(18px, 6vw, 29px);
+}
+.yt-charm:before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  width: 6px;
+  height: 9px;
+  border: 1px solid #ebc179;
+  border-bottom: 4px solid #ebc179;
+  border-radius: 5px 5px 0 0;
+}
+.yt-charm:active {
+  z-index: 2;
+  box-shadow: 0 0 18px gold;
+}
+.yule-tree img {
+  display: inline-block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.yt-charm img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.yule-tree .yt-box {
+  border: 4px double #bd965d;
+  border-radius: 7px;
+  padding: 12px 30px;
+  background: linear-gradient(#613521, #381a18 45%, #c08e51 47%, #341610 51%, #693721);
+  text-shadow: 1px 2px 3px black;
+}
+.yule-tree section {
+  position: absolute;
+  inset: calc(var(--sat, 0px) + 15px) 10px calc(env(safe-area-inset-bottom) + 18px);
+  margin: auto;
+  max-width: 430px;
+  overflow: auto;
+  background: radial-gradient(ellipse at top, #70243f, #290e1f 80%);
+  border: 4px double #ddb67f;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 10px 30px #160913;
+}
+.yule-tree section button {
+  margin: 4px;
+}
+.yule-tree .yt-back {
+  display: block;
+}
+.yule-tree section p {
+  margin: 16px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.yule-tree section > img,
+.yule-tree form > img {
+  width: 120px;
+  height: 120px;
+}
+.yule-tree section > span,
+.yule-tree form > span {
+  font-size: 56px;
+}
+.yule-tree input,
+.yule-tree textarea {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #170c1688;
+  color: #fff3ca;
+  margin: 10px auto;
+}
+.yule-tree label {
+  display: block;
+  margin-top: 14px;
+}
+.yule-tree aside {
+  position: absolute;
+  bottom: 12%;
+  background: #44121d;
+  padding: 14px;
+}

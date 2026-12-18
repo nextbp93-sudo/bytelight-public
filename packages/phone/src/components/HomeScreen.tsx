@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { TreeDoor } from './YuleTree';
 import React, { useRef, useState } from 'react';
 import { useStarlight } from './Starlight';
 import { PerchFox } from './PerchFox';
@@ -153,6 +154,7 @@ export function HomeScreen({
         {/* Her house nameplate, top left (App Identity). Empty space when off. */}
         <div className="min-w-0 flex-1">{nameplate && <Nameplate plate={nameplate} />}</div>
         {sky.header}
+        {authenticated && present && <TreeDoor seasonal />}
         <button
           onClick={onLock}
           className={cn('bytelight-glass-button p-2 rounded-full opacity-80 hover:opacity-100', colors.textMain)}

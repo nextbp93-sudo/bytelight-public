@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TreeDoor } from './YuleTree';
 import {
   Archive,
   ChevronLeft,
@@ -3244,6 +3245,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
             {chicagoDate.formattedDate} · {openedCount} of 24 unlatched
           </p>
         </div>
+        <TreeDoor />
 
         <button
           type="button"
