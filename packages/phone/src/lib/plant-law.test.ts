@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { begin, phase, act, HOUR, outfit } from './plant-law';
+import { begin, phase, act, HOUR, outfit, growth } from './plant-law';
 
 test('a single check-in ends a coup, even after a year; growth never decays', () => {
   const initial = act(begin(0), 'tap', 1000);
@@ -26,4 +26,20 @@ test('manual rebellion and dismissal do not mutate the old ledger', () => {
   assert.equal(phase(revolt, 101), 'coup');
   assert.equal(s.book.length, 1);
   assert.equal(phase(act(revolt, 'tap', 200), 201), 'calm');
+});
+
+test('Larry grows on distinct Chicago check-in days without losing progress', () => {
+  let s = begin(0);
+  const heights = new Set<number>();
+  for (let day = 1; day <= 61; day++) {
+    s = act(s, 'tap', day * 24 * HOUR);
+    heights.add(growth(s.days).height);
+    assert.equal(s.days, day);
+    assert.equal(act(s, 'tap', s.last + 500).days, day);
+  }
+  assert.equal(heights.size, 7);
+  assert.equal(growth(60).next, undefined);
+  assert.equal(growth(6).next, 7);
+  assert.equal(growth(61).height, growth(365).height);
+  assert.equal(act(s, 'tap', 9000 * HOUR).days, 62);
 });

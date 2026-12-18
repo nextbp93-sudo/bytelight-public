@@ -73,3 +73,19 @@ export function act(old: Plant, action: 'tap' | 'release' | 'record' | 'dismiss'
   }
   return s;
 }
+
+// Check-in days, not a streak. Fit even the oldest ficus inside the same tap target.
+const milestones = [0, 2, 4, 7, 14, 30, 60];
+const titles = [
+  'Armed cutting',
+  'Junior sprout',
+  'Leaf clerk',
+  'Branch manager',
+  'Crowned ficus',
+  'Canopy counsel',
+  'Elder of the windowsill',
+];
+export function growth(days: number) {
+  const stage = milestones.filter((day) => days >= day).length - 1;
+  return { stage, title: titles[stage], height: stage * 2, next: milestones[stage + 1] };
+}
