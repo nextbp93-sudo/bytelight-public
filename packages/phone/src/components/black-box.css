@@ -68,3 +68,8 @@
 }
 .black-box__curtain:disabled { opacity: .65; }
 .black-box__error { text-align: center; color: #ffe2ec; background: #300d1c; padding: 8px; }
+.black-box__shelf { padding: 0 14px; background: #250917db; }
+.black-box__shelf summary { cursor: pointer; padding: 12px 0; color: #ffe1a1; }
+.black-box__shelf > summary { text-align: center; font-family: 'IM Fell English SC', Georgia, serif; }
+.black-box__shelf details { border-top: 1px solid #ffd49066; }
+.black-box__shelf p { padding-bottom: 12px; }

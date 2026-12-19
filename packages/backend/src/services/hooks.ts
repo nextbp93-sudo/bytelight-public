@@ -13,7 +13,8 @@ import type {
   NotificationHookInput,
   HookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import { createMessage, updateThreadActivity, getMessages, getConfig, setConfig, getActiveTriggers, getCanvas } from './db.js';
+import { backstage, performances, privateHome } from '@bytelight/shared';
+import { getDb, createMessage, updateThreadActivity, getMessages, getConfig, setConfig, getActiveTriggers, getCanvas } from './db.js';
 import { logToolUse } from './audit.js';
 import { saveFile, saveFileFromBase64, saveFileInternal, getContentTypeFromMime } from './files.js';
 import { getBytelightConfig } from '../config.js';
@@ -816,13 +817,38 @@ export async function buildOrientationParts(ctx: HookContext, includeStatic = tr
   const gameHandoff = gameHandoffContext(getConfig(LAST_GAME_HANDOFF_KEY), ctx.threadId);
   if (gameHandoff) parts.push({ label: 'Game room handoff', content: gameHandoff });
 
+  // Read from the theatre only for an interactive owner in the unique named Home.
+  // Stop at the latest draw even when a long scene spans several message pages.
+  if (privateHome(ctx)) {
+    try {
+      const rows = getDb().prepare(`
+        SELECT id, name FROM threads WHERE name IN ('Home','The Black Box')
+          AND type = 'named' AND archived_at IS NULL
+      `).all() as { id: string; name: string }[];
+      const stage = rows.find(r => r.name === 'The Black Box');
+      if (rows.length === 2 && stage && rows.some(r => r.name === 'Home' && r.id === ctx.threadId)) {
+        const messages = getMessages({ threadId: stage.id, limit: 50 });
+        while (messages.length && !messages.some(m => m.role === 'user' && m.metadata?.blackBox)) {
+          const older = getMessages({ threadId: stage.id, before: messages[0].id, limit: 50 });
+          if (!older.length) break;
+          messages.unshift(...older);
+        }
+        const content = backstage(ctx, performances(messages).at(-1));
+        if (content) parts.push({ label: 'Private playbill', content });
+      }
+    } catch { /* A missing playbill must never interrupt Home. */ }
+  }
+
   // Last session handoff
   try {
     const handoffRaw = getConfig('session.handoff_note');
     if (handoffRaw) {
       const h = JSON.parse(handoffRaw);
       const ago = formatTimeGap(Math.round((Date.now() - new Date(h.timestamp).getTime()) / 60000));
-if (h.digest) {
+      const sources = String(h.thread).split(', ');
+      if (sources.includes('The Black Box') || (sources.includes('Home') && !privateHome(ctx))) {
+        // Private conversations must not become an indirect route out of Home.
+      } else if (h.digest) {
         parts.push({ label: 'Last session', content: `Last session: "${h.thread}" (${h.reason}, ${ago}):\n${h.digest}` });
       } else {
         parts.push({ label: 'Last session', content: `Last session: "${h.thread}" (${h.reason}, ${ago}). ${h.excerpt}${h.excerpt ? '...' : ''}` });
@@ -1307,6 +1333,7 @@ function buildSessionEnd(ctx: HookContext): HookCallback {
     const hook = input as SessionEndHookInput;
     console.log(`[Session] End (reason: ${hook.reason}, thread: ${ctx.threadId})`);
 
+    if (ctx.threadName === 'The Black Box') return { continue: true };
     // Capture handoff note for next session
     // Guard: autonomous sessions should NOT overwrite interactive handoffs.
     // Failsafe wakes ("hey haven't heard from you") are low-value handoffs

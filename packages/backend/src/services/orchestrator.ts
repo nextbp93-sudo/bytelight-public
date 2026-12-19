@@ -1732,7 +1732,8 @@ export class Orchestrator {
 
     // Get recent threads (skip the current empty night_close thread)
     const threads = listThreads({ limit: 10 });
-    const candidateThreads = threads.filter(t => t.id !== currentThreadId);
+    // Fiction travels through the private playbill, never the global night digest.
+    const candidateThreads = threads.filter(t => t.id !== currentThreadId && t.name !== 'The Black Box');
 
     if (candidateThreads.length === 0) {
       olog('night_close: no previous threads found for handoff');

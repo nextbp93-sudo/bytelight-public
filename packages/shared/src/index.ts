@@ -11,3 +11,4 @@ export * from './spotify.js';
 export * from './story-shelf.js';
 export * from './theme-appearance.js';
 
+export * from './black-box.js';

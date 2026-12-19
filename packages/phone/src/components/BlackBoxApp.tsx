@@ -3,6 +3,8 @@ import { Drama, Lock, LockOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { AppShell } from './AppShell';
 import type { ThemeConfig } from '../lib/theme';
 import { cn, haptic } from '../lib/utils';
+import { performances, type Performance } from '@bytelight/shared';
+import { fetchWholeThread } from '../bytelight/thread-export';
 import './black-box.css';
 
 export interface BlackBoxPrompt {
@@ -80,7 +82,37 @@ export function blackBoxOpeningMessage(prompt: BlackBoxPrompt): string {
   return `🎭 THE BLACK BOX · NO REHEARSAL\n\nSETTING\n${prompt.setting}\n\nCAST\n${prompt.roles}\n\nTHE PROBLEM\n${prompt.problem}\n\nWORDS WE MUST USE\n${prompt.words.join(' · ')}\n\nWe are improvising this scene together. Stay inside the fiction, accept what I establish, add something playable, and do not discuss or outline the scene unless I call “End scene.” Places, please. I’ll make the first move.`;
 }
 
-export function BlackBoxApp({ onClose, themeConfig, themeMode, onRaiseCurtain }: {
+function Playbills({ stageId }: { stageId?: string }) {
+  const [shows, setShows] = useState<Performance[]>([]);
+  const [notice, setNotice] = useState('');
+  const load = async () => {
+    setNotice('Fetching the programmes…');
+    setShows([]);
+    try {
+      const history = stageId ? await fetchWholeThread(stageId) : [];
+      const finished = performances(history).filter(show => show.ended).reverse();
+      setShows(finished);
+      setNotice(finished.length ? '' : 'No curtain calls yet.');
+    } catch { setNotice('Could not load playbills. Close and reopen to try again.'); }
+  };
+  return <details className="black-box__card black-box__shelf"
+    onToggle={event => { if (event.currentTarget.open) void load(); }}>
+    <summary>Playbills</summary>
+    <p>Send “End scene” on its own line in The Black Box to shelve a performance here.</p>
+    {notice && <p role="status">{notice}</p>}
+    {shows.map(({id, started, cards, lines}) => <details key={id}>
+      <summary>{new Date(started).toLocaleDateString()} · {cards.setting}</summary>
+      <p>{cards.roles}</p><p>{cards.problem}</p>
+      <p><em>{cards.words.join(' · ')}</em></p>
+      {lines.map(({actor,text}, i) => <p key={i} className="whitespace-pre-wrap break-words">
+        <span className="black-box__label">{actor} · </span>{text}
+      </p>)}
+    </details>)}
+  </details>;
+}
+
+export function BlackBoxApp({ stageId, onClose, themeConfig, themeMode, onRaiseCurtain }: {
+  stageId?: string;
   onClose: () => void;
   themeConfig: ThemeConfig;
   themeMode: 'light' | 'dark';
@@ -143,6 +175,7 @@ export function BlackBoxApp({ onClose, themeConfig, themeMode, onRaiseCurtain }:
         <button className="black-box__reroll" onClick={redraw} aria-label="Draw another prompt"><RefreshCw size={19}/></button>
         <button className="black-box__curtain" disabled={opening} onClick={begin}><Sparkles size={18}/>{opening ? 'Opening…' : 'Places, please'}</button>
       </div>
+      <Playbills stageId={stageId} />
       {error && <p className="black-box__error">{error}</p>}
     </div>
   </AppShell>;

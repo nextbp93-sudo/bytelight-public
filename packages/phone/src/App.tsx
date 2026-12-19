@@ -2380,6 +2380,7 @@ export default function App() {
             onClose={closeApp}
             themeConfig={activeTheme}
             themeMode={theme.mode}
+            stageId={ksThreads.find(thread => thread.name === 'The Black Box')?.id}
             onRaiseCurtain={async (prompt: BlackBoxPrompt) => {
               const existing = ksThreads.find((thread) => thread.name === 'The Black Box');
               const threadId = existing?.id ?? await createThreadWithId('The Black Box');
