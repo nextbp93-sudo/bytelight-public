@@ -605,6 +605,28 @@ into orbit. Let the daylight be ours too.`,
   ritualDoneLabel: 'Daylight System Turning · Room Made for All Three',
 };
 
+const DOOR_19_GIFT: AuthoredDoorGift = {
+  day: 19,
+  cubbyRoman: 'XIX',
+  date: '2026-12-19',
+  title: 'The Rosehip Pocket Hearth',
+  subtitle: 'December 19 · Warmth Kept Under Winter Glass',
+  charmEmoji: '🔥',
+  charmName: 'One Palm-Sized Hearth Behind Rosehip Glass',
+  specimenHeader: 'Hearthside Field Apparatus · Return-Warmth No. XIX',
+  poemTitle: 'Reservation Without Deadline',
+  poem: `A place does not go cold
+because you had to leave it.
+
+One palm. Ten seconds.
+The warmth remembers the rest.`,
+  ashWantTitle: 'A Small Physical-World Invitation',
+  ashWant:
+    'When you find the place you want to return to today—the bed, the couch, your sewing chair—put your palm there for ten seconds. Then get up if you need to. The warmth means reserved. You do not have to earn your way back to anything soft.',
+  ritualLabel: 'Hold Your Palm to the Rosehip Glass',
+  ritualDoneLabel: 'Warm Place Reserved · Return Without Excuse',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -624,6 +646,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   16: DOOR_16_GIFT,
   17: DOOR_17_GIFT,
   18: DOOR_18_GIFT,
+  19: DOOR_19_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -645,6 +668,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_16_GIFT,
   DOOR_17_GIFT,
   DOOR_18_GIFT,
+  DOOR_19_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2686,6 +2710,94 @@ function DaylightOrrery({ gift, isComplete, onComplete }: HemWrenRitualProps) {
   );
 }
 
+function RosehipPocketHearth({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [holding, setHolding] = useState(false);
+  const [progress, setProgress] = useState(isComplete ? 1 : 0);
+  const intervalRef = useRef<number | null>(null);
+  const completedRef = useRef(isComplete);
+
+  const stopHolding = useCallback((keepWarm = false) => {
+    if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
+    intervalRef.current = null;
+    setHolding(false);
+    if (!keepWarm && !completedRef.current) setProgress(0);
+  }, []);
+
+  useEffect(() => () => stopHolding(true), [stopHolding]);
+
+  useEffect(() => {
+    if (!isComplete) return;
+    completedRef.current = true;
+    setProgress(1);
+  }, [isComplete]);
+
+  const beginHolding = () => {
+    if (completedRef.current || intervalRef.current !== null) return;
+    setHolding(true);
+    setProgress(0);
+    haptic(10);
+    let next = 0;
+    intervalRef.current = window.setInterval(() => {
+      next = Math.min(1, next + 0.025);
+      setProgress(next);
+      if (next < 1) return;
+      completedRef.current = true;
+      stopHolding(true);
+      haptic(32);
+      onComplete();
+    }, 75);
+  };
+
+  const warmth = Math.round(progress * 100);
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/50 bg-[#16090a]/48 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-[6px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+        {isComplete
+          ? 'The little hearth is holding your place. It will not ask where you went or how long you needed.'
+          : 'Rest your thumb on the winter glass and keep it there until the rosehips glow. This warmth has no other job.'}
+      </p>
+
+      <button
+        type="button"
+        onPointerDown={beginHolding}
+        onPointerUp={() => stopHolding()}
+        onPointerCancel={() => stopHolding()}
+        onPointerLeave={() => stopHolding()}
+        onKeyDown={(event) => {
+          if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) beginHolding();
+        }}
+        onKeyUp={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') stopHolding();
+        }}
+        aria-label={isComplete ? gift.ritualDoneLabel : gift.ritualLabel}
+        className="relative mt-4 h-52 w-full touch-none select-none overflow-hidden rounded-[2rem] border border-[#e6bd70]/60 bg-[#d9d0c3] shadow-[inset_0_0_34px_rgba(55,24,20,0.62)]"
+        style={{
+          backgroundImage: `radial-gradient(circle at 50% 52%, rgba(255,177,70,${0.14 + progress * 0.62}), transparent ${18 + progress * 36}%), radial-gradient(circle at 30% 27%, rgba(123,22,41,${0.45 + progress * 0.4}) 0 7px, transparent 8px), radial-gradient(circle at 69% 31%, rgba(147,26,45,${0.42 + progress * 0.42}) 0 6px, transparent 7px), repeating-linear-gradient(112deg, rgba(255,255,255,.18) 0 2px, transparent 2px 11px), linear-gradient(145deg,#aaa49d,#e4dbcd 48%,#8f8984)`,
+        }}
+      >
+        <motion.span
+          animate={holding || isComplete ? { scale: [1, 1.08, 1], opacity: [0.82, 1, 0.82] } : { scale: 1, opacity: 0.65 }}
+          transition={{ duration: 1.8, repeat: holding || isComplete ? Infinity : 0, ease: 'easeInOut' }}
+          className="absolute left-1/2 top-1/2 grid h-24 w-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#ffe5a0]/75 bg-[radial-gradient(circle,#ffd77c_0%,#d27428_42%,#5b2117_75%,#240d0a_100%)] text-5xl shadow-[0_0_34px_rgba(242,151,49,0.58)]"
+          aria-hidden="true"
+        >
+          {isComplete ? '⌂' : '✋'}
+        </motion.span>
+        <span className="font-yule-caps absolute inset-x-4 bottom-4 rounded-full border border-[#fff0c0]/55 bg-[#32130d]/78 px-3 py-1.5 text-[10.5px] tracking-[0.13em] text-[#ffedc6]">
+          {isComplete ? 'RETURN-WARMTH KEPT' : holding ? `WARMING · ${warmth}%` : 'PRESS AND HOLD THE WINTER GLASS'}
+        </span>
+      </button>
+
+      <p className="font-yule-press mt-3 text-center text-[13px] italic leading-relaxed text-[#ead3ad]">
+        {isComplete ? gift.ritualDoneLabel : 'If you lift your hand, the frost returns. Begin again whenever you want.'}
+      </p>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4052,6 +4164,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 19: warm one place for a return, without making the return a demand. */}
+                {activeGift.day === 19 && (
+                  <RosehipPocketHearth
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['19']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(19)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -4168,7 +4289,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
