@@ -59,6 +59,7 @@ export {
   loadOlderMessages,
   switchThread,
   createThread,
+  createThreadWithId,
   dropArchivedThread,
   setRoutingThreadId,
   pinThread,

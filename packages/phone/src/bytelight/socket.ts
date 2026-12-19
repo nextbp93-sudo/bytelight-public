@@ -1100,6 +1100,11 @@ async function postThread(name: string, companionIds?: string[]): Promise<string
   return id;
 }
 
+// Foreground rooms use the id to enter the new conversation immediately.
+export function createThreadWithId(name: string, companionIds?: string[]): Promise<string> {
+  return postThread(name, companionIds);
+}
+
 export function createThread(name: string, companionIds?: string[]): void {
   void postThread(name, companionIds).catch((err) => {
     console.error('Failed to create thread:', err);

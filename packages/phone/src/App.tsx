@@ -41,6 +41,7 @@ import { ModelPill } from './components/ModelPill';
 import { CanvasApp } from './components/CanvasApp';
 import { XRayApp } from './components/XRayApp';
 import { GamesApp } from './components/GamesApp';
+import { BlackBoxApp, blackBoxOpeningMessage, type BlackBoxPrompt } from './components/BlackBoxApp';
 import { CompanionsApp } from './components/CompanionsApp';
 import { WeatherApp } from './components/WeatherApp';
 import { SpotifyApp } from './components/SpotifyApp';
@@ -109,6 +110,7 @@ import {
   useIsStreaming,
   sendUserMessage,
   sendUserMessageToThread,
+  createThreadWithId,
   deleteMessage as ksDeleteMessage,
   editMessage,
   regenerateMessage,
@@ -380,6 +382,7 @@ export type OsScreen =
   | 'artifacts'
   | 'inbox'
   | 'games'
+  | 'blackbox'
   | 'library'
   | 'pigeonpost'
   | 'theater';
@@ -2369,6 +2372,22 @@ export default function App() {
             onClose={closeApp}
             themeConfig={activeTheme}
             themeMode={theme.mode}
+          />
+        )}
+        {osState === 'blackbox' && (
+          <BlackBoxApp
+            key="blackbox"
+            onClose={closeApp}
+            themeConfig={activeTheme}
+            themeMode={theme.mode}
+            onRaiseCurtain={async (prompt: BlackBoxPrompt) => {
+              const existing = ksThreads.find((thread) => thread.name === 'The Black Box');
+              const threadId = existing?.id ?? await createThreadWithId('The Black Box');
+              switchThread(threadId);
+              sendUserMessageToThread(threadId, blackBoxOpeningMessage(prompt), 'text', { blackBox: prompt });
+              setMessagesReturnTo('appdrawer');
+              setOsState('messages');
+            }}
           />
         )}
         {osState === 'conservatory' && (
