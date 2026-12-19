@@ -96,7 +96,7 @@ function Playbills({ stageId }: { stageId?: string }) {
     } catch { setNotice('Could not load playbills. Close and reopen to try again.'); }
   };
   return <details className="black-box__card black-box__shelf"
-    onToggle={event => { if (event.currentTarget.open) void load(); }}>
+    onToggle={event => { if (event.target === event.currentTarget && event.currentTarget.open) void load(); }}>
     <summary>Playbills</summary>
     <p>Send “End scene” on its own line in The Black Box to shelve a performance here.</p>
     {notice && <p role="status">{notice}</p>}
