@@ -86,7 +86,6 @@ export function BlackBoxApp({ onClose, themeConfig, themeMode, onRaiseCurtain }:
   themeMode: 'light' | 'dark';
   onRaiseCurtain: (prompt: BlackBoxPrompt) => Promise<void>;
 }) {
-  const colors = themeConfig[themeMode];
   const [prompt, setPrompt] = useState(() => drawBlackBox());
   const [locked, setLocked] = useState<Set<Key>>(() => new Set());
   const [opening, setOpening] = useState(false);
@@ -122,14 +121,14 @@ export function BlackBoxApp({ onClose, themeConfig, themeMode, onRaiseCurtain }:
     catch { setError('The curtain snagged. Try raising it once more.'); setOpening(false); }
   };
 
-  return <AppShell title="The Black Box" icon={Drama} onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} bodyClassName="p-0 overflow-hidden">
-    <div className="black-box min-h-full px-4 py-5">
+  return <AppShell title="The Black Box" icon={Drama} onClose={onClose} themeConfig={themeConfig} themeMode={themeMode} bodyClassName="black-box-stage p-0 overflow-y-auto">
+    <div className="black-box min-h-full">
       <div className="black-box__marquee">
         <span>TONIGHT ONLY</span>
         <h2>No Rehearsal</h2>
         <p>Two players. One impossible scene.</p>
       </div>
-      <div className="mt-5 space-y-3">
+      <div className="black-box__cards">
         {cards.map(([key, label, value]) => <article className="black-box__card" key={key}>
           <div className="flex items-center justify-between gap-3">
             <span className="black-box__label">{label}</span>
@@ -137,10 +136,10 @@ export function BlackBoxApp({ onClose, themeConfig, themeMode, onRaiseCurtain }:
               {locked.has(key) ? <Lock size={15}/> : <LockOpen size={15}/>} {locked.has(key) ? 'Kept' : 'Keep'}
             </button>
           </div>
-          <p className={colors.textMain}>{value}</p>
+          <p>{value}</p>
         </article>)}
       </div>
-      <div className="mt-5 grid grid-cols-[auto_1fr] gap-3 pb-[calc(var(--sab)+1rem)]">
+      <div className="mt-4 grid grid-cols-[auto_1fr] gap-3 pb-[calc(var(--sab)+1rem)]">
         <button className="black-box__reroll" onClick={redraw} aria-label="Draw another prompt"><RefreshCw size={19}/></button>
         <button className="black-box__curtain" disabled={opening} onClick={begin}><Sparkles size={18}/>{opening ? 'Opening…' : 'Places, please'}</button>
       </div>
