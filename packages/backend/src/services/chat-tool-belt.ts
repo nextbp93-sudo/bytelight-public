@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { meadowLink, meadowSchema } from './elsewhere.js';
 /**
  * Chat-tool belt — in-process tool definitions that let a FOREIGN engine
  * (api-router / codex / ollama) call byte-light's own chat tools, the same
@@ -421,6 +422,7 @@ async function intentionCall(body: Record<string, unknown>): Promise<{ ok: boole
  */
 const RESIDENT_ENUM: string[] = ['<resident>'];
 
+425
 export const CHAT_TOOL_BELT: BeltTool[] = [
   discordTool('send', 'Send a Discord message, optionally as a reply. An explicit channel ID can target another channel.', {
     channelId: discordChannelId,
@@ -506,6 +508,7 @@ export const CHAT_TOOL_BELT: BeltTool[] = [
     guildId: discordGuildId,
   }, []),
 
+  { schema: meadowSchema, handler: args => meadowLink.call(ctxThreadId(), args) },
   // 1. send_voice_note → POST /internal/tts
   {
     schema: {

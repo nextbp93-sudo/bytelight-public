@@ -277,3 +277,27 @@ describe('belt pictures over MCP', () => {
     assert.deepEqual(beltContent({ ok: true, result: 'hi' }), [{ type: 'text', text: 'hi' }]);
   });
 });
+
+import { meadowLink } from '../services/elsewhere.js';
+it('Elsewhere isolates turns and returns an eye-level MCP image', async () => {
+  const {url}=await startBelt({activeThread:()=> 'meadow'});
+  const {client}=await connect(url);
+  const token='test-look';
+  const call=()=>client.callTool({name:'elsewhere',arguments:{token,action:'look'}});
+  meadowLink.exchange('other',token,'open');
+  assert.equal((await call()).isError,true);
+  meadowLink.exchange('meadow',token,'open');
+  const answer=call();
+  for(let i=0;i<100;i++){
+    await new Promise(r=>setTimeout(r,10));
+    const pending=meadowLink.exchange('meadow',token,'poll');
+    if(pending && 'id' in pending){
+      meadowLink.exchange('meadow',token,'poll',{id:pending.id,image:'/9j/AA=='});
+      break;
+    }
+  }
+  assert.equal(((await answer).content as Array<{type:string}>)[1]?.type,'image');
+  meadowLink.exchange('meadow',token,'close');
+  assert.equal((await call()).isError,true);
+  await client.close();
+});

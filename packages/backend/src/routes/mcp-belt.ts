@@ -23,7 +23,7 @@ import type { TurnAudience } from '../services/turn-audience.js';
 import { getMcpBeltToken, validMcpBeltBearer } from '../services/mcp-belt-auth.js';
 import { errMessage } from '../util/errors.js';
 
-const THREAD_BOUND_TOOLS = new Set(['send_voice_note', 'generate_image', 'spellbook_cast', 'spellbook_read']);
+const THREAD_BOUND_TOOLS = new Set(['elsewhere', 'send_voice_note', 'generate_image', 'spellbook_cast', 'spellbook_read']);
 
 /** Sent by a Claude CLI lane (heartbeat/provision.ts HOUSE_KIT_LANE_HEADER). */
 const LANE_HEADER = 'x-bytelight-lane';
