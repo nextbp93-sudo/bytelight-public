@@ -6,7 +6,8 @@ import { authMiddleware } from '../middleware/auth.js';
 
 // Services
 import { getRecentAuditEntries } from '../services/audit.js';
-import { listSessionHistory } from '../services/db.js';
+import { meadowLink } from '../services/elsewhere.js';
+import { getThread, listSessionHistory } from '../services/db.js';
 
 // Config
 import { getBytelightConfig } from '../config.js';
@@ -274,6 +275,14 @@ router.use('/games/battleship', battleshipRouter);
 // The Drawer is arranged by companions through the localhost-only lane; the
 // authenticated phone receives the things they chose to share here.
 router.use(drawerRouter);
+router.post('/elsewhere', (req,res)=>{
+  const {thread,token,op,reply}=req.body??{};
+  if(typeof thread!=='string'||typeof token!=='string'|| !/^[a-z0-9-]{5,40}$/.test(token) ||
+      (op==='open' && getThread(thread)?.name!=='Elsewhere · Meadow'))return res.sendStatus(400);
+  const result=meadowLink.exchange(thread,token,op,reply);
+  if(!result)return res.sendStatus(409);
+  res.json(result);
+});
 
 // Unknown /api paths answer a JSON 404. Without this they fell through to the
 // Svelte SPA fallback (server.ts app.get('*')) and came back 200 + index.html,
