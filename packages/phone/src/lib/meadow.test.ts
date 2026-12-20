@@ -94,10 +94,16 @@ test('cottage door is walkable and the new outer hills are reachable', () => {
 });
 
 import { nextSweep } from './meadow';
-test('seeker changes areas on misses, pauses after three turns and stops for a sighting', () => {
+test('search keeps moving beyond three passes and never expires on a miss', () => {
   assert.deepEqual(nextSweep(1, 'Still searching'), { x: -3, z: -20 });
   assert.deepEqual(nextSweep(2, 'No luck'), { x: 13, z: -6 });
-  assert.equal(nextSweep(3, 'No luck'), undefined);
-  assert.equal(nextSweep(1, 'Beside the pine [spotted]'), undefined);
-  assert.notDeepEqual(nextSweep(4, ''), nextSweep(1, ''));
+  for (let turn = 3; turn <= 10000; turn++) {
+    const point = nextSweep(turn, 'No luck');
+    assert(point);
+    assert(!blocked(point.x, point.z, []));
+    assert.notDeepEqual(point, nextSweep(turn - 1, ''));
+  }
+});
+test('a sighting keeps the seeker in the area for the approach', () => {
+  assert.equal(nextSweep(3, 'Behind that pine [spotted]'), undefined);
 });

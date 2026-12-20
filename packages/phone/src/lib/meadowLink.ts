@@ -54,6 +54,7 @@ export async function link(
               reader.onerror = reject;
               reader.readAsDataURL(blob);
             });
+          if (active() && world.seeking && reply.image && reply.image.length < 240000) world.sawFrame = true;
         } else if (cmd.action === 'listen') {
           reply.text = world.events?.join('; ') || 'Quiet meadow';
         } else if (cmd.action === 'speak') {

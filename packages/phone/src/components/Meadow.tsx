@@ -21,10 +21,11 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
-  const [round, stage] = useState<'off' | 'hide' | 'seek' | 'judge'>('off');
+  const [round, stage] = useState<'off' | 'hide' | 'seek'>('off');
   const [menu, actions] = useState(false);
-  const sweep = useRef(0);
   const score = useRef([0, 0]);
+  const sweep = useRef(0);
+
   const [bearing, guide] = useState('');
   const unlink = useRef<(() => boolean) | null>(null);
   const events = useRef<string[]>([]);
@@ -79,7 +80,7 @@ export default function Meadow({
     events.current.length = 0;
     sweep.current = 0;
     stage('hide');
-    say('Go hide! Ready starts up to 3 searches. You judge my guess.');
+    say('Go hide! Ready keeps using turns until you score or end the game.');
   }
   function judge(found: boolean) {
     score.current[found ? 1 : 0]++;
@@ -106,13 +107,14 @@ export default function Meadow({
   async function invite(event: string, text = '', look = false, auto = false) {
     if (!allowed() || current.current) return;
     const seeking = !!session.current.seeking;
+    if (seeking) session.current.sawFrame = false;
     const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
     current.current = token;
     wait(true);
     show(false);
     say(
       seeking
-        ? 'Searching · ' + ((sweep.current % 3) + 1) + '/3'
+        ? 'Searching · ' + (sweep.current + 1)
         : look
           ? 'Sending Ash’s view…'
           : text
@@ -150,8 +152,8 @@ export default function Meadow({
             ? '[Elsewhere hide-and-seek. Jaclyn is hidden. Use bytelight MCP elsewhere with token ' +
                 token +
                 '. Search pass ' +
-                ((sweep.current % 3) + 1) +
-                '/3. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; patrol continues automatically between passes. End with [walk:' +
+                (sweep.current + 1) +
+                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
                 token +
                 ':stay] which ends this pass.]'
             : '[Elsewhere Together. Automatic game event: ' +
@@ -201,7 +203,11 @@ export default function Meadow({
         if (current.current !== token) return;
         if (!allowed() || Date.now() > end) {
           cancel();
-          say('Walk paused. Tap Together to try again.');
+          say(
+            seeking
+              ? 'Search timed out. Start Hide & seek again.'
+              : 'Walk paused. Tap Together to try again.',
+          );
           return;
         }
         try {
@@ -212,35 +218,38 @@ export default function Meadow({
             const moved = unlink.current?.();
             unlink.current = null;
             if (seeking) {
-              session.current.goal = 'stay';
-              session.current.turn = 0;
-              session.current.revision++;
-              const dest = nextSweep(++sweep.current, choice.words);
-              choice.words = choice.words.replace(/\[spotted\]/gi, '').trim();
-              if (dest) {
-                session.current.point = dest;
-                session.current.goal = 'go';
-                say(choice.words || 'Trying another spot…');
-                const deadline = Date.now() + 18000;
-                function patrol() {
-                  if (current.current !== token || !session.current.seeking) return;
-                  if (!allowed()) {
-                    cancel();
-                    return;
-                  }
-                  if (session.current.goal === 'go' && Date.now() < deadline) {
-                    timer.current = window.setTimeout(patrol, 250);
-                    return;
-                  }
-                  session.current.goal = 'stay';
-                  session.current.revision++;
-                  current.current = '';
-                  void invite('Seek', '', false, true);
-                }
-                timer.current = window.setTimeout(patrol, 500);
+              if (!session.current.sawFrame) {
+                cancel();
+                say('No view reached the search. Try Hide & seek again.');
                 return;
               }
-              stage('judge');
+              const dest = nextSweep(++sweep.current, choice.words);
+              // On a sighting, finish approaching instead of heading to a new landmark.
+              if (dest) {
+                session.current.point = dest;
+                session.current.turn = 0;
+                session.current.goal = 'go';
+                session.current.revision++;
+              }
+              say(choice.words.replace(/\[spotted\]/gi, '').trim() || 'Still looking…');
+              const deadline = Date.now() + 18000;
+              function patrol() {
+                if (current.current !== token || !session.current.seeking) return;
+                if (!allowed()) {
+                  cancel();
+                  return;
+                }
+                if (session.current.goal === 'go' && Date.now() < deadline) {
+                  timer.current = window.setTimeout(patrol, 250);
+                  return;
+                }
+                session.current.goal = 'stay';
+                session.current.revision++;
+                current.current = '';
+                void invite('Seek', '', false, true);
+              }
+              timer.current = window.setTimeout(patrol, dest ? 1500 : 5000);
+              return;
             } else if (!moved) {
               session.current.goal = choice.goal;
               session.current.turn = choice.turn;
@@ -251,7 +260,7 @@ export default function Meadow({
             wait(false);
             current.current = '';
             say(
-              moved || seeking
+              moved
                 ? choice.words || 'Ash'
                 : (choice.words || 'Ash') +
                     ' · ' +
@@ -411,17 +420,8 @@ export default function Meadow({
               Ready!
             </button>
           )}
-          {round === 'judge' && (
+          {round === 'seek' && (
             <>
-              <button
-                onClick={() => {
-                  sweep.current = Math.ceil(sweep.current / 3) * 3;
-                  stage('seek');
-                  void invite('Seek', '', false, true);
-                }}
-              >
-                Keep looking
-              </button>
               <button onClick={() => judge(true)}>Found me</button>
               <button onClick={() => judge(false)}>Missed me</button>
             </>

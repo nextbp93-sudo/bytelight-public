@@ -50,6 +50,7 @@ export type WalkSession = {
   snapshot: string;
   guide?: (s: string) => void;
   seeking?: boolean;
+  sawFrame?: boolean;
   gesture?: (kind: 'hug' | 'kiss') => boolean;
   ahead?: () => Point;
   events?: string[];
@@ -119,7 +120,7 @@ export function planner(objects: Obstacle[]) {
   };
 }
 
-// Fixed patrol, independent of the hider. Every third turn needs another tap.
+// Patrol only public terrain, never the hider’s position.
 const patrol = [
   { x: -3, z: -20 },
   { x: 13, z: -6 },
@@ -127,8 +128,14 @@ const patrol = [
   { x: -18, z: 14 },
   { x: -23, z: -12 },
   { x: 9, z: -26 },
+  { x: 30, z: -12 },
+  { x: 29, z: 9 },
+  { x: 0, z: 33 },
+  { x: -28, z: 19 },
+  { x: -34, z: -6 },
+  { x: -14, z: -31 },
 ];
 export function nextSweep(turn: number, words: string) {
-  if (turn % 3 === 0 || /\[spotted\]/i.test(words)) return;
-  return patrol[(turn - 1 - Math.floor(turn / 3)) % patrol.length];
+  if (/\[spotted\]/i.test(words)) return;
+  return patrol[(turn - 1) % patrol.length];
 }
