@@ -3,7 +3,7 @@
 // Consumed by the home-screen dock and the app drawer.
 
 import { jewel } from './room-jewels';
-import { Flower2 } from 'lucide-react';
+import { House, Flower2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Library, MessageSquare, StickyNote, Settings, Activity, Sticker, LayoutDashboard, Plug, FileText, Bot, Users, Brain, BrainCircuit, Paintbrush, Box, FolderOpen, BookOpen, Inbox, Mail, ScanSearch, CloudSun, Telescope, Music, Anchor, TreePine, Archive, Flame, Clapperboard, Bird, Sparkles, Drama } from 'lucide-react';
 import { SPOTIFY_APP_ID } from './spotify';
@@ -61,6 +61,7 @@ const APP_DEFS: AppDef[] = [
   // Pigeon Post (from Em's Virelle): slow mail between paired houses, carried by adopted birds.
   { id: 'pigeonpost', name: 'Pigeon Post', icon: Bird, category: 'Fun', kind: 'screen', screen: 'pigeonpost' },
   { id: 'games', name: 'Fleet Room', icon: Anchor, category: 'Fun', kind: 'screen', screen: 'games' },
+  { id: 'elsewhere', name: 'Elsewhere', icon: House, category: 'Fun', kind: 'screen', screen: 'elsewhere' },
   { id: 'blackbox', name: 'The Black Box', icon: Drama, category: 'Fun', kind: 'screen', screen: 'blackbox' },
 ];
 

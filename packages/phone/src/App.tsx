@@ -41,6 +41,7 @@ import { ModelPill } from './components/ModelPill';
 import { CanvasApp } from './components/CanvasApp';
 import { XRayApp } from './components/XRayApp';
 import { GamesApp } from './components/GamesApp';
+import { Elsewhere } from './components/Elsewhere';
 import { BlackBoxApp, blackBoxOpeningMessage, type BlackBoxPrompt } from './components/BlackBoxApp';
 import { CompanionsApp } from './components/CompanionsApp';
 import { WeatherApp } from './components/WeatherApp';
@@ -382,6 +383,7 @@ export type OsScreen =
   | 'artifacts'
   | 'inbox'
   | 'games'
+  | 'elsewhere'
   | 'blackbox'
   | 'library'
   | 'pigeonpost'
@@ -2373,6 +2375,13 @@ export default function App() {
             themeConfig={activeTheme}
             themeMode={theme.mode}
           />
+        )}
+        {osState === 'elsewhere' && (
+          <Elsewhere key="elsewhere" onClose={closeApp} themeConfig={activeTheme} themeMode={theme.mode}
+            thread={ksThreads.find(t => t.name === 'Elsewhere')?.id}
+            connected={ksConnection === 'connected'}
+            create={() => createThreadWithId('Elsewhere')}
+            send={(id, text) => sendUserMessageToThread(id, text)} />
         )}
         {osState === 'blackbox' && (
           <BlackBoxApp

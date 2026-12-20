@@ -153,7 +153,9 @@ export function StoryShelfApp({ onClose, themeConfig, themeMode }: StoryShelfApp
       const data: unknown = await res.json().catch(() => null);
       if (mine !== shelfReads.current) return;
       if (res.ok && isStoryShelfView(data)) {
-        setShelf(data);
+        // Retire only the finished prototype; preserve the original page in storage.
+        setShelf({...data, books:data.books.filter(b => !(b.status === 'finished'
+          && b.genre === 'Playable sketch' && b.title === 'Tuesdays at Mythic House'))});
         setTrouble(null);
       } else {
         // A backend from before the shelf answers with the phone's own page.
