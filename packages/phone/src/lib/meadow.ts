@@ -38,21 +38,29 @@ export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type WalkSession = {
   goal: Goal;
   snapshot: string;
+  look?: () => Promise<Blob>;
+  turn?: number;
   revision: number;
   point?: Point;
   notice?: (event: string) => void;
 };
 export function decision(row: { role: string; content: string; deleted_at?: string | null }, id: string) {
   if (row.role !== 'companion' || row.deleted_at) return null;
-  const match = /\[walk:([a-z0-9-]+):(meet|pond|star|stay|go:(-?\d{1,2}),\s*(-?\d{1,2}))\]\s*$/i.exec(
-    row.content,
-  );
+  const match =
+    /\[walk:([a-z0-9-]+):(meet|pond|star|stay|left|right|go:(-?\d{1,2}),\s*(-?\d{1,2}))\]\s*$/i.exec(
+      row.content,
+    );
   if (!match || match[1] !== id) return null;
   const point = match[3] !== undefined ? { x: Number(match[3]), z: Number(match[4]) } : undefined;
   if (point && blocked(point.x, point.z, [])) return null;
   return {
     point,
-    goal: point ? ('go' as const) : (match[2].toLowerCase() as Goal),
+    turn: match[2].toLowerCase() === 'left' ? 1 : match[2].toLowerCase() === 'right' ? -1 : 0,
+    goal: /^(left|right)$/i.test(match[2])
+      ? ('stay' as const)
+      : point
+        ? ('go' as const)
+        : (match[2].toLowerCase() as Goal),
     words: row.content.slice(0, match.index).trim(),
   };
 }

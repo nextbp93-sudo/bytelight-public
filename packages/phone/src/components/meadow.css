@@ -149,3 +149,6 @@
     font-size: 14px;
   }
 }
+.meadow .meadow-look {
+  bottom: calc(env(safe-area-inset-bottom) + 134px);
+}

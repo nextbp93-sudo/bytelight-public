@@ -73,3 +73,10 @@ test('coordinate choices limited to the meadow', () => {
   assert.equal(decision(row('go:25,25'), 'abc'), null);
   assert.equal(decision(row('go:4,-5'), 'abc'), null);
 });
+test('look turns stop walking and rotate in opposite directions', () => {
+  const turn = (s: string) => decision({ role: 'companion', content: '[walk:abc:' + s + ']' }, 'abc');
+  assert.equal(turn('LEFT')?.turn, 1);
+  assert.equal(turn('right')?.turn, -1);
+  assert.equal(turn('left')?.goal, 'stay');
+  assert.equal(turn('spin'), null);
+});

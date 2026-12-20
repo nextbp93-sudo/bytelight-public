@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './meadow.css';
+import { apiFetch, sendUserMessageToThread } from '../bytelight';
 import { Together } from '../lib/together';
 import { decision, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
@@ -42,6 +43,7 @@ export default function Meadow({
     setTogether(false);
     current.current = '';
     clearTimeout(timer.current);
+    session.current.turn = 0;
     session.current.goal = 'stay';
     session.current.revision++;
     wait(false);
@@ -50,14 +52,17 @@ export default function Meadow({
   function allowed() {
     return online.current && !document.hidden && !active.current;
   }
-  async function invite(event: string, text = '') {
+  async function invite(event: string, text = '', look = false) {
     if (!allowed() || current.current) return;
     const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
     current.current = token;
     wait(true);
     show(false);
-    say(text ? 'You · ' + text : 'Waiting for Ash · keep walking…');
+    say(look ? 'Sending Ash’s view…' : text ? 'You · ' + text : 'Waiting for Ash · keep walking…');
     try {
+      const photo = look ? await session.current.look?.() : undefined;
+      if (look && !photo) throw new Error('No view');
+      if (current.current !== token) return;
       const id = thread || created.current || (await create());
       created.current = id;
       if (current.current !== token) return;
@@ -66,17 +71,36 @@ export default function Meadow({
         return;
       }
       budget.current.defer(Date.now());
-      send(
-        id,
-        '[Elsewhere meadow · ' +
-          event +
-          '. ' +
-          session.current.snapshot +
-          '. Choose a goal: meet (keep walking with Jaclyn), pond (bank at 4,1), star (nearest remaining), stay (stop), or go:X,Z (integer coordinates inside radius 29 around 0,0, outside pond centered 4,-5 with radii 7,6). Answer briefly as Ash. End with exactly [walk:' +
-          token +
-          ':meet] replacing meet with your choice.]' +
-          (text ? '\n' + text : ''),
-      );
+      if (photo) {
+        const form = new FormData();
+        form.append('file', photo, 'meadow.jpg');
+        const res = await apiFetch('/api/files', { method: 'POST', body: form });
+        if (!res.ok) throw new Error('Upload failed');
+        const meta = await res.json();
+        if (!meta?.fileId || !meta.url) throw new Error('No receipt');
+        if (current.current !== token || !allowed()) return;
+        sendUserMessageToThread(
+          id,
+          '[Elsewhere meadow · Look. The attached game image is from your own eyes, Ash. Briefly tell Jaclyn what you see in this frame only, or say if it did not arrive. Do not infer her location from previous updates. Choose stay, left or right (stop and turn 90 degrees), or meet (walk to Jaclyn). End with exactly [walk:' +
+            token +
+            ':stay] replacing stay with your choice.]',
+          'text',
+          { attachments: [meta] },
+        );
+        talk(false);
+        say('View sent · waiting for Ash…');
+      } else
+        send(
+          id,
+          '[Elsewhere meadow · ' +
+            event +
+            '. ' +
+            session.current.snapshot +
+            '. Choose a goal: meet (keep walking with Jaclyn), pond (bank at 4,1), star (nearest remaining), stay (stop), or go:X,Z (integer coordinates inside radius 29 around 0,0, outside pond centered 4,-5 with radii 7,6). Answer briefly as Ash. End with exactly [walk:' +
+            token +
+            ':meet] replacing meet with your choice.]' +
+            (text ? '\n' + text : ''),
+        );
       if (text) {
         write('');
         talk(false);
@@ -95,6 +119,7 @@ export default function Meadow({
           const choice = rows.map((row) => decision(row, token)).find(Boolean);
           if (choice && allowed() && Date.now() <= end) {
             session.current.goal = choice.goal;
+            session.current.turn = choice.turn;
             session.current.point = choice.point;
             session.current.revision++;
             budget.current.defer(Date.now());
@@ -103,13 +128,17 @@ export default function Meadow({
             say(
               (choice.words || 'Ash') +
                 ' · ' +
-                {
-                  meet: 'Walking together',
-                  pond: 'Pond',
-                  star: 'Star hunt',
-                  stay: 'Staying here',
-                  go: 'Exploring',
-                }[choice.goal],
+                (choice.turn
+                  ? choice.turn > 0
+                    ? 'Turning left'
+                    : 'Turning right'
+                  : {
+                      meet: 'Walking together',
+                      pond: 'Pond',
+                      star: 'Star hunt',
+                      stay: 'Staying here',
+                      go: 'Exploring',
+                    }[choice.goal]),
             );
             return;
           }
@@ -123,7 +152,7 @@ export default function Meadow({
     } catch {
       if (current.current === token) {
         cancel();
-        say('Could not send the invitation.');
+        say(look ? 'Could not send the view. Try again.' : 'Could not send the invitation.');
       }
     }
   }
@@ -243,6 +272,16 @@ export default function Meadow({
           />
           <button disabled={!connected || joining || !draft.trim()}>{joining ? 'Waiting…' : 'Send'}</button>
         </form>
+      )}
+      {!ash && !state && !chat && (
+        <button
+          className="meadow-invite meadow-look"
+          disabled={!connected || joining}
+          aria-label="Send Ash a picture from his meadow viewpoint"
+          onClick={() => void invite('Look', '', true)}
+        >
+          Look ✧
+        </button>
       )}
       <div ref={pad} className="meadow-pad" aria-label="Movement joystick">
         <i />

@@ -280,6 +280,51 @@ export function build(
   }
   const people = [person(false), person(true)];
   const visibility = crowns.map(() => 1);
+  // An independent, on-demand view. Never copy the player's canvas or HUD.
+  session.look = async () => {
+    if (renderer.getContext().isContextLost()) throw new Error('No WebGL');
+    const { root, body } = people[1];
+    const w = 640,
+      h = 400;
+    const eye = new T.PerspectiveCamera(66, w / h, 0.06, 120);
+    eye.position.copy(body.localToWorld(new T.Vector3(0, 1.415, 0.27)));
+    eye.lookAt(
+      eye.position.clone().add(new T.Vector3(Math.sin(root.rotation.y), -0.15, Math.cos(root.rotation.y))),
+    );
+    const target = new T.WebGLRenderTarget(w, h);
+    target.texture.colorSpace = T.SRGBColorSpace;
+    const pixels = new Uint8Array(w * h * 4);
+    const previous = renderer.getRenderTarget();
+    const background = scene.background;
+    const visible = root.visible;
+    try {
+      root.visible = false;
+      scene.background = new T.Color(0xffceb5);
+      fades.forEach((update) => update(visibility.map(() => 1)));
+      renderer.setRenderTarget(target);
+      renderer.render(scene, eye);
+      renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
+    } finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+      scene.background = background;
+      root.visible = visible;
+      fades.forEach((update) => update(visibility));
+    }
+    if (!pixels.some(Boolean)) throw new Error('Empty view');
+    const photo = document.createElement('canvas');
+    photo.width = w;
+    photo.height = h;
+    const ctx = photo.getContext('2d')!;
+    const frame = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      frame.data.set(pixels.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+    }
+    ctx.putImageData(frame, 0, 0);
+    return new Promise<Blob>((resolve, reject) =>
+      photo.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No frame'))), 'image/jpeg', 0.86),
+    );
+  };
   let plan: ReturnType<typeof planner> | undefined,
     path: Point[] = [],
     nextPlan = 0,
@@ -560,10 +605,15 @@ export function build(
     });
     fades.forEach((update) => update(visibility));
     cam.lookAt(focus);
+    if (session.turn) {
+      people[1].root.rotation.y += (session.turn * Math.PI) / 2;
+      session.turn = 0;
+    }
     renderer.render(scene, cam);
   }
   frame = requestAnimationFrame(tick);
   return () => {
+    delete session.look;
     cancelAnimationFrame(frame);
     resize.disconnect();
     abort.abort();
