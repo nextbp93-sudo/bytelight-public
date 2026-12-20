@@ -1,0 +1,424 @@
+import * as T from 'three';
+import { height, shore, walk, stride, blocked, pond, type Obstacle } from '../lib/meadow';
+
+export function build(
+  canvas: HTMLCanvasElement,
+  pad: HTMLDivElement,
+  active: { current: boolean },
+  count: (n: number) => void,
+  moved: () => void,
+) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
+  canvas.style.background = 'linear-gradient(#719ac7,#ecabc0 34%,#ffdaa9 53%,#cfa1b2)';
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(53, 1, 0.08, 120);
+  scene.fog = new T.FogExp2(0xf6c6b5, 0.027);
+  scene.add(new T.HemisphereLight(0xfff2e4, 0xe2b6bf, 1.7));
+  const sun = new T.DirectionalLight(0xffdfa0, 2.05);
+  sun.position.set(-6, 9, -6);
+  scene.add(sun);
+  const ball = new T.DodecahedronGeometry(1, 0),
+    cone = new T.ConeGeometry(1, 1, 8),
+    pole = new T.CylinderGeometry(1, 1, 1, 8);
+  const mats = new Map<number, T.MeshLambertMaterial>();
+  function shape(
+    parent: T.Object3D,
+    geo: T.BufferGeometry,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h = w,
+    d = w,
+  ) {
+    if (!mats.has(c)) mats.set(c, new T.MeshLambertMaterial({ color: c, flatShading: true }));
+    const m = new T.Mesh(geo, mats.get(c)!);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    parent.add(m);
+    return m;
+  }
+  let seed = 97;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const ground = new T.PlaneGeometry(110, 110, 112, 112).rotateX(-Math.PI / 2);
+  const pos = ground.attributes.position,
+    colors: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      y = height(x, z);
+    pos.setY(i, y);
+    const path = Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.86 && shore(x, z) > 1.05;
+    const color = new T.Color(shore(x, z) < 1.14 ? 0xd6b980 : path ? 0xd4ad73 : 0x79a864);
+    if (!path && shore(x, z) > 1.14)
+      color.lerp(new T.Color(0xb1bd69), 0.48 + 0.36 * Math.sin(x * 0.32 + z * 0.4) + rand() * 0.13);
+    colors.push(color.r, color.g, color.b);
+  }
+  ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  ground.computeVertexNormals();
+  scene.add(new T.Mesh(ground, new T.MeshLambertMaterial({ vertexColors: true })));
+  const water = shape(scene, pole, 0x4fa6b3, pond.x, -0.04, pond.z, 6.6, 0.1, 5.3);
+  const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>();
+  const dummy = new T.Object3D();
+  function scatter(
+    g: T.BufferGeometry,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    dummy.position.set(x, y, z);
+    dummy.scale.set(w, h, d);
+    dummy.rotation.y = rand() * 6.28;
+    dummy.updateMatrix();
+    if (!batches.has(g)) batches.set(g, []);
+    batches.get(g)!.push({ matrix: dummy.matrix.clone(), color: new T.Color(c) });
+  }
+  const obstacles: Obstacle[] = [];
+  const blade = new T.ConeGeometry(1, 1, 3, 1, true);
+  const bud = new T.OctahedronGeometry();
+  const stars = [
+    [-1.1, 3],
+    [11, -6],
+    [-9, -13],
+  ].map(([x, z]) => {
+    const gem = new T.Group();
+    scene.add(gem);
+    gem.position.set(x, height(x, z) + 1, z);
+    const mat = new T.MeshBasicMaterial({ color: 0xfff1a0 });
+    for (const a of [0, Math.PI / 2]) {
+      const ray = new T.Mesh(new T.OctahedronGeometry(), mat);
+      ray.scale.set(0.13, a ? 0.35 : 0.55, 0.13);
+      ray.rotation.z = a;
+      gem.add(ray);
+    }
+    return gem;
+  });
+  for (let i = 0; i < 56; i++) {
+    const a = i * 2.4,
+      r = 39 + rand() * 15,
+      h = 8 + rand() * 16;
+    scatter(cone, 0x736387, r * Math.sin(a), h / 2 - 2, r * Math.cos(a), 9, h, 10);
+  }
+  for (let i = 0; i < 206; i++) {
+    const x = rand() * 78 - 39,
+      z = rand() * 78 - 39,
+      y = height(x, z);
+    if (
+      shore(x, z) < 1.35 ||
+      Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 2 ||
+      (Math.abs(x) < 5 && z > 0 && z < 16) ||
+      stars.some((s) => Math.hypot(x - s.position.x, z - s.position.z) < 2) ||
+      (blocked(x, z, obstacles) && Math.hypot(x, z) < 29)
+    )
+      continue;
+    const s = 0.65 + rand() * 0.84;
+    obstacles.push({ x, z, r: 0.36 + s * 0.25 });
+    scatter(pole, 0x6e443c, x, y + 1.42 * s, z, 0.2 * s, 3.4 * s, 0.2 * s);
+    if (i % 4) {
+      for (let j = 0; j < 3; j++)
+        scatter(
+          cone,
+          [0x235353, 0x31635a, 0x49805c][j],
+          x,
+          y + (2.6 + j * 0.92) * s,
+          z,
+          (1.52 - j * 0.27) * s,
+          2.9 * s,
+          (1.52 - j * 0.27) * s,
+        );
+    } else {
+      for (let j = 0; j < 5; j++)
+        scatter(
+          ball,
+          [0xb44e68, 0xe98088, 0xf6a0aa, 0xfaafb0, 0xffc0ae][j],
+          x + Math.cos(j * 3) * s,
+          y + (3 + j * 0.3) * s,
+          z + Math.sin(j * 3) * s,
+          1.55 * s,
+          1.26 * s,
+          1.55 * s,
+        );
+    }
+  }
+  for (let i = 0; i < 2350; i++) {
+    const x = rand() * 60 - 30,
+      z = rand() * 60 - 30,
+      y = height(x, z);
+    if (shore(x, z) < 1.1 || Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.95) continue;
+    const h = 0.09 + rand() * 0.25;
+    scatter(blade, i % 2 ? 0x729444 : 0x618d5c, x, y + h * 0.31, z, 0.065, h * 1.55, 0.065);
+    if (i % 3 === 0)
+      scatter(bud, [0xfffbe1, 0xffcc49, 0xd591dc, 0xfff8d9][i % 4], x, y + h, z, 0.094, 0.065, 0.094);
+  }
+  for (const [geo, batch] of batches) {
+    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ flatShading: true }), batch.length);
+    batch.forEach(({ matrix, color }, i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color);
+    });
+    scene.add(mesh);
+  }
+  const rings = Array.from({ length: 5 }, (_, i) => {
+    const m = new T.Mesh(
+      new T.RingGeometry(0.96, 1, 32),
+      new T.MeshBasicMaterial({ color: 0xfff2bd, transparent: true }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(4 + Math.sin(i * 4) * 3, 0.034, -5 + Math.cos(i * 4) * 2);
+    scene.add(m);
+    return m;
+  });
+  function person(ash: boolean) {
+    const root = new T.Group(),
+      body = new T.Group();
+    root.add(body);
+    scene.add(root);
+    const coat = ash ? 0x265064 : 0x813c76,
+      hair = ash ? 0x271f30 : 0x803630,
+      skin = ash ? 0xc47d50 : 0xf4b18b;
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(0.46, 16),
+      new T.MeshBasicMaterial({ color: 0x251b2a, transparent: true, opacity: 0.24 }),
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.04;
+    root.add(shadow);
+    const limbs = [-1, 1].map((sign) => {
+      const leg = new T.Group(),
+        arm = new T.Group();
+      body.add(leg, arm);
+      leg.position.set(sign * 0.117, 0.62, 0);
+      arm.position.set(sign * 0.265, 1.09, 0);
+      const knee = new T.Group();
+      knee.position.y = -0.27;
+      leg.add(knee);
+      shape(leg, pole, 0x352638, 0, -0.14, 0, 0.093, 0.29);
+      shape(knee, pole, 0x523232, 0, -0.13, 0, 0.098, 0.27);
+      shape(knee, ball, 0x3a2634, 0, -0.26, 0.04, 0.109, 0.089, 0.16);
+      shape(arm, pole, coat, 0, -0.215, 0, 0.089, 0.46);
+      shape(arm, ball, skin, 0, -0.47, 0, 0.084);
+      shape(body, ball, 0x302132, sign * 0.112, 1.415, 0.271, 0.029, 0.04, 0.026);
+      return { leg, knee, arm, sign };
+    });
+    shape(body, pole, coat, 0, 0.88, 0, 0.25, 0.56, 0.19);
+    shape(body, new T.CylinderGeometry(0.22, ash ? 0.29 : 0.39, 0.44, 10), coat, 0, 0.62, 0, 1, 1, 0.83);
+    shape(body, pole, 0xd99953, 0, 0.81, 0, 0.26, 0.058, 0.2);
+    shape(body, ball, skin, 0, 1.426, 0, 0.317, 0.345, 0.31);
+    shape(body, ball, hair, 0, 1.61, -0.05, 0.37, 0.28, 0.36);
+    shape(body, ball, hair, 0, ash ? 1.47 : 1.32, -0.19, 0.33, ash ? 0.29 : 0.53, 0.23);
+    for (let j = 0; j < 7; j++)
+      shape(
+        body,
+        ball,
+        hair,
+        Math.cos(j) * 0.248,
+        1.635 + Math.sin(j * 4) * 0.05,
+        Math.sin(j) * 0.24,
+        0.128,
+        0.15,
+        0.129,
+      );
+    shape(body, ball, ash ? 0xc55d39 : 0xebac5b, 0, 1.17, 0, 0.305, 0.103, 0.25);
+    root.position.set(ash ? 1.18 : 0, 0, ash ? 6.4 : 8);
+    root.rotation.y = Math.PI;
+    return { root, body, limbs, phase: 0 };
+  }
+  const people = [person(false), person(true)];
+  let yaw = 0,
+    pitch = 0.205,
+    joyX = 0,
+    joyZ = 0,
+    stick = -1,
+    look = -1,
+    lastX = 0,
+    lastY = 0,
+    found = 0;
+  const abort = new AbortController(),
+    opts = { signal: abort.signal },
+    keys = new Set<string>();
+  const knob = pad.firstElementChild as HTMLElement;
+  function steer(e: PointerEvent) {
+    if (e.pointerId !== stick) return;
+    const rect = pad.getBoundingClientRect(),
+      dx = e.clientX - rect.left - rect.width / 2,
+      dz = e.clientY - rect.top - rect.height / 2;
+    const length = Math.max(37, Math.hypot(dx, dz));
+    joyX = dx / length;
+    joyZ = dz / length;
+    knob.style.transform = 'translate(' + joyX * 37 + 'px,' + joyZ * 37 + 'px)';
+  }
+  function stop() {
+    stick = -1;
+    joyX = joyZ = 0;
+    knob.style.transform = '';
+  }
+  pad.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (stick < 0) {
+        stick = e.pointerId;
+        pad.setPointerCapture(stick);
+        steer(e);
+      }
+    },
+    opts,
+  );
+  pad.addEventListener('pointermove', steer, opts);
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    pad.addEventListener(
+      event,
+      (e) => {
+        if (e.pointerId === stick) stop();
+      },
+      opts,
+    );
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (look < 0) {
+        look = e.pointerId;
+        canvas.setPointerCapture(look);
+        lastX = e.clientX;
+        lastY = e.clientY;
+      }
+    },
+    opts,
+  );
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (look !== e.pointerId) return;
+      yaw -= (e.clientX - lastX) * 0.008;
+      pitch = T.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.005, 0.08, 1.05);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    },
+    opts,
+  );
+  canvas.addEventListener(
+    'lostpointercapture',
+    () => {
+      look = -1;
+    },
+    opts,
+  );
+  window.addEventListener('keydown', (e) => keys.add(e.code), opts);
+  window.addEventListener('keyup', (e) => keys.delete(e.code), opts);
+  function reset() {
+    stop();
+    keys.clear();
+    look = -1;
+  }
+  window.addEventListener('blur', reset, opts);
+  document.addEventListener('visibilitychange', reset, opts);
+  const resize = new ResizeObserver(() => {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  });
+  resize.observe(canvas);
+  let frame = 0,
+    previous = 0,
+    started = false;
+  const focus = new T.Vector3(0, height(0, 8) + 1, 8);
+  function tick(ms: number) {
+    frame = requestAnimationFrame(tick);
+    if (document.hidden || ms - previous < 31) return;
+    const dt = Math.min(0.05, (ms - previous) / 1000),
+      t = ms * 0.001;
+    previous = ms;
+    const idx = Number(active.current),
+      p = people[idx].root.position,
+      other = people[1 - idx].root.position;
+    const key = (code: string) => Number(keys.has(code));
+    yaw += dt * 2 * (key('ArrowLeft') - key('ArrowRight'));
+    const [dx, dz] = stride(
+      joyX + key('KeyD') - key('KeyA'),
+      joyZ + key('KeyS') - key('KeyW') + key('ArrowDown') - key('ArrowUp'),
+      yaw,
+      dt,
+    );
+    const x = p.x,
+      z = p.z;
+    walk(p, dx, dz, [...obstacles, { x: other.x, z: other.z, r: 0.69 }]);
+    const distance = Math.hypot(p.x - x, p.z - z);
+    if (distance > 0.001) {
+      if (!started) {
+        started = true;
+        moved();
+      }
+      const root = people[idx].root,
+        delta = Math.atan2(p.x - x, p.z - z) - root.rotation.y;
+      root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 15);
+    }
+    people.forEach(({ root, body, limbs }, i) => {
+      root.position.y = height(root.position.x, root.position.z);
+      const pace = i === idx ? Math.min(1, distance / (dt * 4)) : 0;
+      people[i].phase += dt * (6 + pace * 7);
+      const swing = Math.sin(people[i].phase) * pace;
+      body.position.y = Math.abs(swing) * 0.06 + Math.sin(t * 2 + i) * 0.01;
+      limbs.forEach(({ leg, knee, arm, sign }) => {
+        leg.rotation.x = sign * swing * 0.66;
+        knee.rotation.x = Math.max(0, sign * swing) * 0.7;
+        arm.rotation.x = -sign * swing * 0.69;
+      });
+    });
+    stars.forEach((star, i) => {
+      if (!star.visible) return;
+      const a = star.position;
+      star.rotation.y = t * 1.65;
+      star.position.y = height(a.x, a.z) + 1 + Math.sin(i + t * 3) * 0.14;
+      if (Math.hypot(p.x - a.x, p.z - a.z) < 1.18) {
+        star.visible = false;
+        count(++found);
+      }
+    });
+    water.position.y = -0.04 + Math.sin(t) * 0.008;
+    rings.forEach((m, i) => {
+      const f = (i * 0.21 + t * 0.29) % 1;
+      m.scale.setScalar(0.1 + f);
+      m.material.opacity = (1 - f) * 0.54;
+    });
+    focus.lerp(new T.Vector3(p.x, p.y + 1.07, p.z), 1 - Math.exp(-dt * 11));
+    const rayX = Math.sin(yaw) * Math.cos(pitch),
+      rayZ = Math.cos(yaw) * Math.cos(pitch);
+    let arm = cam.aspect < 1 ? 6.5 : 4.4;
+    for (let n = 0.55; n < arm; n += 0.28) {
+      const x = focus.x + rayX * n,
+        z = focus.z + rayZ * n;
+      if (
+        height(x, z) + 0.23 > focus.y + n * Math.sin(pitch) ||
+        obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r * 0.7)
+      ) {
+        arm = Math.max(1.5, n - 0.4);
+        break;
+      }
+    }
+    cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(pitch) * arm, focus.z + rayZ * arm);
+    cam.lookAt(focus);
+    renderer.render(scene, cam);
+  }
+  frame = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(frame);
+    resize.disconnect();
+    abort.abort();
+    scene.traverse((object) => {
+      if (object instanceof T.Mesh) {
+        object.geometry.dispose();
+        object.material.dispose();
+        if (object instanceof T.InstancedMesh) object.dispose();
+      }
+    });
+    renderer.dispose();
+  };
+}

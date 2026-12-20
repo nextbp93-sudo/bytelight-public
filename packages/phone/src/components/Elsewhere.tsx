@@ -5,6 +5,7 @@ import {apiFetch} from '../bytelight/api';
 import type {Message} from '../bytelight/protocol';
 import {act,embrace,places,prompt,readTurn,start,type Room,type Place} from '../lib/elsewhere';
 import './elsewhere.css';
+import Meadow from './Meadow';
 
 const key='elsewhere.parlor.v1';
 const spots:Record<Place,[number,number,string]>={
@@ -40,6 +41,7 @@ type Props=Pick<React.ComponentProps<typeof AppShell>,'themeConfig'|'onClose'|'t
  thread?:string;connected:boolean;create:()=>Promise<string>;send:(id:string,text:string)=>void;
 };
 export function Elsewhere({thread,connected,create,send,...shell}:Props){
+ const [outside,open]=useState(false);
  const [r,set]=useState<Room>(()=>{
   try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Object.hasOwn(places,v.you)&&Object.hasOwn(places,v.ash))return {...start,...v}}catch{}
   return start;
@@ -65,7 +67,7 @@ export function Elsewhere({thread,connected,create,send,...shell}:Props){
   return ()=>{closed=true;if(url)URL.revokeObjectURL(url)};
  },[attempt]);
  useEffect(()=>{
-  if(!id)return;
+  if(!id||outside)return;
   let closed=false,timer:number;
   async function read(){
    try{
@@ -80,7 +82,7 @@ export function Elsewhere({thread,connected,create,send,...shell}:Props){
    finally{if(!closed)timer=window.setTimeout(read,3500)}
   }
   read();return ()=>{closed=true;clearTimeout(timer)};
- },[id]);
+ },[id,outside]);
  useEffect(()=>{if(r.sequence)tell('')},[r.sequence]);
  async function speak(text:string,state:Room,clear=false){
   if(lock.current||!connected||!text.trim())return;
@@ -101,7 +103,8 @@ export function Elsewhere({thread,connected,create,send,...shell}:Props){
   const next:Room=!yes?{...r,together:false,offer:null}:r.offer==='ash'?embrace(r):{...r,offer:'you'};
   set(next);void speak(!yes?'I step back.':next.together?'I accept your hug.':'I open my arms for a hug.',next);
  }
- return <AppShell {...shell} title="Elsewhere" icon={House} hideNowPlaying bodyClassName="p-0">
+ if(outside)return <Meadow back={()=>open(false)}/>;
+ return <AppShell {...shell} headerRight={<button className="ew-door" onClick={()=>open(true)}>Meadow ↗</button>} title="Elsewhere" icon={House} hideNowPlaying bodyClassName="p-0">
  <section className="ew">
  <div className="ew-room">
  {error?<button onClick={()=>{fail(false);retry(n=>n+1)}}>Room didn’t load · retry</button>:!photo?'Opening the door…':<>
