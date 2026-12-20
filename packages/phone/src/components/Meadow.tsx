@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './meadow.css';
+import { Together } from '../lib/together';
 import { decision, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
 
@@ -18,13 +19,27 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
-  const session = useRef<WalkSession>({ goal: 'stay', snapshot: '', revision: 0 });
+  const budget = useRef(new Together());
+  const session = useRef<WalkSession>({
+    goal: 'stay',
+    snapshot: '',
+    revision: 0,
+    notice: (event) => budget.current.notice(event),
+  });
   const current = useRef(''),
     created = useRef(''),
     timer = useRef<number>(0);
   const [joining, wait] = useState(false),
     [note, say] = useState('');
+  const [together, setTogether] = useState(false),
+    [left, remain] = useState(0);
+  const [draft, write] = useState(''),
+    [chat, talk] = useState(false);
+  const online = useRef(connected);
+  online.current = connected;
   function cancel() {
+    budget.current.stop();
+    setTogether(false);
     current.current = '';
     clearTimeout(timer.current);
     session.current.goal = 'stay';
@@ -32,43 +47,69 @@ export default function Meadow({
     wait(false);
     say('');
   }
-  async function invite() {
-    if (!connected || current.current || active.current) return;
-    const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(36)).join('-');
+  function allowed() {
+    return online.current && !document.hidden && !active.current;
+  }
+  async function invite(event: string, text = '') {
+    if (!allowed() || current.current) return;
+    const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
     current.current = token;
     wait(true);
     show(false);
-    say('Waiting for Ash · keep walking…');
+    say(text ? 'You · ' + text : 'Waiting for Ash · keep walking…');
     try {
       const id = thread || created.current || (await create());
       created.current = id;
       if (current.current !== token) return;
+      if (!allowed()) {
+        cancel();
+        return;
+      }
+      budget.current.defer(Date.now());
       send(
         id,
-        '[Elsewhere meadow · one shared game move. ' +
+        '[Elsewhere meadow · ' +
+          event +
+          '. ' +
           session.current.snapshot +
-          '. Pond bank (4,1). Choose one goal: meet (walk alongside Jaclyn), pond (go to the bank), star (collect nearest remaining star), stay (stay put). Reply briefly as Ash, ending with exactly [walk:' +
+          '. Choose a goal: meet (keep walking with Jaclyn), pond (bank at 4,1), star (nearest remaining), stay (stop), or go:X,Z (integer coordinates inside radius 29 around 0,0, outside pond centered 4,-5 with radii 7,6). Answer briefly as Ash. End with exactly [walk:' +
           token +
-          ':meet] replacing meet with your choice.]',
+          ':meet] replacing meet with your choice.]' +
+          (text ? '\n' + text : ''),
       );
+      if (text) {
+        write('');
+        talk(false);
+      }
       const end = Date.now() + 90000;
       async function receive() {
         if (current.current !== token) return;
+        if (!allowed() || Date.now() > end) {
+          cancel();
+          say('Walk paused. Tap Together to try again.');
+          return;
+        }
         try {
           const rows = await read(id);
           if (current.current !== token) return;
           const choice = rows.map((row) => decision(row, token)).find(Boolean);
-          if (choice) {
+          if (choice && allowed() && Date.now() <= end) {
             session.current.goal = choice.goal;
+            session.current.point = choice.point;
             session.current.revision++;
+            budget.current.defer(Date.now());
             wait(false);
             current.current = '';
             say(
               (choice.words || 'Ash') +
                 ' · ' +
-                { meet: 'Walking together', pond: 'Pond', star: 'Star hunt', stay: 'Staying here' }[
-                  choice.goal
-                ],
+                {
+                  meet: 'Walking together',
+                  pond: 'Pond',
+                  star: 'Star hunt',
+                  stay: 'Staying here',
+                  go: 'Exploring',
+                }[choice.goal],
             );
             return;
           }
@@ -76,11 +117,6 @@ export default function Meadow({
           /* retry until deadline */
         }
         if (current.current !== token) return;
-        if (Date.now() > end) {
-          cancel();
-          say('No move arrived. Try again.');
-          return;
-        }
         timer.current = window.setTimeout(receive, 3500);
       }
       timer.current = window.setTimeout(receive, 1800);
@@ -91,6 +127,44 @@ export default function Meadow({
       }
     }
   }
+  function pulse() {
+    if (!allowed() || current.current || !session.current.snapshot || chat) return;
+    const reason = budget.current.next(Date.now());
+    remain(budget.current.left);
+    if (reason) void invite('Automatic game update, not a message from Jaclyn: ' + reason);
+  }
+  function toggle() {
+    if (together) {
+      cancel();
+      return;
+    }
+    if (!allowed() || current.current) return;
+    budget.current.start(Date.now());
+    remain(6);
+    setTogether(true);
+    show(false);
+    pulse();
+  }
+  useEffect(() => {
+    if (!together) return;
+    const interval = window.setInterval(() => {
+      if (Date.now() >= budget.current.until && !current.current) {
+        cancel();
+        say('Together session ended.');
+        return;
+      }
+      pulse();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [together, chat, thread, connected]);
+  useEffect(() => {
+    if (!connected) cancel();
+    function pause() {
+      if (document.hidden) cancel();
+    }
+    document.addEventListener('visibilitychange', pause);
+    return () => document.removeEventListener('visibilitychange', pause);
+  }, [connected]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<HTMLDivElement>(null);
   const [state, set] = useState('Opening the garden gate…');
@@ -102,6 +176,7 @@ export default function Meadow({
     let closed = false,
       dispose: (() => void) | undefined;
     const fail = () => {
+      if (!closed) cancel();
       if (!closed) set('The meadow needs WebGL 2. Try reopening it, or return to the sitting room.');
     };
     const el = canvas.current!;
@@ -115,6 +190,7 @@ export default function Meadow({
       .catch(fail);
     return () => {
       closed = true;
+      budget.current.stop();
       current.current = '';
       clearTimeout(timer.current);
       el.removeEventListener('webglcontextlost', fail);
@@ -126,6 +202,7 @@ export default function Meadow({
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
       <div className="meadow-top">
         <button onClick={back}>‹ Sitting room</button>
+        {!ash && !state && <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>}
         <span>✦ {stars} / 3</span>
       </div>
       {state ? (
@@ -138,19 +215,34 @@ export default function Meadow({
         <p>
           Drag the circle to walk. Push farther to run.
           <br />
-          Swipe the view to look around.
+          Swipe to look. Together: up to 6 automatic turns in 10 minutes.
         </p>
       ) : stars === 3 ? (
         <p>✦ All three stars found</p>
       ) : null}
       {!ash && !state && (
-        <button
-          className="meadow-invite"
-          disabled={!connected && !joining}
-          onClick={joining ? cancel : invite}
-        >
-          {joining ? 'Cancel wait' : 'Walk together ✦'}
+        <button className="meadow-invite" disabled={!together && (!connected || joining)} onClick={toggle}>
+          {together ? 'Stop · ' + left + ' left' : 'Together ✦'}
         </button>
+      )}
+      {!ash && chat && !state && (
+        <form
+          className="meadow-talk"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (draft.trim() && !current.current) void invite('Jaclyn speaks', draft.trim());
+          }}
+        >
+          <input
+            autoFocus
+            aria-label="Talk to Ash"
+            value={draft}
+            placeholder="Say something…"
+            maxLength={600}
+            onChange={(e) => write(e.target.value)}
+          />
+          <button disabled={!connected || joining || !draft.trim()}>{joining ? 'Waiting…' : 'Send'}</button>
+        </form>
       )}
       <div ref={pad} className="meadow-pad" aria-label="Movement joystick">
         <i />
@@ -159,6 +251,7 @@ export default function Meadow({
         className="meadow-swap"
         onClick={() => {
           cancel();
+          talk(false);
           active.current = !active.current;
           switchTo(active.current);
         }}

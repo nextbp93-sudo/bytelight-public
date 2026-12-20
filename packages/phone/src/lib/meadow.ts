@@ -34,13 +34,27 @@ export function occludes(player: Point, eye: Point, tree: Obstacle) {
   const k = Math.min(1, t);
   return Math.hypot(player.x + k * dx - tree.x, player.z + k * dz - tree.z) < tree.r + 0.34;
 }
-export type Goal = 'meet' | 'pond' | 'star' | 'stay';
-export type WalkSession = { goal: Goal; snapshot: string; revision: number };
+export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
+export type WalkSession = {
+  goal: Goal;
+  snapshot: string;
+  revision: number;
+  point?: Point;
+  notice?: (event: string) => void;
+};
 export function decision(row: { role: string; content: string; deleted_at?: string | null }, id: string) {
   if (row.role !== 'companion' || row.deleted_at) return null;
-  const match = /\[walk:([a-z0-9-]+):(meet|pond|star|stay)\]\s*$/i.exec(row.content);
+  const match = /\[walk:([a-z0-9-]+):(meet|pond|star|stay|go:(-?\d{1,2}),\s*(-?\d{1,2}))\]\s*$/i.exec(
+    row.content,
+  );
   if (!match || match[1] !== id) return null;
-  return { goal: match[2].toLowerCase() as Goal, words: row.content.slice(0, match.index).trim() };
+  const point = match[3] !== undefined ? { x: Number(match[3]), z: Number(match[4]) } : undefined;
+  if (point && blocked(point.x, point.z, [])) return null;
+  return {
+    point,
+    goal: point ? ('go' as const) : (match[2].toLowerCase() as Goal),
+    words: row.content.slice(0, match.index).trim(),
+  };
 }
 
 // A half-unit grid with four-way movement. Build the static map once per visit.

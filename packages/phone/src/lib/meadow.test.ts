@@ -40,3 +40,36 @@ test('only the matching companion reply can move Ash', () => {
   assert.equal(decision({ ...row, role: 'user' }, 'abc'), null);
   assert.equal(decision({ ...row, deleted_at: 'x' }, 'abc'), null);
 });
+
+import { Together } from './together';
+test('one invitation, bounded reactions, no polling turns for idle play', () => {
+  const walk = new Together();
+  walk.notice('found');
+  assert.equal(walk.next(0), null);
+  walk.start(0);
+  assert.match(walk.next(0)!, /began/);
+  assert.equal(walk.next(30000), null);
+  for (let i = 1; i <= 5; i++) {
+    walk.notice('arrival');
+    walk.notice('arrival');
+    walk.notice('found');
+    assert.equal(walk.next(i * 30000 - 1), null);
+    assert.equal(walk.next(i * 30000), 'arrival; found');
+  }
+  walk.notice('found');
+  assert.equal(walk.next(180000), null);
+  assert.equal(walk.left, 0);
+  walk.start(0);
+  walk.next(0);
+  walk.notice('found');
+  assert.equal(walk.next(600001), null);
+  walk.start(0);
+  walk.stop();
+  assert.equal(walk.next(1), null);
+});
+test('coordinate choices limited to the meadow', () => {
+  const row = (s: string) => ({ role: 'companion', content: 'Over here! [walk:abc:' + s + ']' });
+  assert.deepEqual(decision(row('go:-10,12'), 'abc')?.point, { x: -10, z: 12 });
+  assert.equal(decision(row('go:25,25'), 'abc'), null);
+  assert.equal(decision(row('go:4,-5'), 'abc'), null);
+});

@@ -363,7 +363,13 @@ export function build(
     },
     opts,
   );
-  window.addEventListener('keydown', (e) => keys.add(e.code), opts);
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!(e.target instanceof HTMLInputElement)) keys.add(e.code);
+    },
+    opts,
+  );
   window.addEventListener('keyup', (e) => keys.delete(e.code), opts);
   function reset() {
     stop();
@@ -385,6 +391,10 @@ export function build(
     previous = 0,
     started = false;
   const focus = new T.Vector3(0, height(0, 8) + 1, 8);
+  let close = false,
+    bank = false,
+    lastSnapshot = -Infinity;
+  let lastPlace = { x: 0, z: 8 };
   function tick(ms: number) {
     frame = requestAnimationFrame(tick);
     if (document.hidden || ms - previous < 31) return;
@@ -427,13 +437,15 @@ export function build(
     if (!idx && session.goal !== 'stay') {
       const goal = session.goal;
       const dest =
-        goal === 'meet'
-          ? p
-          : goal === 'pond'
-            ? { x: 4, z: 1 }
-            : targetStar?.visible
-              ? targetStar.position
-              : null;
+        goal === 'go'
+          ? session.point
+          : goal === 'meet'
+            ? p
+            : goal === 'pond'
+              ? { x: 4, z: 1 }
+              : targetStar?.visible
+                ? targetStar.position
+                : null;
       if (dest && Math.hypot(dest.x - other.x, dest.z - other.z) > (goal === 'meet' ? 1.35 : 0.49)) {
         if (ms >= nextPlan) {
           plan ??= planner(obstacles);
@@ -457,18 +469,12 @@ export function build(
             root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 14);
           }
         }
-      } else if (goal !== 'meet') session.goal = 'stay';
-      else nextPlan = 0;
+      } else if (goal !== 'meet') {
+        if (goal === 'pond' || goal === 'go')
+          session.notice?.(goal === 'pond' ? 'Ash reached the pond' : 'Ash reached the chosen spot');
+        session.goal = 'stay';
+      } else nextPlan = 0;
     }
-    session.snapshot =
-      people
-        .map(
-          ({ root: { position: v } }, i) =>
-            (i ? 'Ash' : 'Jaclyn') + ' (' + v.x.toFixed(1) + ', ' + v.z.toFixed(1) + ')',
-        )
-        .join('; ') +
-      '; stars left: ' +
-      (3 - found);
     people.forEach(({ root, body, limbs }, i) => {
       root.position.y = height(root.position.x, root.position.z);
       const pace = Math.min(1, (i === idx ? distance : travel) / (dt * 4));
@@ -490,10 +496,45 @@ export function build(
         Math.hypot(p.x - a.x, p.z - a.z) < 1.18 ||
         (session.goal === 'star' && star === targetStar && Math.hypot(other.x - a.x, other.z - a.z) < 1.18)
       ) {
+        session.notice?.(
+          (Math.hypot(p.x - a.x, p.z - a.z) < 1.18 ? (idx ? 'Ash' : 'Jaclyn') : 'Ash') +
+            ' collected star ' +
+            (i + 1),
+        );
         star.visible = false;
         count(++found);
       }
     });
+    if (ms - lastSnapshot > 200) {
+      lastSnapshot = ms;
+      const [jack, ash] = people.map((w) => w.root.position);
+      const distance = Math.hypot(jack.x - ash.x, jack.z - ash.z);
+      if (!close && distance < 1.45) session.notice?.('We came within reach');
+      if (distance < 1.45) close = true;
+      if (distance > 3.5) close = false;
+      const d = shore(jack.x, jack.z);
+      if (!bank && d < 1.32) session.notice?.('Jaclyn reached the pond');
+      if (d < 1.32) bank = true;
+      if (d > 1.9) bank = false;
+      if (Math.hypot(jack.x - lastPlace.x, jack.z - lastPlace.z) > 10) {
+        lastPlace = { x: jack.x, z: jack.z };
+        session.notice?.('Jaclyn explored further');
+      }
+      const at = (v: Point) => '(' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ')';
+      session.snapshot =
+        'Jaclyn ' +
+        at(jack) +
+        '; Ash ' +
+        at(ash) +
+        '; current goal ' +
+        session.goal +
+        (session.goal === 'go' && session.point ? at(session.point) : '') +
+        '; remaining stars: ' +
+        (stars
+          .filter((s) => s.visible)
+          .map((s) => at(s.position))
+          .join(' ') || 'none');
+    }
     water.position.y = -0.04 + Math.sin(t) * 0.008;
     rings.forEach((m, i) => {
       const f = (i * 0.21 + t * 0.29) % 1;

@@ -107,3 +107,45 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+.meadow-talk {
+  position: absolute;
+  left: 5%;
+  width: 90%;
+  top: calc(var(--sat, 0px) + 68px);
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  background: #291931f7;
+  border-radius: 28px;
+  border: 1px solid #ffe0a885;
+  z-index: 3;
+  touch-action: auto;
+}
+.meadow-talk input {
+  flex: 1;
+  min-width: 0;
+  font:
+    16px Georgia,
+    serif;
+  color: #fff1cb;
+  padding: 0 10px;
+  background: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.meadow-talk input::placeholder {
+  color: #dccabd;
+}
+.meadow-talk button:disabled {
+  opacity: 0.55;
+}
+.meadow:has(.meadow-talk) p {
+  top: calc(var(--sat, 0px) + 130px);
+}
+@media (max-width: 350px) {
+  .meadow-top button,
+  .meadow-top span {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
