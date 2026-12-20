@@ -99,6 +99,9 @@ const SPICY_WORDS = [
   'beg', 'velvet', 'kneel', 'mine', 'thigh', 'permission', 'bite', 'silk', 'again',
   'locked', 'mouth', 'command', 'slowly', 'watch', 'undress', 'darling', 'mercy',
   'breathless', 'obey', 'tease', 'closer', 'please', 'wicked', 'surrender',
+  'fuck', 'cock', 'cunt', 'come', 'pussy', 'wet', 'hard', 'throat', 'ass', 'slut',
+  'filthy', 'spread', 'fill me', 'fuck me', 'use me', 'make me come', 'good girl',
+  'don’t stop', 'deeper', 'rougher', 'inside', 'taste', 'ruin me',
 ];
 
 type Key = keyof BlackBoxPrompt;

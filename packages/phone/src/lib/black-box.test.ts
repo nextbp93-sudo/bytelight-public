@@ -18,6 +18,7 @@ test('spice is an explicit, per-production choice that travels with the playbill
   assert.match(component, /Spice off/);
   assert.match(component, /Spice on/);
   assert.match(component, /consenting adults/);
+  assert.match(component, /'fuck'.*'cock'.*'cunt'.*'come'/s);
   assert.match(component, /spice,/);
   assert.match(app, /blackBox: prompt/);
   assert.match(component, /cards\.spice/);
