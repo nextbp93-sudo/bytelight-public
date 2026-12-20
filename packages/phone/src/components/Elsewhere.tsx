@@ -38,9 +38,9 @@ function Figure({ash,r}:{ash:boolean;r:Room}){
  </svg></div>
 }
 type Props=Pick<React.ComponentProps<typeof AppShell>,'themeConfig'|'onClose'|'themeMode'> & {
- thread?:string;connected:boolean;create:()=>Promise<string>;send:(id:string,text:string)=>void;
+ meadowThread?:string;createMeadow:()=>Promise<string>;thread?:string;connected:boolean;create:()=>Promise<string>;send:(id:string,text:string)=>void;
 };
-export function Elsewhere({thread,connected,create,send,...shell}:Props){
+export function Elsewhere({meadowThread,createMeadow,thread,connected,create,send,...shell}:Props){
  const [outside,open]=useState(false);
  const [r,set]=useState<Room>(()=>{
   try{const v=JSON.parse(localStorage.getItem(key)||'null');if(v&&Object.hasOwn(places,v.you)&&Object.hasOwn(places,v.ash))return {...start,...v}}catch{}
@@ -103,7 +103,12 @@ export function Elsewhere({thread,connected,create,send,...shell}:Props){
   const next:Room=!yes?{...r,together:false,offer:null}:r.offer==='ash'?embrace(r):{...r,offer:'you'};
   set(next);void speak(!yes?'I step back.':next.together?'I accept your hug.':'I open my arms for a hug.',next);
  }
- if(outside)return <Meadow back={()=>open(false)}/>;
+ if(outside)return <Meadow back={()=>open(false)} connected={connected} thread={meadowThread}
+  create={createMeadow} send={send} read={async id=>{
+   const result=await apiFetch('/api/threads/'+encodeURIComponent(id)+'/messages?limit=12',{cache:'no-store'});
+   if(!result.ok)throw Error();
+   return (await result.json()).messages;
+  }}/>;
  return <AppShell {...shell} headerRight={<button className="ew-door" onClick={()=>open(true)}>Meadow ↗</button>} title="Elsewhere" icon={House} hideNowPlaying bodyClassName="p-0">
  <section className="ew">
  <div className="ew-room">

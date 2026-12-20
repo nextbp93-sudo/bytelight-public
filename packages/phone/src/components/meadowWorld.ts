@@ -1,5 +1,17 @@
 import * as T from 'three';
-import { height, shore, walk, stride, blocked, pond, type Obstacle } from '../lib/meadow';
+import {
+  height,
+  shore,
+  walk,
+  stride,
+  blocked,
+  pond,
+  occludes,
+  planner,
+  type Point,
+  type WalkSession,
+  type Obstacle,
+} from '../lib/meadow';
 
 export function build(
   canvas: HTMLCanvasElement,
@@ -7,6 +19,7 @@ export function build(
   active: { current: boolean },
   count: (n: number) => void,
   moved: () => void,
+  session: WalkSession,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
@@ -60,7 +73,10 @@ export function build(
   ground.computeVertexNormals();
   scene.add(new T.Mesh(ground, new T.MeshLambertMaterial({ vertexColors: true })));
   const water = shape(scene, pole, 0x4fa6b3, pond.x, -0.04, pond.z, 6.6, 0.1, 5.3);
-  const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color }[]>();
+  const crowns: Obstacle[] = [];
+  let tree = -1;
+  const fades: Array<(values: number[]) => void> = [];
+  const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: T.Color; tree: number }[]>();
   const dummy = new T.Object3D();
   function scatter(
     g: T.BufferGeometry,
@@ -77,7 +93,7 @@ export function build(
     dummy.rotation.y = rand() * 6.28;
     dummy.updateMatrix();
     if (!batches.has(g)) batches.set(g, []);
-    batches.get(g)!.push({ matrix: dummy.matrix.clone(), color: new T.Color(c) });
+    batches.get(g)!.push({ tree, matrix: dummy.matrix.clone(), color: new T.Color(c) });
   }
   const obstacles: Obstacle[] = [];
   const blade = new T.ConeGeometry(1, 1, 3, 1, true);
@@ -118,6 +134,7 @@ export function build(
     )
       continue;
     const s = 0.65 + rand() * 0.84;
+    tree = crowns.push({ x, z, r: s * (i % 4 ? 1.52 : 2.55) }) - 1;
     obstacles.push({ x, z, r: 0.36 + s * 0.25 });
     scatter(pole, 0x6e443c, x, y + 1.42 * s, z, 0.2 * s, 3.4 * s, 0.2 * s);
     if (i % 4) {
@@ -146,6 +163,7 @@ export function build(
         );
     }
   }
+  tree = -1;
   for (let i = 0; i < 2350; i++) {
     const x = rand() * 60 - 30,
       z = rand() * 60 - 30,
@@ -158,6 +176,37 @@ export function build(
   }
   for (const [geo, batch] of batches) {
     const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ flatShading: true }), batch.length);
+    // Dither individual trees without making the whole forest transparent or splitting draw calls.
+    if (batch.some((b) => b.tree >= 0)) {
+      const fade = new T.InstancedBufferAttribute(new Float32Array(batch.length).fill(1), 1);
+      geo.setAttribute('treeFade', fade);
+      mesh.material.onBeforeCompile = (shader) => {
+        shader.vertexShader =
+          'attribute float treeFade; varying float visibleTree;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvisibleTree=treeFade;',
+          );
+        shader.fragmentShader =
+          'varying float visibleTree;\n' +
+          shader.fragmentShader.replace(
+            '#include <clipping_planes_fragment>',
+            `#include <clipping_planes_fragment>
+          if(visibleTree<0.999 && fract(dot(floor(gl_FragCoord.xy),vec2(0.75488,0.56984)))>=visibleTree)discard;`,
+          );
+      };
+      fades.push((values) => {
+        let changed = false;
+        for (let i = 0; i < batch.length; i++) {
+          const n = batch[i].tree;
+          if (n >= 0 && Math.abs(fade.getX(i) - values[n]) > 0.001) {
+            fade.setX(i, values[n]);
+            changed = true;
+          }
+        }
+        if (changed) fade.needsUpdate = true;
+      });
+    }
     batch.forEach(({ matrix, color }, i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, color);
@@ -230,6 +279,12 @@ export function build(
     return { root, body, limbs, phase: 0 };
   }
   const people = [person(false), person(true)];
+  const visibility = crowns.map(() => 1);
+  let plan: ReturnType<typeof planner> | undefined,
+    path: Point[] = [],
+    nextPlan = 0,
+    revision = -1;
+  let targetStar: (typeof stars)[number] | undefined;
   let yaw = 0,
     pitch = 0.205,
     joyX = 0,
@@ -360,9 +415,63 @@ export function build(
         delta = Math.atan2(p.x - x, p.z - z) - root.rotation.y;
       root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 15);
     }
+    let travel = 0;
+    if (revision !== session.revision) {
+      revision = session.revision;
+      path = [];
+      nextPlan = 0;
+      const range = (star: (typeof stars)[number]) =>
+        Math.hypot(star.position.x - other.x, star.position.z - other.z);
+      targetStar = stars.filter((s) => s.visible).sort((a, b) => range(a) - range(b))[0];
+    }
+    if (!idx && session.goal !== 'stay') {
+      const goal = session.goal;
+      const dest =
+        goal === 'meet'
+          ? p
+          : goal === 'pond'
+            ? { x: 4, z: 1 }
+            : targetStar?.visible
+              ? targetStar.position
+              : null;
+      if (dest && Math.hypot(dest.x - other.x, dest.z - other.z) > (goal === 'meet' ? 1.35 : 0.49)) {
+        if (ms >= nextPlan) {
+          plan ??= planner(obstacles);
+          path = plan(other, dest);
+          nextPlan = ms + (goal === 'meet' ? 650 : 2400);
+        }
+        const step = path[0];
+        if (step) {
+          const a = step.x - other.x,
+            b = step.z - other.z,
+            length = Math.hypot(a, b);
+          const x = other.x,
+            z = other.z,
+            k = Math.min(1, (dt * 4.3) / Math.max(0.001, length));
+          walk(other, a * k, b * k, [...obstacles, { x: p.x, z: p.z, r: 0.71 }]);
+          travel = Math.hypot(other.x - x, other.z - z);
+          if (length <= dt * 4.3) path.shift();
+          if (travel > 0.001) {
+            const root = people[1].root,
+              angle = Math.atan2(other.x - x, other.z - z) - root.rotation.y;
+            root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, dt * 14);
+          }
+        }
+      } else if (goal !== 'meet') session.goal = 'stay';
+      else nextPlan = 0;
+    }
+    session.snapshot =
+      people
+        .map(
+          ({ root: { position: v } }, i) =>
+            (i ? 'Ash' : 'Jaclyn') + ' (' + v.x.toFixed(1) + ', ' + v.z.toFixed(1) + ')',
+        )
+        .join('; ') +
+      '; stars left: ' +
+      (3 - found);
     people.forEach(({ root, body, limbs }, i) => {
       root.position.y = height(root.position.x, root.position.z);
-      const pace = i === idx ? Math.min(1, distance / (dt * 4)) : 0;
+      const pace = Math.min(1, (i === idx ? distance : travel) / (dt * 4));
       people[i].phase += dt * (6 + pace * 7);
       const swing = Math.sin(people[i].phase) * pace;
       body.position.y = Math.abs(swing) * 0.06 + Math.sin(t * 2 + i) * 0.01;
@@ -377,7 +486,10 @@ export function build(
       const a = star.position;
       star.rotation.y = t * 1.65;
       star.position.y = height(a.x, a.z) + 1 + Math.sin(i + t * 3) * 0.14;
-      if (Math.hypot(p.x - a.x, p.z - a.z) < 1.18) {
+      if (
+        Math.hypot(p.x - a.x, p.z - a.z) < 1.18 ||
+        (session.goal === 'star' && star === targetStar && Math.hypot(other.x - a.x, other.z - a.z) < 1.18)
+      ) {
         star.visible = false;
         count(++found);
       }
@@ -395,15 +507,17 @@ export function build(
     for (let n = 0.55; n < arm; n += 0.28) {
       const x = focus.x + rayX * n,
         z = focus.z + rayZ * n;
-      if (
-        height(x, z) + 0.23 > focus.y + n * Math.sin(pitch) ||
-        obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r * 0.7)
-      ) {
+      if (height(x, z) + 0.23 > focus.y + n * Math.sin(pitch)) {
         arm = Math.max(1.5, n - 0.4);
         break;
       }
     }
     cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(pitch) * arm, focus.z + rayZ * arm);
+    crowns.forEach((tree, i) => {
+      const hidden = occludes(p, cam.position, tree) || occludes(focus, cam.position, tree);
+      visibility[i] = hidden ? Math.max(0, visibility[i] - dt * 12) : Math.min(1, visibility[i] + dt * 4);
+    });
+    fades.forEach((update) => update(visibility));
     cam.lookAt(focus);
     renderer.render(scene, cam);
   }

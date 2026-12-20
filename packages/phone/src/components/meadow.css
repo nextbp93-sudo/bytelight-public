@@ -92,3 +92,18 @@
   border: 2px solid #fff4da;
   pointer-events: none;
 }
+.meadow-invite {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 80px);
+  right: 18px;
+  font-size: 15px;
+}
+.meadow-invite:disabled {
+  opacity: 0.55;
+}
+.meadow p.meadow-note {
+  pointer-events: auto;
+  max-height: 18%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

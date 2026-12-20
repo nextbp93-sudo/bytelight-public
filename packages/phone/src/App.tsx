@@ -2378,6 +2378,8 @@ export default function App() {
         )}
         {osState === 'elsewhere' && (
           <Elsewhere key="elsewhere" onClose={closeApp} themeConfig={activeTheme} themeMode={theme.mode}
+            meadowThread={ksThreads.find(t=>t.name==='Elsewhere · Meadow')?.id}
+            createMeadow={()=>createThreadWithId('Elsewhere · Meadow')}
             thread={ksThreads.find(t => t.name === 'Elsewhere')?.id}
             connected={ksConnection === 'connected'}
             create={() => createThreadWithId('Elsewhere')}
