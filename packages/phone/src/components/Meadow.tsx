@@ -3,7 +3,7 @@ import './meadow.css';
 import { link } from '../lib/meadowLink';
 import { apiFetch, sendUserMessageToThread } from '../bytelight';
 import { Together } from '../lib/together';
-import { decision, type WalkSession } from '../lib/meadow';
+import { decision, nextSweep, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
 
 export default function Meadow({
@@ -23,6 +23,7 @@ export default function Meadow({
 }) {
   const [round, stage] = useState<'off' | 'hide' | 'seek' | 'judge'>('off');
   const [menu, actions] = useState(false);
+  const sweep = useRef(0);
   const score = useRef([0, 0]);
   const [bearing, guide] = useState('');
   const unlink = useRef<(() => boolean) | null>(null);
@@ -76,8 +77,9 @@ export default function Meadow({
     show(false);
     session.current.seeking = true;
     events.current.length = 0;
+    sweep.current = 0;
     stage('hide');
-    say('Go hide! I can’t look until you tap Ready. You judge my guess.');
+    say('Go hide! Ready starts up to 3 searches. You judge my guess.');
   }
   function judge(found: boolean) {
     score.current[found ? 1 : 0]++;
@@ -108,7 +110,15 @@ export default function Meadow({
     current.current = token;
     wait(true);
     show(false);
-    say(look ? 'Sending Ash’s view…' : text ? 'You · ' + text : 'Waiting for Ash · keep walking…');
+    say(
+      seeking
+        ? 'Searching · ' + ((sweep.current % 3) + 1) + '/3'
+        : look
+          ? 'Sending Ash’s view…'
+          : text
+            ? 'You · ' + text
+            : 'Waiting for Ash · keep walking…',
+    );
     try {
       const photo = look ? await session.current.look?.() : undefined;
       if (look && !photo) throw new Error('No view');
@@ -139,9 +149,11 @@ export default function Meadow({
           seeking
             ? '[Elsewhere hide-and-seek. Jaclyn is hidden. Use bytelight MCP elsewhere with token ' +
                 token +
-                '. Ten actions total: look through your eyes, left/right to turn, step, stay, speak. No tracking, hints, past positions or other tools. Describe exactly where you see the purple coat relative to visible scenery, or admit you missed her. End with [walk:' +
+                '. Search pass ' +
+                ((sweep.current % 3) + 1) +
+                '/3. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; patrol continues automatically between passes. End with [walk:' +
                 token +
-                ':stay] which ends your search.]'
+                ':stay] which ends this pass.]'
             : '[Elsewhere Together. Automatic game event: ' +
                 event +
                 '. Use the bytelight MCP elsewhere tool with token ' +
@@ -203,6 +215,31 @@ export default function Meadow({
               session.current.goal = 'stay';
               session.current.turn = 0;
               session.current.revision++;
+              const dest = nextSweep(++sweep.current, choice.words);
+              choice.words = choice.words.replace(/\[spotted\]/gi, '').trim();
+              if (dest) {
+                session.current.point = dest;
+                session.current.goal = 'go';
+                say(choice.words || 'Trying another spot…');
+                const deadline = Date.now() + 18000;
+                function patrol() {
+                  if (current.current !== token || !session.current.seeking) return;
+                  if (!allowed()) {
+                    cancel();
+                    return;
+                  }
+                  if (session.current.goal === 'go' && Date.now() < deadline) {
+                    timer.current = window.setTimeout(patrol, 250);
+                    return;
+                  }
+                  session.current.goal = 'stay';
+                  session.current.revision++;
+                  current.current = '';
+                  void invite('Seek', '', false, true);
+                }
+                timer.current = window.setTimeout(patrol, 500);
+                return;
+              }
               stage('judge');
             } else if (!moved) {
               session.current.goal = choice.goal;
@@ -376,6 +413,15 @@ export default function Meadow({
           )}
           {round === 'judge' && (
             <>
+              <button
+                onClick={() => {
+                  sweep.current = Math.ceil(sweep.current / 3) * 3;
+                  stage('seek');
+                  void invite('Seek', '', false, true);
+                }}
+              >
+                Keep looking
+              </button>
               <button onClick={() => judge(true)}>Found me</button>
               <button onClick={() => judge(false)}>Missed me</button>
             </>

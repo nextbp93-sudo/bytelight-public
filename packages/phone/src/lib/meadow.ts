@@ -118,3 +118,17 @@ export function planner(objects: Obstacle[]) {
     return path.reverse();
   };
 }
+
+// Fixed patrol, independent of the hider. Every third turn needs another tap.
+const patrol = [
+  { x: -3, z: -20 },
+  { x: 13, z: -6 },
+  { x: 19, z: 18 },
+  { x: -18, z: 14 },
+  { x: -23, z: -12 },
+  { x: 9, z: -26 },
+];
+export function nextSweep(turn: number, words: string) {
+  if (turn % 3 === 0 || /\[spotted\]/i.test(words)) return;
+  return patrol[(turn - 1 - Math.floor(turn / 3)) % patrol.length];
+}

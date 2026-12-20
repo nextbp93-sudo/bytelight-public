@@ -92,3 +92,12 @@ test('cottage door is walkable and the new outer hills are reachable', () => {
   assert(!blocked(36, 0, []));
   assert.equal(planner([])({ x: -3, z: 7 }, { x: -3, z: -21 }).at(-1)?.z, -21);
 });
+
+import { nextSweep } from './meadow';
+test('seeker changes areas on misses, pauses after three turns and stops for a sighting', () => {
+  assert.deepEqual(nextSweep(1, 'Still searching'), { x: -3, z: -20 });
+  assert.deepEqual(nextSweep(2, 'No luck'), { x: 13, z: -6 });
+  assert.equal(nextSweep(3, 'No luck'), undefined);
+  assert.equal(nextSweep(1, 'Beside the pine [spotted]'), undefined);
+  assert.notDeepEqual(nextSweep(4, ''), nextSweep(1, ''));
+});

@@ -405,15 +405,17 @@ export function build(
       z: root.position.z + 3 * Math.cos(root.rotation.y),
     };
   };
-  session.look = async () => {
+  function view(offset: number, wide: boolean) {
     if (renderer.getContext().isContextLost()) throw new Error('No WebGL');
     const { root, body } = people[1];
-    const w = 640,
-      h = 400;
-    const eye = new T.PerspectiveCamera(66, w / h, 0.06, 120);
+    const w = wide ? 416 : 640,
+      h = wide ? 260 : 400;
+    const eye = new T.PerspectiveCamera(wide ? 72 : 66, w / h, 0.06, 120);
     eye.position.copy(body.localToWorld(new T.Vector3(0, 1.415, 0.27)));
     eye.lookAt(
-      eye.position.clone().add(new T.Vector3(Math.sin(root.rotation.y), -0.15, Math.cos(root.rotation.y))),
+      eye.position
+        .clone()
+        .add(new T.Vector3(Math.sin(root.rotation.y + offset), -0.15, Math.cos(root.rotation.y + offset))),
     );
     const target = new T.WebGLRenderTarget(w, h);
     target.texture.colorSpace = T.SRGBColorSpace;
@@ -445,8 +447,29 @@ export function build(
       frame.data.set(pixels.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
     }
     ctx.putImageData(frame, 0, 0);
+    return photo;
+  }
+  session.look = async () => {
+    const wide = !!session.seeking;
+    const front = view(0, wide);
+    const photo = wide ? document.createElement('canvas') : front;
+    if (wide) {
+      photo.width = front.width * 2;
+      photo.height = front.height * 2;
+      const ctx = photo.getContext('2d')!;
+      for (let i = 0; i < 4; i++)
+        ctx.drawImage(
+          i ? view((-i * Math.PI) / 2, true) : front,
+          (i % 2) * front.width,
+          Math.floor(i / 2) * front.height,
+        );
+    }
     return new Promise<Blob>((resolve, reject) =>
-      photo.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No frame'))), 'image/jpeg', 0.86),
+      photo.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('No frame'))),
+        'image/jpeg',
+        wide ? 0.73 : 0.86,
+      ),
     );
   };
   let plan: ReturnType<typeof planner> | undefined,
