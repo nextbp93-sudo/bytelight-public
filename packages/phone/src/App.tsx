@@ -41,7 +41,7 @@ import { ModelPill } from './components/ModelPill';
 import { CanvasApp } from './components/CanvasApp';
 import { XRayApp } from './components/XRayApp';
 import { GamesApp } from './components/GamesApp';
-import { Elsewhere } from './components/Elsewhere';
+import Meadow from './components/Meadow';
 import { BlackBoxApp, blackBoxOpeningMessage, type BlackBoxPrompt } from './components/BlackBoxApp';
 import { CompanionsApp } from './components/CompanionsApp';
 import { WeatherApp } from './components/WeatherApp';
@@ -2377,12 +2377,15 @@ export default function App() {
           />
         )}
         {osState === 'elsewhere' && (
-          <Elsewhere key="elsewhere" onClose={closeApp} themeConfig={activeTheme} themeMode={theme.mode}
-            meadowThread={ksThreads.find(t=>t.name==='Elsewhere · Meadow')?.id}
-            createMeadow={()=>createThreadWithId('Elsewhere · Meadow')}
-            thread={ksThreads.find(t => t.name === 'Elsewhere')?.id}
+          <Meadow key="elsewhere" back={closeApp}
+            thread={ksThreads.find(t=>t.name==='Elsewhere · Meadow')?.id}
+            create={()=>createThreadWithId('Elsewhere · Meadow')}
             connected={ksConnection === 'connected'}
-            create={() => createThreadWithId('Elsewhere')}
+            read={async id=>{
+              const result=await apiFetch('/api/threads/'+encodeURIComponent(id)+'/messages?limit=12',{cache:'no-store'});
+              if(!result.ok)throw Error();
+              return (await result.json()).messages;
+            }}
             send={(id, text) => sendUserMessageToThread(id, text)} />
         )}
         {osState === 'blackbox' && (

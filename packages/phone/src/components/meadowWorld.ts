@@ -281,6 +281,13 @@ export function build(
   const people = [person(false), person(true)];
   const visibility = crowns.map(() => 1);
   // An independent, on-demand view. Never copy the player's canvas or HUD.
+  session.ahead = () => {
+    const root = people[1].root;
+    return {
+      x: root.position.x + 3 * Math.sin(root.rotation.y),
+      z: root.position.z + 3 * Math.cos(root.rotation.y),
+    };
+  };
   session.look = async () => {
     if (renderer.getContext().isContextLost()) throw new Error('No WebGL');
     const { root, body } = people[1];
@@ -613,6 +620,7 @@ export function build(
   }
   frame = requestAnimationFrame(tick);
   return () => {
+    delete session.ahead;
     delete session.look;
     cancelAnimationFrame(frame);
     resize.disconnect();

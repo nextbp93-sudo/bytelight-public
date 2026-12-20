@@ -38,6 +38,8 @@ export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type WalkSession = {
   goal: Goal;
   snapshot: string;
+  ahead?: () => Point;
+  events?: string[];
   look?: () => Promise<Blob>;
   turn?: number;
   revision: number;

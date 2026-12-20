@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './meadow.css';
+import { link } from '../lib/meadowLink';
 import { apiFetch, sendUserMessageToThread } from '../bytelight';
 import { Together } from '../lib/together';
 import { decision, type WalkSession } from '../lib/meadow';
@@ -20,12 +21,19 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
+  const unlink = useRef<(() => boolean) | null>(null);
+  const events = useRef<string[]>([]);
   const budget = useRef(new Together());
   const session = useRef<WalkSession>({
     goal: 'stay',
     snapshot: '',
     revision: 0,
-    notice: (event) => budget.current.notice(event),
+    events: events.current,
+    notice: (event) => {
+      events.current.push(event);
+      if (events.current.length > 5) events.current.shift();
+      budget.current.notice(event);
+    },
   });
   const current = useRef(''),
     created = useRef(''),
@@ -39,6 +47,8 @@ export default function Meadow({
   const online = useRef(connected);
   online.current = connected;
   function cancel() {
+    unlink.current?.();
+    unlink.current = null;
     budget.current.stop();
     setTogether(false);
     current.current = '';
@@ -52,7 +62,7 @@ export default function Meadow({
   function allowed() {
     return online.current && !document.hidden && !active.current;
   }
-  async function invite(event: string, text = '', look = false) {
+  async function invite(event: string, text = '', look = false, auto = false) {
     if (!allowed() || current.current) return;
     const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
     current.current = token;
@@ -71,7 +81,30 @@ export default function Meadow({
         return;
       }
       budget.current.defer(Date.now());
-      if (photo) {
+      if (auto) {
+        const close = await link(
+          id,
+          token,
+          session.current,
+          () => current.current === token && allowed(),
+          say,
+        );
+        if (current.current !== token || !allowed()) {
+          close();
+          return;
+        }
+        unlink.current = close;
+        send(
+          id,
+          '[Elsewhere Together. Automatic game event: ' +
+            event +
+            '. Use the bytelight MCP elsewhere tool with token ' +
+            token +
+            ' now. Look from your eyes. Find Jaclyn (purple coat) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. End your reply with [walk:' +
+            token +
+            ':stay] which keeps any MCP movement.]',
+        );
+      } else if (photo) {
         const form = new FormData();
         form.append('file', photo, 'meadow.jpg');
         const res = await apiFetch('/api/files', { method: 'POST', body: form });
@@ -118,27 +151,33 @@ export default function Meadow({
           if (current.current !== token) return;
           const choice = rows.map((row) => decision(row, token)).find(Boolean);
           if (choice && allowed() && Date.now() <= end) {
-            session.current.goal = choice.goal;
-            session.current.turn = choice.turn;
-            session.current.point = choice.point;
-            session.current.revision++;
+            const moved = unlink.current?.();
+            unlink.current = null;
+            if (!moved) {
+              session.current.goal = choice.goal;
+              session.current.turn = choice.turn;
+              session.current.point = choice.point;
+              session.current.revision++;
+            }
             budget.current.defer(Date.now());
             wait(false);
             current.current = '';
             say(
-              (choice.words || 'Ash') +
-                ' · ' +
-                (choice.turn
-                  ? choice.turn > 0
-                    ? 'Turning left'
-                    : 'Turning right'
-                  : {
-                      meet: 'Walking together',
-                      pond: 'Pond',
-                      star: 'Star hunt',
-                      stay: 'Staying here',
-                      go: 'Exploring',
-                    }[choice.goal]),
+              moved
+                ? choice.words || 'Ash'
+                : (choice.words || 'Ash') +
+                    ' · ' +
+                    (choice.turn
+                      ? choice.turn > 0
+                        ? 'Turning left'
+                        : 'Turning right'
+                      : {
+                          meet: 'Walking together',
+                          pond: 'Pond',
+                          star: 'Star hunt',
+                          stay: 'Staying here',
+                          go: 'Exploring',
+                        }[choice.goal]),
             );
             return;
           }
@@ -160,7 +199,7 @@ export default function Meadow({
     if (!allowed() || current.current || !session.current.snapshot || chat) return;
     const reason = budget.current.next(Date.now());
     remain(budget.current.left);
-    if (reason) void invite('Automatic game update, not a message from Jaclyn: ' + reason);
+    if (reason) void invite(reason, '', false, true);
   }
   function toggle() {
     if (together) {
@@ -206,7 +245,7 @@ export default function Meadow({
       dispose: (() => void) | undefined;
     const fail = () => {
       if (!closed) cancel();
-      if (!closed) set('The meadow needs WebGL 2. Try reopening it, or return to the sitting room.');
+      if (!closed) set('The meadow needs WebGL 2. Try reopening it, or return to Rooms.');
     };
     const el = canvas.current!;
     el.addEventListener('webglcontextlost', fail);
@@ -219,6 +258,8 @@ export default function Meadow({
       .catch(fail);
     return () => {
       closed = true;
+      unlink.current?.();
+      unlink.current = null;
       budget.current.stop();
       current.current = '';
       clearTimeout(timer.current);
@@ -230,7 +271,7 @@ export default function Meadow({
     <div className="meadow">
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
       <div className="meadow-top">
-        <button onClick={back}>‹ Sitting room</button>
+        <button onClick={back}>‹ Rooms</button>
         {!ash && !state && <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>}
         <span>✦ {stars} / 3</span>
       </div>
@@ -244,7 +285,7 @@ export default function Meadow({
         <p>
           Drag the circle to walk. Push farther to run.
           <br />
-          Swipe to look. Together: up to 6 automatic turns in 10 minutes.
+          Swipe to look. Together lets Ash look and move · up to 6 turns in 10 minutes.
         </p>
       ) : stars === 3 ? (
         <p>✦ All three stars found</p>
