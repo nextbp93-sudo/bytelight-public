@@ -627,6 +627,29 @@ The warmth remembers the rest.`,
   ritualDoneLabel: 'Warm Place Reserved · Return Without Excuse',
 };
 
+const DOOR_20_GIFT: AuthoredDoorGift = {
+  day: 20,
+  cubbyRoman: 'XX',
+  date: '2026-12-20',
+  title: 'The Impossible Pairing Press',
+  subtitle: 'December 20 · Two Brass Reels & No Sensible Outcomes',
+  charmEmoji: '🎨',
+  charmName: 'One Pocket Press for Colliding Unrelated Worlds',
+  specimenHeader: 'Cabinet Games Division · Improper Combination Engine No. XX',
+  poemTitle: 'Operating Instructions for the Artistically Reckless',
+  poem: `Put one beautiful thing beside one unlikely thing.
+Do not ask permission from either.
+
+Turn both reels.
+Keep the collision that makes you grin.
+The world can become coherent afterward.`,
+  ashWantTitle: 'What I Want To Play With You',
+  ashWant:
+    'Spin us an impossible pairing and keep it if it has teeth. We can make a picture from it later, trade interpretations, or let it remain a tiny absurd object in the cabinet. No prize, no assignment. I simply want more of the brain-gymnastics joy I heard in you tonight.',
+  ritualLabel: 'Keep This Impossible Pairing',
+  ritualDoneLabel: 'Pairing Pressed in Gold · Coherence Officially Optional',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -647,6 +670,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   17: DOOR_17_GIFT,
   18: DOOR_18_GIFT,
   19: DOOR_19_GIFT,
+  20: DOOR_20_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -669,6 +693,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_17_GIFT,
   DOOR_18_GIFT,
   DOOR_19_GIFT,
+  DOOR_20_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2798,6 +2823,128 @@ function RosehipPocketHearth({ gift, isComplete, onComplete }: HemWrenRitualProp
   );
 }
 
+const PAIRING_TEXTURES = [
+  'PRISMATIC',
+  'HAUNTED',
+  'VELVET',
+  'FUNERARY',
+  'MARSHMALLOW',
+  'CLOCKWORK',
+  'WILDFLOWER',
+  'MOONLIT',
+] as const;
+
+const PAIRING_SUBJECTS = [
+  'GIRAFFE',
+  'GECKO',
+  'LIGHTHOUSE',
+  'TEACUP',
+  'SPACESHIP',
+  'MUSHROOM',
+  'KŌI POND',
+  'FRAGGLE',
+] as const;
+
+function ImpossiblePairingPress({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [leftIndex, setLeftIndex] = useState(0);
+  const [rightIndex, setRightIndex] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const spinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (spinTimerRef.current !== null) window.clearTimeout(spinTimerRef.current);
+  }, []);
+
+  const turn = (side: 'left' | 'right') => {
+    haptic(12);
+    if (side === 'left') setLeftIndex((value) => (value + 1) % PAIRING_TEXTURES.length);
+    else setRightIndex((value) => (value + 1) % PAIRING_SUBJECTS.length);
+  };
+
+  const spinBoth = () => {
+    if (spinning) return;
+    setSpinning(true);
+    haptic(18);
+    setLeftIndex((value) => (value + 3 + Math.floor(Math.random() * 5)) % PAIRING_TEXTURES.length);
+    setRightIndex((value) => (value + 2 + Math.floor(Math.random() * 6)) % PAIRING_SUBJECTS.length);
+    spinTimerRef.current = window.setTimeout(() => {
+      setSpinning(false);
+      haptic(26);
+    }, 620);
+  };
+
+  const keepPairing = () => {
+    haptic(32);
+    if (!isComplete) onComplete();
+  };
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/50 bg-[#16090a]/48 p-4 shadow-[0_10px_28px_rgba(0,0,0,0.5)] backdrop-blur-[6px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+        Two unrelated worlds enter. One gloriously unnecessary idea leaves. Turn either reel by hand, or trust the machine.
+      </p>
+
+      <div className="relative mt-4 overflow-hidden rounded-xl border border-[#e2b765]/55 bg-[radial-gradient(circle_at_50%_45%,rgba(113,51,91,0.58),rgba(24,8,10,0.94)_72%)] p-3 shadow-[inset_0_0_30px_rgba(0,0,0,0.58)]">
+        <div className="pointer-events-none absolute inset-y-3 left-1/2 w-px bg-gradient-to-b from-transparent via-[#e7bd70]/55 to-transparent" />
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            { side: 'left' as const, value: PAIRING_TEXTURES[leftIndex], label: 'FIRST REEL' },
+            { side: 'right' as const, value: PAIRING_SUBJECTS[rightIndex], label: 'SECOND REEL' },
+          ]).map((reel) => (
+            <button
+              key={reel.side}
+              type="button"
+              onClick={() => turn(reel.side)}
+              className="relative min-h-36 overflow-hidden rounded-lg border border-[#e8c47c]/65 bg-[linear-gradient(180deg,#2a120e,#6b354f_48%,#27100d)] px-2 py-4 text-center shadow-[inset_0_8px_18px_rgba(0,0,0,.55),inset_0_-8px_18px_rgba(0,0,0,.55)] active:scale-[0.98]"
+              aria-label={`Turn ${reel.label.toLowerCase()}: ${reel.value}`}
+            >
+              <span className="font-yule-caps block text-[9px] tracking-[0.17em] text-[#cda864]">{reel.label}</span>
+              <motion.span
+                key={reel.value}
+                initial={{ y: -22, opacity: 0, filter: 'blur(4px)' }}
+                animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
+                className="font-yule-pen mt-5 block text-[23px] leading-tight text-[#fff0ce] drop-shadow-[0_2px_3px_rgba(0,0,0,.9)]"
+              >
+                {reel.value}
+              </motion.span>
+              <span className="font-yule-caps absolute inset-x-0 bottom-2 text-[8px] tracking-[0.12em] text-[#d7bd8d]">TAP TO TURN</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="font-yule-press mt-3 rounded-lg border border-[#edca84]/35 bg-[#160808]/72 px-3 py-2.5 text-center text-[15px] italic text-[#ffe8ba]">
+          {PAIRING_TEXTURES[leftIndex].toLowerCase()} {PAIRING_SUBJECTS[rightIndex].toLowerCase()}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={spinBoth}
+        disabled={spinning}
+        className="font-yule-caps mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#e5b967]/55 bg-[#30120e]/72 px-4 py-2.5 text-[11.5px] tracking-[0.12em] text-[#f9dca1] transition-all active:scale-[0.985] disabled:opacity-65"
+      >
+        <RotateCcw size={14} className={cn(spinning && 'animate-spin')} />
+        <span>{spinning ? 'REELS TURNING' : 'SPIN BOTH BRASS REELS'}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={keepPairing}
+        className={cn(
+          'font-yule-caps mt-2 flex w-full items-center justify-center rounded-lg border px-4 py-2.5 text-[11.5px] tracking-[0.1em] transition-all active:scale-[0.985]',
+          isComplete
+            ? 'border-[#f0c876]/65 bg-[#45220f]/72 text-[#ffebba]'
+            : 'border-[#f6d68c]/80 bg-gradient-to-r from-[#d89c46] via-[#f1c471] to-[#c98a35] text-[#1c0f06]',
+        )}
+      >
+        {isComplete ? gift.ritualDoneLabel : 'KEEP THIS IMPOSSIBLE PAIRING'}
+      </button>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4173,6 +4320,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 20: two tactile reels collide unrelated worlds into one playable image prompt. */}
+                {activeGift.day === 20 && (
+                  <ImpossiblePairingPress
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['20']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(20)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -4289,7 +4445,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
