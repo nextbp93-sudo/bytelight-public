@@ -5,7 +5,7 @@ test('land, shore, and world edge', () => {
   assert.equal(blocked(0, 8, []), false);
   assert.equal(blocked(pond.x, pond.z, []), true);
   assert(height(pond.x, pond.z) < 0);
-  assert(blocked(31, 0, []));
+  assert(blocked(43, 0, []));
 });
 test('camera relative, diagonal speed capped, long frames cannot tunnel', () => {
   const [x, z] = stride(1, -1, 0, 1);
@@ -70,7 +70,7 @@ test('one invitation, bounded reactions, no polling turns for idle play', () => 
 test('coordinate choices limited to the meadow', () => {
   const row = (s: string) => ({ role: 'companion', content: 'Over here! [walk:abc:' + s + ']' });
   assert.deepEqual(decision(row('go:-10,12'), 'abc')?.point, { x: -10, z: 12 });
-  assert.equal(decision(row('go:25,25'), 'abc'), null);
+  assert.equal(decision(row('go:35,35'), 'abc'), null);
   assert.equal(decision(row('go:4,-5'), 'abc'), null);
 });
 test('look turns stop walking and rotate in opposite directions', () => {
@@ -79,4 +79,16 @@ test('look turns stop walking and rotate in opposite directions', () => {
   assert.equal(turn('right')?.turn, -1);
   assert.equal(turn('left')?.goal, 'stay');
   assert.equal(turn('spin'), null);
+});
+
+import { canSeek } from './meadow';
+test('seeker can look and walk but never follow, listen for hints, or use landmarks', () => {
+  for (const a of ['meet', 'listen', 'pond', 'star', 'go', 'unknown']) assert.equal(canSeek(a), false);
+  for (const a of ['left', 'right', 'look', 'step', 'stay', 'speak']) assert(canSeek(a));
+});
+test('cottage door is walkable and the new outer hills are reachable', () => {
+  assert(!blocked(-3, -17, []));
+  assert(blocked(-5, -17, []));
+  assert(!blocked(36, 0, []));
+  assert.equal(planner([])({ x: -3, z: 7 }, { x: -3, z: -21 }).at(-1)?.z, -21);
 });

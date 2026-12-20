@@ -2,6 +2,10 @@ export type Point = { x: number; z: number };
 export type Obstacle = Point & { r: number };
 export const pond = { x: 4, z: -5 };
 export const shore = (x: number, z: number) => Math.hypot((x - pond.x) / 6, (z - pond.z) / 4.7);
+export const radius = 42;
+export const canSeek = (action: string) =>
+  ['look', 'left', 'right', 'step', 'stay', 'speak'].includes(action);
+export const cottageDistance = (x: number, z: number) => Math.max(Math.abs(x + 3) - 5, Math.abs(z + 21) - 4);
 export function height(x: number, z: number) {
   const d = shore(x, z);
   const hills =
@@ -9,11 +13,17 @@ export function height(x: number, z: number) {
     0.55 * Math.sin(0.29 * x + 0.08 * z) +
     0.46 * Math.cos(0.33 * z) +
     0.24 * Math.sin(0.48 * x - 0.18 * z);
+  const blend = Math.min(1, Math.max(0, (cottageDistance(x, z) - 1) / 3));
+  if (blend < 1) return 1.5 + (hills - 1.5) * blend;
   return d < 1 ? (d - 1) * 1.6 : Math.min(1, (d - 1) * 0.9) * hills;
 }
 export function blocked(x: number, z: number, objects: Obstacle[]) {
+  const u = Math.abs(x + 3),
+    v = z + 21;
+  if (u < 5.45 && Math.abs(v) < 4.45 && (u > 4.55 || v < -3.55 || (v > 3.55 && u > 0.95))) return true;
+  if ((u < 1.45 && v < -2.45 && v > -4) || (x < -5.8 && x > -8 && Math.abs(v) < 1.85)) return true;
   return (
-    Math.hypot(x, z) > 30 || shore(x, z) < 1.09 || objects.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)
+    Math.hypot(x, z) > radius || shore(x, z) < 1.09 || objects.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)
   );
 }
 export function stride(x: number, z: number, yaw: number, elapsed: number) {
@@ -38,6 +48,9 @@ export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type WalkSession = {
   goal: Goal;
   snapshot: string;
+  guide?: (s: string) => void;
+  seeking?: boolean;
+  gesture?: (kind: 'hug' | 'kiss') => boolean;
   ahead?: () => Point;
   events?: string[];
   look?: () => Promise<Blob>;
@@ -69,10 +82,10 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
 
 // A half-unit grid with four-way movement. Build the static map once per visit.
 export function planner(objects: Obstacle[]) {
-  const side = 121,
+  const side = radius * 4 + 1,
     size = side * side;
-  const point = (i: number) => ({ x: (i % side) * 0.5 - 30, z: Math.floor(i / side) * 0.5 - 30 });
-  const index = (p: Point) => Math.round((p.z + 30) * 2) * side + Math.round((p.x + 30) * 2);
+  const point = (i: number) => ({ x: (i % side) * 0.5 - radius, z: Math.floor(i / side) * 0.5 - radius });
+  const index = (p: Point) => Math.round((p.z + radius) * 2) * side + Math.round((p.x + radius) * 2);
   const open = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
     const p = point(i);

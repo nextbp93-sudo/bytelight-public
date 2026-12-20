@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {
   height,
+  cottageDistance,
   shore,
   walk,
   stride,
@@ -102,6 +103,9 @@ export function build(
     [-1.1, 3],
     [11, -6],
     [-9, -13],
+    [-31, 13],
+    [29, 20],
+    [13, -34],
   ].map(([x, z]) => {
     const gem = new T.Group();
     scene.add(gem);
@@ -117,15 +121,16 @@ export function build(
   });
   for (let i = 0; i < 56; i++) {
     const a = i * 2.4,
-      r = 39 + rand() * 15,
+      r = 54 + rand() * 15,
       h = 8 + rand() * 16;
     scatter(cone, 0x736387, r * Math.sin(a), h / 2 - 2, r * Math.cos(a), 9, h, 10);
   }
-  for (let i = 0; i < 206; i++) {
-    const x = rand() * 78 - 39,
-      z = rand() * 78 - 39,
+  for (let i = 0; i < 284; i++) {
+    const x = rand() * 94 - 47,
+      z = rand() * 94 - 47,
       y = height(x, z);
     if (
+      cottageDistance(x, z) < 2 ||
       shore(x, z) < 1.35 ||
       Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 2 ||
       (Math.abs(x) < 5 && z > 0 && z < 16) ||
@@ -165,10 +170,11 @@ export function build(
   }
   tree = -1;
   for (let i = 0; i < 2350; i++) {
-    const x = rand() * 60 - 30,
-      z = rand() * 60 - 30,
+    const x = rand() * 86 - 43,
+      z = rand() * 86 - 43,
       y = height(x, z);
-    if (shore(x, z) < 1.1 || Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.95) continue;
+    if (cottageDistance(x, z) < 0.5 || shore(x, z) < 1.1 || Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.95)
+      continue;
     const h = 0.09 + rand() * 0.25;
     scatter(blade, i % 2 ? 0x729444 : 0x618d5c, x, y + h * 0.31, z, 0.065, h * 1.55, 0.065);
     if (i % 3 === 0)
@@ -281,6 +287,117 @@ export function build(
   const people = [person(false), person(true)];
   const visibility = crowns.map(() => 1);
   // An independent, on-demand view. Never copy the player's canvas or HUD.
+  const house = new T.Group(),
+    roof = new T.Group(),
+    front = new T.Group(),
+    backWall = new T.Group();
+  const sides = [new T.Group(), new T.Group()];
+  house.position.set(-3, 1.5, -21);
+  scene.add(house);
+  house.add(front, roof, backWall, ...sides);
+  const box = new T.BoxGeometry();
+  const wood = 0x583038,
+    plaster = 0xe0ac77,
+    gold = 0xffca69;
+  const block = (
+    g: T.Object3D,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) => shape(g, box, c, x, y, z, w, h, d);
+  block(house, 0x90513c, 0, -0.1, 0, 10, 0.24, 8);
+  block(house, 0x6c2547, 0, 0.04, 0, 5, 0.025, 4);
+  block(house, 0xda885b, 0, 0.06, 0, 4.7, 0.02, 3.7);
+  block(house, 0x863658, 0, 0.08, 0, 4.45, 0.01, 3.45);
+  block(backWall, plaster, 0, 1.65, -4, 10, 3.3, 0.24);
+  block(front, wood, 0, 2.96, 4, 10, 0.68, 0.3);
+  for (const sign of [-1, 1]) {
+    const side = sides[sign === 1 ? 1 : 0];
+    block(side, plaster, 5 * sign, 1.65, 0, 0.24, 3.3, 8);
+    block(front, plaster, 3.15 * sign, 1.4, 4, 3.7, 2.8, 0.24);
+    for (const wall of [front, backWall]) {
+      const face = wall === front ? 1 : -1;
+      block(wall, wood, sign * 4.85, 1.65, 4 * face, 0.32, 3.3, 0.38);
+      block(wall, wood, sign * 1.32, 1.4, 4 * face, 0.25, 2.8, 0.38);
+      block(wall, wood, sign * 3, 1.6, 4 * face, 1.8, 1.8, 0.35);
+      for (const a of [-1, 1])
+        for (const b of [-1, 1])
+          block(wall, gold, sign * 3 + a * 0.4, 1.6 + b * 0.4, 4 * face, 0.69, 0.69, 0.4);
+    }
+    block(roof, 0x59253c, 0, 4.43, sign * 2.25, 11, 0.35, 5.4).rotation.x = sign * 0.54;
+    block(house, wood, -3.8, 0.66, sign * 1.38, 1.3, 0.82, 0.24);
+  }
+  const gable = new T.Shape();
+  gable.moveTo(-4, 0);
+  gable.lineTo(4, 0);
+  gable.lineTo(0, 2.48);
+  gable.closePath();
+  const attic = new T.Mesh(
+    new T.ExtrudeGeometry(gable, { depth: 10, bevelEnabled: false }),
+    new T.MeshLambertMaterial({ color: 0x92503c }),
+  );
+  attic.rotation.y = Math.PI / 2;
+  attic.position.set(-5, 3.22, 0);
+  roof.add(attic);
+  block(roof, wood, 0, 5.6, -3.3, 1.15, 3, 1);
+  block(roof, 0xa85f47, 0, 7, -3.3, 1.5, 0.35, 1.3);
+  block(house, 0x58604a, -3.8, 0.36, 0, 1.36, 0.65, 2.7);
+  block(house, 0x344b43, -4.4, 0.85, 0, 0.4, 1.35, 3);
+  block(backWall, 0x704444, 0, 1.25, -3.55, 2.5, 2.5, 1);
+  block(backWall, wood, 0, 2.43, -3.5, 3, 0.22, 1.3);
+  block(backWall, 0x321c2a, 0, 0.79, -3, 1.8, 1.58, 0.15);
+  // A very small fox keeps the fire.
+  shape(backWall, ball, 0xd76632, 0, 2.82, -3.26, 0.34, 0.28, 0.25);
+  shape(backWall, ball, 0xffdfa9, 0, 2.73, -3.08, 0.2, 0.13, 0.14);
+  shape(backWall, ball, wood, 0, 2.76, -2.94, 0.055);
+  for (const sign of [-1, 1]) {
+    shape(backWall, cone, 0xaa432c, sign * 0.21, 3.04, -3.26, 0.13, 0.32, 0.12);
+    shape(backWall, ball, wood, sign * 0.13, 2.85, -3.04, 0.04);
+    shape(backWall, pole, 0xffdea8, sign * 1.09, 2.7, -3.26, 0.1, 0.32, 0.1);
+    shape(backWall, cone, gold, sign * 1.09, 2.94, -3.26, 0.06, 0.19, 0.06);
+    block(backWall, wood, sign * 3, 1.58, -3.76, 0.08, 1.63, 0.08);
+    block(backWall, wood, sign * 3, 0.66, -3.7, 2.1, 0.14, 0.52);
+    for (const y of [1.57, 2.45]) block(backWall, 0x7e3942, sign * 3, y, -3.72, 1.75, 0.065, 0.06);
+    shape(house, ball, sign > 0 ? 0xc47a48 : 0xe7c07b, -4, 0.98, sign * 0.84, 0.24, 0.39, 0.42);
+  }
+  for (const sign of [-1, 1]) {
+    const log = shape(backWall, pole, wood, sign * 0.24, 0.18, -2.67, 0.12, 1.05, 0.12);
+    log.rotation.z = sign * 1.28;
+  }
+  const flames = [-1, 0, 1].map((i) =>
+    shape(backWall, cone, i ? 0xff7733 : 0xffcf60, i * 0.43, 0.57, -2.88, 0.4, 1, 0.3),
+  );
+  const fire = new T.PointLight(0xff9933, 14, 8);
+  fire.position.set(0, 1, -2);
+  house.add(fire);
+  const beacon = new T.Mesh(new T.OctahedronGeometry(0.48), new T.MeshBasicMaterial({ color: 0xffe697 }));
+  beacon.position.set(0, 3, 4.4);
+  front.add(beacon);
+  const heartShape = new T.Shape();
+  heartShape.moveTo(0, -0.23);
+  heartShape.bezierCurveTo(-0.58, 0.12, -0.14, 0.37, 0, 0.16);
+  heartShape.bezierCurveTo(0.14, 0.37, 0.58, 0.12, 0, -0.23);
+  const heart = new T.Mesh(
+    new T.ShapeGeometry(heartShape),
+    new T.MeshBasicMaterial({ color: 0xff6586, side: T.DoubleSide }),
+  );
+  heart.visible = false;
+  scene.add(heart);
+  let touchAt = -10000,
+    kiss = false;
+  session.gesture = (kind) => {
+    const [a, b] = people.map((person) => person.root.position);
+    if (session.seeking || a.distanceTo(b) > 2.4 || blocked((a.x + b.x) / 2, (a.z + b.z) / 2, obstacles))
+      return false;
+    kiss = kind === 'kiss';
+    touchAt = performance.now();
+    session.notice?.(kiss ? 'Jaclyn kissed Ash' : 'Jaclyn hugged Ash');
+    return true;
+  };
   session.ahead = () => {
     const root = people[1].root;
     return {
@@ -539,6 +656,32 @@ export function build(
         arm.rotation.x = -sign * swing * 0.69;
       });
     });
+    const phase = (ms - touchAt) / (kiss ? 1800 : 2800);
+    const embrace =
+      phase >= 0 && phase < 1 && p.distanceTo(other) < 2.6 && !session.seeking
+        ? Math.min(1, phase * 5, (1 - phase) * 5)
+        : 0;
+    if (!embrace && phase > 0) touchAt = -10000;
+    heart.visible = embrace > 0;
+    if (embrace) {
+      heart.position.lerpVectors(p, other, 0.5);
+      heart.position.y += 2.1 + phase * 0.65;
+      heart.scale.setScalar(embrace);
+    }
+    for (const { root, body, limbs } of people) {
+      body.position.z = 0;
+      body.rotation.set(0, 0, 0);
+      if (!embrace) continue;
+      const dest = root.position === p ? other : p;
+      root.rotation.y = Math.atan2(dest.x - root.position.x, dest.z - root.position.z);
+      const gap = Math.hypot(p.x - other.x, p.z - other.z);
+      body.position.z = (gap - 0.69) * 0.5 * embrace;
+      body.rotation.x = (kiss ? 0.055 : 0.02) * embrace;
+      body.rotation.z = (kiss ? 0.06 : 0.135) * embrace;
+      for (const { arm } of limbs) arm.rotation.x = -(kiss ? 0.95 : 1.55) * embrace;
+    }
+    flames.forEach((f, i) => (f.scale.y = 1 + 0.23 * Math.sin(9 * t + i * 7)));
+    beacon.rotation.y = t;
     stars.forEach((star, i) => {
       if (!star.visible) return;
       const a = star.position;
@@ -572,20 +715,13 @@ export function build(
         lastPlace = { x: jack.x, z: jack.z };
         session.notice?.('Jaclyn explored further');
       }
-      const at = (v: Point) => '(' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ')';
-      session.snapshot =
-        'Jaclyn ' +
-        at(jack) +
-        '; Ash ' +
-        at(ash) +
-        '; current goal ' +
-        session.goal +
-        (session.goal === 'go' && session.point ? at(session.point) : '') +
-        '; remaining stars: ' +
-        (stars
-          .filter((s) => s.visible)
-          .map((s) => at(s.position))
-          .join(' ') || 'none');
+      session.snapshot = 'ready';
+      const angle = Math.atan2(p.x + 3, p.z + 17) - yaw;
+      session.guide?.(
+        cottageDistance(p.x, p.z) < 0
+          ? 'Home'
+          : ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8],
+      );
     }
     water.position.y = -0.04 + Math.sin(t) * 0.008;
     rings.forEach((m, i) => {
@@ -616,10 +752,26 @@ export function build(
       people[1].root.rotation.y += (session.turn * Math.PI) / 2;
       session.turn = 0;
     }
+    heart.quaternion.copy(cam.quaternion);
+    // Cut away only for the player's camera. Ash's look always sees solid walls.
+    const near = cottageDistance(p.x, p.z) < 0.6;
+    const wallParts = [roof, front, backWall, ...sides];
+    if (near) {
+      roof.visible = false;
+      front.visible = cam.position.z < -17;
+      backWall.visible = cam.position.z > -25;
+      sides[0].visible = cam.position.x > -8;
+      sides[1].visible = cam.position.x < 2;
+    } else if (cottageDistance(cam.position.x, cam.position.z) < 0.5) {
+      house.visible = false;
+    }
     renderer.render(scene, cam);
+    house.visible = true;
+    wallParts.forEach((part) => (part.visible = true));
   }
   frame = requestAnimationFrame(tick);
   return () => {
+    delete session.gesture;
     delete session.ahead;
     delete session.look;
     cancelAnimationFrame(frame);

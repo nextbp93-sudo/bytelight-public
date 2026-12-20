@@ -1,4 +1,5 @@
 import { apiFetch } from '../bytelight/api';
+import { canSeek } from './meadow';
 import type { WalkSession, Goal } from './meadow';
 
 export async function link(
@@ -40,6 +41,10 @@ export async function link(
         }
         if (reply?.id === cmd.id) continue;
         reply = { id: cmd.id };
+        if (world.seeking && !canSeek(cmd.action)) {
+          reply.text = 'Unavailable during hide-and-seek.';
+          continue;
+        }
         if (cmd.action === 'look') {
           const blob = await world.look?.();
           if (blob)

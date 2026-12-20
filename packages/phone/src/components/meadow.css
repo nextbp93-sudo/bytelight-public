@@ -142,3 +142,39 @@
 .meadow .meadow-look {
   bottom: calc(env(safe-area-inset-bottom) + 134px);
 }
+.meadow-play,
+.meadow-actions,
+.meadow-round {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 162px);
+  left: 22px;
+}
+.meadow-actions,
+.meadow-round {
+  display: flex;
+  gap: 5px;
+  flex-direction: column;
+  z-index: 2;
+}
+.meadow-actions {
+  bottom: calc(env(safe-area-inset-bottom) + 213px);
+}
+.meadow-round {
+  left: auto;
+  right: 18px;
+  bottom: calc(env(safe-area-inset-bottom) + 26px);
+}
+.meadow-top span {
+  font-size: 14px;
+  padding-inline: 10px;
+}
+@media (max-height: 540px) {
+  .meadow-actions {
+    flex-direction: row;
+    bottom: calc(env(safe-area-inset-bottom) + 162px);
+    left: 108px;
+  }
+  .meadow-actions button {
+    padding-inline: 9px;
+  }
+}

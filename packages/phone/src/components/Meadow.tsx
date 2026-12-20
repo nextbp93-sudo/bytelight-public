@@ -21,6 +21,10 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
+  const [round, stage] = useState<'off' | 'hide' | 'seek' | 'judge'>('off');
+  const [menu, actions] = useState(false);
+  const score = useRef([0, 0]);
+  const [bearing, guide] = useState('');
   const unlink = useRef<(() => boolean) | null>(null);
   const events = useRef<string[]>([]);
   const budget = useRef(new Together());
@@ -28,6 +32,7 @@ export default function Meadow({
     goal: 'stay',
     snapshot: '',
     revision: 0,
+    guide,
     events: events.current,
     notice: (event) => {
       events.current.push(event);
@@ -47,6 +52,9 @@ export default function Meadow({
   const online = useRef(connected);
   online.current = connected;
   function cancel() {
+    session.current.seeking = false;
+    stage('off');
+    actions(false);
     unlink.current?.();
     unlink.current = null;
     budget.current.stop();
@@ -62,8 +70,40 @@ export default function Meadow({
   function allowed() {
     return online.current && !document.hidden && !active.current;
   }
+  function hide() {
+    cancel();
+    talk(false);
+    show(false);
+    session.current.seeking = true;
+    events.current.length = 0;
+    stage('hide');
+    say('Go hide! I can’t look until you tap Ready. You judge my guess.');
+  }
+  function judge(found: boolean) {
+    score.current[found ? 1 : 0]++;
+    cancel();
+    say(
+      (found ? 'Found again. Ding!' : 'You got away!') +
+        ' · Jaclyn ' +
+        score.current[0] +
+        ' : ' +
+        score.current[1] +
+        ' Ash',
+    );
+  }
+  function touch(kind: 'hug' | 'kiss') {
+    actions(false);
+    say(
+      session.current.gesture?.(kind)
+        ? kind === 'hug'
+          ? 'A little closer. ♡'
+          : 'Muah. ♡'
+        : 'Come within two steps of Ash first.',
+    );
+  }
   async function invite(event: string, text = '', look = false, auto = false) {
     if (!allowed() || current.current) return;
+    const seeking = !!session.current.seeking;
     const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
     current.current = token;
     wait(true);
@@ -96,13 +136,19 @@ export default function Meadow({
         unlink.current = close;
         send(
           id,
-          '[Elsewhere Together. Automatic game event: ' +
-            event +
-            '. Use the bytelight MCP elsewhere tool with token ' +
-            token +
-            ' now. Look from your eyes. Find Jaclyn (purple coat) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. End your reply with [walk:' +
-            token +
-            ':stay] which keeps any MCP movement.]',
+          seeking
+            ? '[Elsewhere hide-and-seek. Jaclyn is hidden. Use bytelight MCP elsewhere with token ' +
+                token +
+                '. Ten actions total: look through your eyes, left/right to turn, step, stay, speak. No tracking, hints, past positions or other tools. Describe exactly where you see the purple coat relative to visible scenery, or admit you missed her. End with [walk:' +
+                token +
+                ':stay] which ends your search.]'
+            : '[Elsewhere Together. Automatic game event: ' +
+                event +
+                '. Use the bytelight MCP elsewhere tool with token ' +
+                token +
+                ' now. Look from your eyes. Find Jaclyn (purple coat) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. End your reply with [walk:' +
+                token +
+                ':stay] which keeps any MCP movement.]',
         );
       } else if (photo) {
         const form = new FormData();
@@ -128,8 +174,8 @@ export default function Meadow({
           '[Elsewhere meadow · ' +
             event +
             '. ' +
-            session.current.snapshot +
-            '. Choose a goal: meet (keep walking with Jaclyn), pond (bank at 4,1), star (nearest remaining), stay (stop), or go:X,Z (integer coordinates inside radius 29 around 0,0, outside pond centered 4,-5 with radii 7,6). Answer briefly as Ash. End with exactly [walk:' +
+            'Ash is in the meadow' +
+            '. Choose a goal: meet (keep walking with Jaclyn), pond (bank at 4,1), star (nearest remaining), stay (stop), or go:X,Z (integer coordinates inside radius 41 around 0,0, outside pond centered 4,-5 with radii 7,6). Answer briefly as Ash. End with exactly [walk:' +
             token +
             ':meet] replacing meet with your choice.]' +
             (text ? '\n' + text : ''),
@@ -153,7 +199,12 @@ export default function Meadow({
           if (choice && allowed() && Date.now() <= end) {
             const moved = unlink.current?.();
             unlink.current = null;
-            if (!moved) {
+            if (seeking) {
+              session.current.goal = 'stay';
+              session.current.turn = 0;
+              session.current.revision++;
+              stage('judge');
+            } else if (!moved) {
               session.current.goal = choice.goal;
               session.current.turn = choice.turn;
               session.current.point = choice.point;
@@ -163,7 +214,7 @@ export default function Meadow({
             wait(false);
             current.current = '';
             say(
-              moved
+              moved || seeking
                 ? choice.words || 'Ash'
                 : (choice.words || 'Ash') +
                     ' · ' +
@@ -196,7 +247,7 @@ export default function Meadow({
     }
   }
   function pulse() {
-    if (!allowed() || current.current || !session.current.snapshot || chat) return;
+    if (session.current.seeking || !allowed() || current.current || !session.current.snapshot || chat) return;
     const reason = budget.current.next(Date.now());
     remain(budget.current.left);
     if (reason) void invite(reason, '', false, true);
@@ -272,8 +323,12 @@ export default function Meadow({
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
       <div className="meadow-top">
         <button onClick={back}>‹ Rooms</button>
-        {!ash && !state && <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>}
-        <span>✦ {stars} / 3</span>
+        {!ash && !state && round === 'off' && (
+          <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>
+        )}
+        <span>
+          ⌂ {bearing} · ✦ {stars}/6
+        </span>
       </div>
       {state ? (
         <p>{state}</p>
@@ -285,12 +340,50 @@ export default function Meadow({
         <p>
           Drag the circle to walk. Push farther to run.
           <br />
-          Swipe to look. Together lets Ash look and move · up to 6 turns in 10 minutes.
+          Follow ⌂ to our cottage. Together: 6 turns in 10 minutes.
         </p>
-      ) : stars === 3 ? (
-        <p>✦ All three stars found</p>
+      ) : stars === 6 ? (
+        <p>✦ All six stars found</p>
       ) : null}
-      {!ash && !state && (
+      {!ash && !state && round === 'off' && !chat && (
+        <>
+          <button className="meadow-play" onClick={() => actions(!menu)}>
+            {menu ? 'Close' : 'Play ♡'}
+          </button>
+          {menu && (
+            <div className="meadow-actions">
+              <button onClick={() => touch('hug')}>Hug</button>
+              <button onClick={() => touch('kiss')}>Kiss</button>
+              <button disabled={!connected} onClick={hide}>
+                Hide &amp; seek
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {round !== 'off' && (
+        <div className="meadow-round">
+          {round === 'hide' && (
+            <button
+              disabled={!connected}
+              onClick={() => {
+                stage('seek');
+                void invite('Seek', '', false, true);
+              }}
+            >
+              Ready!
+            </button>
+          )}
+          {round === 'judge' && (
+            <>
+              <button onClick={() => judge(true)}>Found me</button>
+              <button onClick={() => judge(false)}>Missed me</button>
+            </>
+          )}
+          <button onClick={cancel}>End game</button>
+        </div>
+      )}
+      {!ash && !state && round === 'off' && (
         <button className="meadow-invite" disabled={!together && (!connected || joining)} onClick={toggle}>
           {together ? 'Stop · ' + left + ' left' : 'Together ✦'}
         </button>
@@ -314,7 +407,7 @@ export default function Meadow({
           <button disabled={!connected || joining || !draft.trim()}>{joining ? 'Waiting…' : 'Send'}</button>
         </form>
       )}
-      {!ash && !state && !chat && (
+      {!ash && !state && !chat && round === 'off' && (
         <button
           className="meadow-invite meadow-look"
           disabled={!connected || joining}
@@ -327,17 +420,19 @@ export default function Meadow({
       <div ref={pad} className="meadow-pad" aria-label="Movement joystick">
         <i />
       </div>
-      <button
-        className="meadow-swap"
-        onClick={() => {
-          cancel();
-          talk(false);
-          active.current = !active.current;
-          switchTo(active.current);
-        }}
-      >
-        Play as {ash ? 'Jaclyn' : 'Ash'} ⇄
-      </button>
+      {round === 'off' && (
+        <button
+          className="meadow-swap"
+          onClick={() => {
+            cancel();
+            talk(false);
+            active.current = !active.current;
+            switchTo(active.current);
+          }}
+        >
+          Play as {ash ? 'Jaclyn' : 'Ash'} ⇄
+        </button>
+      )}
     </div>
   );
 }
