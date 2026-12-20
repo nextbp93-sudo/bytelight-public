@@ -7,13 +7,14 @@ const line = (content: string, role = 'user') => ({
   id: content, content, role, created_at: new Date(now).toISOString(), platform: 'web', metadata: {},
 });
 const cue = { ...line('🎭 THE BLACK BOX · NO REHEARSAL'), metadata: { blackBox: {
-  setting: 'a diner', roles: 'two cooks', problem: 'fire', words: ['one','two','three'],
+  setting: 'a diner', roles: 'two cooks', problem: 'fire', words: ['one','two','three'], spice: true,
 }}};
 const home = {threadName:'Home',threadType:'named',platform:'web'};
 const lines = [cue, line('banana'), line('End scene.', 'companion'), line('the twist','companion')];
 test('only private Home gets fictional cards and recent exchanges', () => {
   const scene = performances(lines)[0];
   assert.ok(!scene.ended);
+  assert.equal(scene.cards.spice, true);
   const text = backstage(home,scene,now);
   assert.match(text,/fictional.*a diner.*banana.*the twist/s);
   for (const change of [{threadName:'Other'},{platform:'telegram'},{platform:'discord'},{audience:{kind:'guest'}},{isAutonomous:true}]) {

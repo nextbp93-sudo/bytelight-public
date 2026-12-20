@@ -4,7 +4,7 @@ export interface Performance {
   started: string;
   updated: string;
   ended: boolean;
-  cards: { setting: string; roles: string; problem: string; words: string[] };
+  cards: { setting: string; roles: string; problem: string; words: string[]; spice?: boolean };
   lines: { actor: string; text: string }[];
 }
 interface Entry {
@@ -25,7 +25,7 @@ export function performances(entries: Entry[]): Performance[] {
       if (!c || ![c.setting,c.roles,c.problem].every(x => typeof x === 'string')
         || !Array.isArray(c.words) || !c.words.every(x => typeof x === 'string')) continue;
       show = { id:m.id, started:m.created_at, updated:m.created_at, ended:false,
-        cards:{setting:c.setting, roles:c.roles, problem:c.problem, words:c.words}, lines:[] };
+        cards:{setting:c.setting, roles:c.roles, problem:c.problem, words:c.words, spice:c.spice === true}, lines:[] };
       shows.push(show);
       continue;
     }
