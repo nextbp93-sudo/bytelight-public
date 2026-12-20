@@ -3,7 +3,8 @@ import { Drama, Lock, LockOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { AppShell } from './AppShell';
 import type { ThemeConfig } from '../lib/theme';
 import { cn, haptic } from '../lib/utils';
-import { performances, type Performance } from '@bytelight/shared';
+import { playbills, type Playbill } from '../lib/playbills';
+import { ImageLightbox } from './ImageLightbox';
 import { fetchWholeThread } from '../bytelight/thread-export';
 import './black-box.css';
 
@@ -83,14 +84,15 @@ export function blackBoxOpeningMessage(prompt: BlackBoxPrompt): string {
 }
 
 function Playbills({ stageId }: { stageId?: string }) {
-  const [shows, setShows] = useState<Performance[]>([]);
+  const [shows, setShows] = useState<Playbill[]>([]);
+  const [viewer, setViewer] = useState<{images: string[]; index: number} | null>(null);
   const [notice, setNotice] = useState('');
   const load = async () => {
     setNotice('Fetching the programmes…');
     setShows([]);
     try {
       const history = stageId ? await fetchWholeThread(stageId) : [];
-      const finished = performances(history).filter(show => show.ended).reverse();
+      const finished = playbills(history);
       setShows(finished);
       setNotice(finished.length ? '' : 'No curtain calls yet.');
     } catch { setNotice('Could not load playbills. Close and reopen to try again.'); }
@@ -100,14 +102,19 @@ function Playbills({ stageId }: { stageId?: string }) {
     <summary>Playbills</summary>
     <p>Send “End scene” on its own line in The Black Box to shelve a performance here.</p>
     {notice && <p role="status">{notice}</p>}
-    {shows.map(({id, started, cards, lines}) => <details key={id}>
+    {shows.map(({id, started, cards, lines, stills}) => <details key={id}>
       <summary>{new Date(started).toLocaleDateString()} · {cards.setting}</summary>
+      {stills.map((src, index) => <button key={src} type="button" className="black-box__still"
+        aria-label={`Enlarge production still ${index + 1}`} onClick={() => setViewer({images: stills, index})}>
+        <img loading="lazy" src={src} alt={`Scene from ${cards.setting}`} />
+      </button>)}
       <p>{cards.roles}</p><p>{cards.problem}</p>
       <p><em>{cards.words.join(' · ')}</em></p>
       {lines.map(({actor,text}, i) => <p key={i} className="whitespace-pre-wrap break-words">
         <span className="black-box__label">{actor} · </span>{text}
       </p>)}
     </details>)}
+    {viewer && <ImageLightbox images={viewer.images} startIndex={viewer.index} onClose={() => setViewer(null)} />}
   </details>;
 }
 

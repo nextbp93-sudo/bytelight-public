@@ -73,3 +73,14 @@
 .black-box__shelf > summary { text-align: center; font-family: 'IM Fell English SC', Georgia, serif; }
 .black-box__shelf details { border-top: 1px solid #ffd49066; }
 .black-box__shelf p { padding-bottom: 12px; }
+.black-box__still {
+  display: block;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 3px;
+  border: 1px solid #ffda8fcc;
+  border-radius: 10px;
+  background: #240c1a;
+  cursor: zoom-in;
+}
+.black-box__still img { display: block; width: 100%; height: auto; border-radius: 7px; }
