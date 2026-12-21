@@ -1,0 +1,132 @@
+import * as T from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { unzipSync } from 'three/addons/libs/fflate.module.js';
+import { apiFetch } from '../bytelight/api';
+
+// The private Home attachment, never copied into the public phone bundle.
+const source = '/api/files/91fdd818-5eac-4737-bdd8-58f8074e03e2';
+
+function release(model: GLTF) {
+  model.scene.removeFromParent();
+  model.scene.traverse((obj) => {
+    if (!(obj instanceof T.Mesh)) return;
+    obj.geometry.dispose();
+    if (obj instanceof T.SkinnedMesh) obj.skeleton.dispose();
+    for (const m of [obj.material].flat()) {
+      m.map?.image?.close?.();
+      m.map?.dispose();
+      m.dispose();
+    }
+  });
+}
+
+// Aim in world space so either actor can stand on either side, even on a slope.
+function aim(bone: T.Object3D, end: T.Object3D, target: T.Vector3) {
+  const start = bone.getWorldPosition(new T.Vector3());
+  const from = end.getWorldPosition(new T.Vector3()).sub(start).normalize();
+  const to = target.clone().sub(start).normalize();
+  const parent = bone.parent!.getWorldQuaternion(new T.Quaternion());
+  const delta = new T.Quaternion().setFromUnitVectors(from, to);
+  bone.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent));
+}
+
+function walker(model: GLTF, root: T.Group) {
+  const rig = model.scene;
+  const clip = model.animations[0];
+  const mixer = new T.AnimationMixer(rig);
+  const start = Math.min(...clip.tracks.map((track) => track.times[0]));
+  for (const track of clip.tracks) track.shift(-start);
+  clip.resetDuration();
+  const action = mixer.clipAction(clip).play();
+  const arms = [1, -1].map((sign) => {
+    const side = sign > 0 ? 'L' : 'R';
+    const bone = (name: string) => rig.getObjectByName(name + side)!;
+    const upper = bone('arm'),
+      lower = bone('forearm'),
+      hand = bone('hand');
+    if (!upper || !lower || !hand) throw Error('Missing arm');
+    return { sign, upper, lower, hand, rest: upper.quaternion.clone(), elbow: lower.quaternion.clone() };
+  });
+  rig.visible = false;
+  root.add(rig);
+  let weight = 0;
+  return (dt: number, distance: number, holding: boolean, embrace: number, kiss: boolean, other: T.Group) => {
+    const speed = distance / Math.max(dt, 0.001);
+    weight = T.MathUtils.damp(weight, Math.min(1, speed / 0.8), 16, dt);
+    const gap = root.position.distanceTo(other.position);
+    rig.position.z = (gap - (kiss ? 0.32 : 0.4)) * 0.5 * embrace;
+    rig.rotation.x = embrace * (kiss ? 0.06 : 0.035);
+    rig.rotation.z = embrace * (kiss ? 0.045 : 0.075);
+    // Restore procedural adjustments before sampling (also when the mixer caches a stationary pose).
+    for (const a of arms) {
+      a.upper.quaternion.copy(a.rest);
+      a.lower.quaternion.copy(a.elbow);
+    }
+    action.setEffectiveWeight(weight * (1 - embrace));
+    mixer.update(dt * Math.min(2.35, speed / 0.85));
+    const local = root.worldToLocal(other.position.clone());
+    for (const { sign, upper, lower, hand } of arms) {
+      const joined = holding && sign * local.x > 0;
+      if (!joined && !embrace && weight > 0.999) continue;
+      const shoulder = root.worldToLocal(upper.getWorldPosition(new T.Vector3()));
+      const target = new T.Vector3(shoulder.x + sign * 0.075, shoulder.y - 0.59, 0.055);
+      if (joined) target.set(local.x / 2 - sign * 0.012, 0.95 + local.y / 2, 0.13);
+      if (embrace)
+        target.lerp(new T.Vector3(sign * 0.22, 1.28 + sign * 0.1 + local.y / 2, gap / 2 + 0.19), embrace);
+      const elbow = shoulder.clone().lerp(target, 0.52);
+      elbow.z -= joined ? 0.11 : 0.065;
+      elbow.x += sign * (0.025 + 0.17 * embrace);
+      const up = upper.quaternion.clone(),
+        lo = lower.quaternion.clone();
+      aim(upper, lower, root.localToWorld(elbow));
+      aim(lower, hand, root.localToWorld(target));
+      const blend = joined ? 1 : Math.max(embrace, 1 - weight);
+      upper.quaternion.slerp(up, 1 - blend);
+      lower.quaternion.slerp(lo, 1 - blend);
+    }
+  };
+}
+
+export function walkers(people: { root: T.Group; body: T.Group }[]) {
+  const abort = new AbortController();
+  const models: GLTF[] = [];
+  let updates: ReturnType<typeof walker>[] = [];
+  let enabled = false;
+  async function load() {
+    const res = await apiFetch(source, { signal: abort.signal });
+    if (!res.ok) throw Error('Unavailable models');
+    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const loader = new GLTFLoader();
+    for (const name of ['Jaclyn.glb', 'Ash.glb']) {
+      if (abort.signal.aborted) return;
+      const model = await loader.parseAsync(new Uint8Array(files[name]).buffer, '');
+      if (abort.signal.aborted) {
+        release(model);
+        return;
+      }
+      models.push(model);
+    }
+    updates = models.map((model, i) => walker(model, people[i].root));
+  }
+  load().catch(() => {
+    models.splice(0).forEach(release);
+    if (!abort.signal.aborted) console.warn('Elsewhere: using original figures');
+  });
+  return {
+    update(on: boolean, dt: number, steps: number[], holding: boolean, embrace: number, kiss: boolean) {
+      enabled = on && updates.length === 2;
+      updates.forEach((update, i) => {
+        models[i].scene.visible = enabled;
+        if (enabled) update(dt, steps[i], holding, embrace, kiss, people[1 - i].root);
+      });
+      return enabled;
+    },
+    cover() {
+      if (enabled) people.forEach((p) => (p.body.visible = false));
+    },
+    dispose() {
+      abort.abort();
+      models.splice(0).forEach(release);
+    },
+  };
+}

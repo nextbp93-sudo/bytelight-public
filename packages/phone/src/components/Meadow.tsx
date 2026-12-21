@@ -32,7 +32,7 @@ export default function Meadow({
     setRound(value);
   }
   const [menu, actions] = useState(false);
-  const [ink, setInk] = useState(true);
+  const [figure, setFigure] = useState(0);
   const [offer, ask] = useState<Touch>();
   const [holding, hold] = useState(false);
   const [coming, approach] = useState(false);
@@ -327,7 +327,7 @@ export default function Meadow({
                 token +
                 '. Search pass ' +
                 (sweep.current + 1) +
-                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, automatic hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
+                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, automatic hints, past positions or other tools. If you see Jaclyn (peach blouse and jeans, or purple in the original style), approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
                 token +
                 ':stay] which ends this pass.]' +
                 clues
@@ -335,7 +335,7 @@ export default function Meadow({
                 event +
                 '. Use the bytelight MCP elsewhere tool with token ' +
                 token +
-                ' now. Look from your eyes. Find Jaclyn (purple coat) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. ' +
+                ' now. Look from your eyes. Find Jaclyn (peach blouse and jeans, or purple in the original style) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. ' +
                 affection +
                 'End your reply with [walk:' +
                 token +
@@ -707,12 +707,14 @@ export default function Meadow({
               <button onClick={() => openDoorstep(true)}>Painted doorway</button>
               <button
                 onClick={() => {
-                  session.current.storybook = !ink;
-                  setInk(!ink);
+                  const next = (figure + 1) % 3;
+                  session.current.original = next !== 0;
+                  session.current.storybook = next !== 2;
+                  setFigure(next);
                   actions(false);
                 }}
               >
-                {ink ? 'Classic figures' : 'Storybook figures'}
+                {['Storybook figures', 'Classic figures', 'Our 3D figures'][figure]}
               </button>
               <button onClick={() => touch('hug')}>Hug</button>
               <button onClick={() => touch('kiss')}>Kiss</button>

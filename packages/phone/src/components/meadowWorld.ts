@@ -1,3 +1,4 @@
+import { walkers } from './meadowWalkers';
 import { inkFigures, storySky } from './meadowInk';
 import * as T from 'three';
 import {
@@ -289,6 +290,7 @@ export function build(
   }
   const people = [person(false), person(true)];
   const ink = inkFigures(people);
+  const pair = walkers(people);
   let illustrated = false;
   const visibility = crowns.map(() => 1);
   // An independent, on-demand view. Never copy the player's canvas or HUD.
@@ -456,6 +458,7 @@ export function build(
       fades.forEach((update) => update(visibility.map(() => 1)));
       renderer.setRenderTarget(target);
       ink.face(eye, illustrated);
+      pair.cover();
       renderer.render(scene, eye);
       renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
     } finally {
@@ -464,6 +467,7 @@ export function build(
       scene.background = background;
       root.visible = visible;
       ink.face(cam, illustrated);
+      pair.cover();
       fades.forEach((update) => update(visibility));
     }
     if (!pixels.some(Boolean)) throw new Error('Empty view');
@@ -930,9 +934,17 @@ export function build(
     } else if (cottageDistance(cam.position.x, cam.position.z) < 0.5) {
       house.visible = false;
     }
-    // The first atlas only has solo poses. Keep the articulated rigs for contact.
-    illustrated = session.storybook !== false && !session.holding && !embrace;
+    const activePair = pair.update(
+      !session.original,
+      dt,
+      idx ? [travel, distance] : [distance, travel],
+      !!session.holding,
+      embrace,
+      kiss,
+    );
+    illustrated = !activePair && session.storybook !== false && !session.holding && !embrace;
     ink.face(cam, illustrated);
+    pair.cover();
     renderer.render(scene, cam);
     house.visible = true;
     wallParts.forEach((part) => (part.visible = true));
@@ -951,6 +963,7 @@ export function build(
     cancelAnimationFrame(frame);
     resize.disconnect();
     abort.abort();
+    pair.dispose();
     scene.traverse((object) => {
       if (object instanceof T.Mesh) {
         object.geometry.dispose();
