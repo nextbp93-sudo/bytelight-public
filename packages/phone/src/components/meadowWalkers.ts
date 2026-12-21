@@ -97,6 +97,19 @@ export function walkers(people: { root: T.Group; body: T.Group }[]) {
     if (!res.ok) throw Error('Unavailable models');
     const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
     const loader = new GLTFLoader();
+    // The house allows blob: in img-src, not connect-src. ImageBitmapLoader
+    // fetches embedded JPEGs, so use the browser's image element instead.
+    loader.register((parser) => ({
+      name: 'ElsewhereEmbeddedPaint',
+      async loadTexture(index) {
+        const image = parser.json.textures[index].source;
+        const texture = await parser.loadTextureImage(index, image, new T.TextureLoader());
+        // GLTFLoader can silently return null. Keep the original figures
+        // instead of swapping in an unpainted pair if decoding fails.
+        if (!texture) throw new Error('Missing character texture');
+        return texture;
+      },
+    }));
     for (const name of ['Jaclyn.glb', 'Ash.glb']) {
       if (abort.signal.aborted) return;
       const model = await loader.parseAsync(new Uint8Array(files[name]).buffer, '');
