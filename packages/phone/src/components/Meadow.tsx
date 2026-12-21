@@ -30,6 +30,7 @@ export default function Meadow({
     setRound(value);
   }
   const [menu, actions] = useState(false);
+  const [ink, setInk] = useState(true);
   const [offer, ask] = useState<Touch>();
   const [holding, hold] = useState(false);
   const [coming, approach] = useState(false);
@@ -698,6 +699,15 @@ export default function Meadow({
           </button>
           {menu && (
             <div className="meadow-actions">
+              <button
+                onClick={() => {
+                  session.current.storybook = !ink;
+                  setInk(!ink);
+                  actions(false);
+                }}
+              >
+                {ink ? 'Classic figures' : 'Storybook figures'}
+              </button>
               <button onClick={() => touch('hug')}>Hug</button>
               <button onClick={() => touch('kiss')}>Kiss</button>
               {!holding && <button onClick={() => touch('hand')}>Hold hands</button>}

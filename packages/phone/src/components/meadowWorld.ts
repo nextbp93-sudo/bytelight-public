@@ -1,3 +1,4 @@
+import { inkFigures, storySky } from './meadowInk';
 import * as T from 'three';
 import {
   height,
@@ -37,6 +38,7 @@ export function build(
   const sun = new T.DirectionalLight(0xffdfa0, 2.05);
   sun.position.set(-6, 9, -6);
   scene.add(sun);
+  storySky(scene);
   const ball = new T.DodecahedronGeometry(1, 0),
     cone = new T.ConeGeometry(1, 1, 8),
     pole = new T.CylinderGeometry(1, 1, 1, 8);
@@ -124,12 +126,8 @@ export function build(
     }
     return gem;
   });
-  for (let i = 0; i < 56; i++) {
-    const a = i * 2.4,
-      r = 54 + rand() * 15,
-      h = 8 + rand() * 16;
-    scatter(cone, 0x736387, r * Math.sin(a), h / 2 - 2, r * Math.cos(a), 9, h, 10);
-  }
+  // Preserve tree and hiding spot layout after replacing the 56 peaks with painted ridges.
+  for (let i = 0; i < 56 * 3; i++) rand();
   for (let i = 0; i < 284; i++) {
     const x = rand() * 94 - 47,
       z = rand() * 94 - 47,
@@ -290,6 +288,8 @@ export function build(
     return { root, body, limbs, phase: 0 };
   }
   const people = [person(false), person(true)];
+  const ink = inkFigures(people);
+  let illustrated = false;
   const visibility = crowns.map(() => 1);
   // An independent, on-demand view. Never copy the player's canvas or HUD.
   const house = new T.Group(),
@@ -455,6 +455,7 @@ export function build(
       scene.background = new T.Color(0xffceb5);
       fades.forEach((update) => update(visibility.map(() => 1)));
       renderer.setRenderTarget(target);
+      ink.face(eye, illustrated);
       renderer.render(scene, eye);
       renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
     } finally {
@@ -462,6 +463,7 @@ export function build(
       target.dispose();
       scene.background = background;
       root.visible = visible;
+      ink.face(cam, illustrated);
       fades.forEach((update) => update(visibility));
     }
     if (!pixels.some(Boolean)) throw new Error('Empty view');
@@ -504,8 +506,8 @@ export function build(
     nextPlan = 0,
     revision = -1;
   let targetStar: (typeof stars)[number] | undefined;
-  let yaw = 0,
-    pitch = 0.205,
+  let yaw = 0.275,
+    pitch = 0.105,
     joyX = 0,
     joyZ = 0,
     stick = -1,
@@ -928,6 +930,9 @@ export function build(
     } else if (cottageDistance(cam.position.x, cam.position.z) < 0.5) {
       house.visible = false;
     }
+    // The first atlas only has solo poses. Keep the articulated rigs for contact.
+    illustrated = session.storybook !== false && !session.holding && !embrace;
+    ink.face(cam, illustrated);
     renderer.render(scene, cam);
     house.visible = true;
     wallParts.forEach((part) => (part.visible = true));
@@ -953,6 +958,7 @@ export function build(
         if (object instanceof T.InstancedMesh) object.dispose();
       }
     });
+    ink.dispose();
     renderer.dispose();
   };
 }
