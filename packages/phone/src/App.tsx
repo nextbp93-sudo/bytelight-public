@@ -1706,7 +1706,11 @@ export default function App() {
 
   // Back returns to wherever the app was launched from (home vs drawer).
   // Apps entered outside openApp() fall back to the last recorded origin.
-  const closeApp = () => setOsState(appReturnTo);
+  const shelfReturn = useRef(false);
+  useEffect(() => {
+    if (osState !== 'library') shelfReturn.current = false;
+  }, [osState]);
+  const closeApp = () => setOsState(osState === 'library' && shelfReturn.current ? 'elsewhere' : appReturnTo);
 
   // The Android back gesture and the back button are the same event, and it is
   // the one that actually reaches her: gesture navigation owns BOTH screen edges
@@ -2379,6 +2383,7 @@ export default function App() {
         )}
         {osState === 'elsewhere' && (
           <Meadow key="elsewhere" back={closeApp}
+            openShelf={() => { shelfReturn.current = true; setOsState('library'); }}
             thread={ksThreads.find(t=>t.name==='Elsewhere · Meadow')?.id}
             create={()=>createThreadWithId('Elsewhere · Meadow')}
             connected={ksConnection === 'connected'}

@@ -93,12 +93,12 @@ test('den furniture blocks walking, leaves aisles and frees older bookmarks', ()
   for (const [u, v] of [
     [-1.76, -0.1],
     [-4.46, -2.06],
-    [-3.13, -0.07],
+    [-3.61, -0.07],
     [-4.4, -3.36],
   ]) {
     const x = u - 3,
       z = v - 21;
-    assert(roomBlocked(x, z));
+    if (u !== -3.61) assert(roomBlocked(x, z));
     const s = controls(),
       saved = JSON.parse(s.save());
     saved.people[0] = { x, y: 1.92, z };
@@ -111,10 +111,91 @@ test('den furniture blocks walking, leaves aisles and frees older bookmarks', ()
     assert.equal(restored.mask, 3);
   }
   for (const [u, v] of [
-    [-4.2, 0],
+    [-4.4, 0],
     [-3, -1.9],
     [-3, 1.7],
     [-5, 0],
   ])
     assert(!roomBlocked(u - 3, v - 21));
+});
+
+function inDen() {
+  const s = controls();
+  s.restore(
+    JSON.stringify({
+      ...JSON.parse(s.save()),
+      people: [
+        { x: -5.7, y: 1.92, z: -19.3 },
+        { x: -6, y: 1.92, z: -23 },
+      ],
+    }),
+  );
+  return s;
+}
+test('both walkers can pass the couch, park the table and sit independently', () => {
+  for (const active of [0, 1]) {
+    const s = inDen();
+    s.active = active;
+    const save = JSON.parse(s.save());
+    save.people[active] = { x: -5.7, y: 1.92, z: -19.3 };
+    s.restore(JSON.stringify(save));
+    s.v = -1;
+    for (let i = 0; i < 28; i++) s.step(0.05);
+    assert(s.step(0).z < -1.53);
+    s.v = 0;
+    assert(s.moveTable());
+    assert(s.couch(true));
+    assert.equal(s.step(0).seats, 3);
+    const copy = controls();
+    copy.restore(s.save());
+    assert.equal(copy.step(0).seats, 3);
+    assert.equal(copy.step(0).parked, true);
+    copy.h = 1;
+    assert.equal(copy.step(0.02).seats, active === 0 ? 2 : 1);
+    copy.world.doorstep!();
+    assert.equal(copy.step(0).seats, 0);
+  }
+});
+test('table will not move into a person and sitting requires the den', () => {
+  const s = controls();
+  assert(!s.couch(true));
+  const d = inDen(),
+    save = JSON.parse(d.save());
+  save.people[1] = { x: -6.61, z: -18.95, y: 1.92 };
+  d.restore(JSON.stringify(save));
+  assert(!d.moveTable());
+  assert(!d.step(0).parked);
+});
+
+test('table blocks the real walk at its saved location only', () => {
+  for (const parked of [true, false]) {
+    const s = inDen();
+    s.restore(JSON.stringify({ ...JSON.parse(s.save()), parked }));
+    s.setTrees('[]');
+    for (const z of [-21.07, -18.95]) {
+      const save = JSON.parse(s.save());
+      save.people[0] = { x: -7.41, z, y: 1.92 };
+      s.restore(JSON.stringify(save));
+      s.h = 1;
+      for (let i = 0; i < 6; i++) s.step(0.05);
+      const x = s.step(0).x;
+      if (parked === z > -20) assert(x < -4.28);
+      else assert(x > -3.8);
+    }
+  }
+});
+
+test('bookcase opens from the den, not outdoors or in a hunt', () => {
+  let opens = 0;
+  const s = controls();
+  s.openShelf = () => { opens++; };
+  s.bookshelf();
+  assert.equal(opens, 0);
+  s.restore(inDen().save());
+  s.world.seeking = true;
+  s.bookshelf();
+  assert.equal(opens, 0);
+  s.world.seeking = false;
+  s.bookshelf();
+  assert.equal(opens, 1);
 });

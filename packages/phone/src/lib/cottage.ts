@@ -14,8 +14,7 @@ export function denFurniture(u: number, v: number) {
   return u < -1.2 && u > -4.85 && (
     (u > -2.49 && Math.abs(v + 0.1) < 1.42) || // velvet sofa
     (u < -3.88 && Math.abs(v + 2.06) < 0.73) || // record cabinet
-    (v < -2.94 && v > -3.9) || // bookcases
-    Math.hypot(u + 3.13, v + 0.07) < 0.68 // tea table
+    (v < -2.94 && v > -3.9) // bookcases
   );
 }
 export function roomBlocked(x: number, z: number, high = false) {

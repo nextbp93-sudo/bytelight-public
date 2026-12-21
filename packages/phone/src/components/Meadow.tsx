@@ -17,6 +17,7 @@ export default function Meadow(props: MeadowProps) {
 function Walk({
   godot,
   openWorkshop,
+  openShelf,
   back,
   connected,
   thread,
@@ -26,6 +27,7 @@ function Walk({
 }: {
   godot: boolean;
   openWorkshop: () => void;
+  openShelf?: () => void;
   back: () => void;
   connected: boolean;
   thread?: string;
@@ -49,6 +51,9 @@ function Walk({
     setRound(value);
   }
   const [menu, actions] = useState(false);
+  stick.openShelf = () => {
+    if (mode.current === 'off') openShelf?.();
+  };
   const [offer, ask] = useState<Touch>();
   const [holding, hold] = useState(false);
   const [coming, approach] = useState(false);
@@ -760,6 +765,16 @@ function Walk({
           </button>
           {menu && (
             <div className="meadow-actions">
+              {godot && bearing === 'Den' && <>
+                <button onClick={() => {
+                  actions(false);
+                  say(stick.moveTable() ? 'Coffee table moved' : 'Step away from the table’s new spot first.');
+                }}>Move coffee table</button>
+                {!holding && <button onClick={() => {
+                  actions(false);
+                  say(stick.couch(true) ? '' : 'Bring us both into the den first.');
+                }}>{stick.bothSeated() ? 'Stand together' : 'Sit together'}</button>}
+              </>}
               <button
                 onClick={() => {
                   cancel();

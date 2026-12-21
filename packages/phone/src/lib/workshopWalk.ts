@@ -28,7 +28,11 @@ export function controls() {
     z: -13,
   }));
   const people = [jaclyn, ash];
-  let trees: Obstacle[] = [],
+  // Coordinates in the phone world; Godot offsets these by (+3,+21).
+  const table = { x: -6.61, z: -21.07, r: 0.68, downstairs: true };
+  const atHome = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Den';
+  let seats = 0;
+  let trees: Obstacle[] = [table],
     heading = -Math.PI / 2,
     revision = 0,
     plan: ReturnType<typeof planner> | undefined;
@@ -61,6 +65,7 @@ export function controls() {
     snapshot: 'ready',
     cover: () => hidingSpots(jaclyn, trees, (plan ??= planner(trees))),
     conceal: ({ x, z }) => {
+      seats = 0;
       stick.stop();
       remaining = 0;
       placeAt(ash, x, z);
@@ -92,6 +97,7 @@ export function controls() {
       );
     },
     doorstep: () => {
+      seats = 0;
       stick.stop();
       remaining = 0;
       stick.pitch = 0.24;
@@ -118,6 +124,7 @@ export function controls() {
         stairs(target.x, target.z)
       )
         return false;
+      seats = 0;
       placeAt(ash, target.x, target.z, upper(jaclyn));
       world.goal = 'stay';
       world.turn = 0;
@@ -230,9 +237,57 @@ export function controls() {
       JSON.stringify(
         stars.map(({ x, z }) => [x + 3, height(x, z) - floorY + 1, z + 21]),
       ),
+    openShelf: (): void => {},
+    bookshelf() {
+      if (!world.seeking && atHome(people[this.active])) this.openShelf();
+    },
+    bothSeated: () => seats === 3,
+    moveTable() {
+      if (!atHome(jaclyn) || world.seeking) return false;
+      const z = table.z < -20 ? -18.95 : -21.07;
+      if (
+        people.some(
+          (p) => !upper(p) && Math.hypot(p.x - table.x, p.z - z) < table.r,
+        )
+      )
+        return false;
+      table.z = z;
+      plan = undefined;
+      path = [];
+      cooldown = 0;
+      return true;
+    },
+    couch(both: boolean) {
+      const bits = both ? 3 : 1 << this.active;
+      if (
+        world.holding ||
+        world.seeking ||
+        world.approach ||
+        remaining > 0 ||
+        people.some((p, i) => bits & (1 << i) && !atHome(p))
+      )
+        return false;
+      if ((seats & bits) === bits) {
+        seats &= ~bits;
+        return true;
+      }
+      if (bits & 2) {
+        this.stop();
+        heading = -Math.PI / 2;
+      }
+      seats |= bits;
+      people.forEach((p, i) => {
+        if (bits & (1 << i)) placeAt(p, -5.68, i ? -20.72 : -21.48);
+      });
+      this.yaw = -Math.PI / 2;
+      this.pitch = 0.14;
+      return true;
+    },
     save() {
       return JSON.stringify({
         people,
+        seats,
+        parked: table.z > -20,
         mask,
         heading,
         yaw: this.yaw,
@@ -259,16 +314,29 @@ export function controls() {
           )
         )
           return;
+        table.z = s.parked === true ? -18.95 : -21.07;
+        plan = undefined;
+        seats = 0;
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
           // Older saves may now be inside furniture. Keep both people in the den.
-          if (Math.abs(y - floorY) < 0.24 && denFurniture(x + 3, z + 21)) {
+          if (
+            Math.abs(y - floorY) < 0.24 &&
+            (denFurniture(x + 3, z + 21) || gap(table, { x, z }) < table.r)
+          ) {
             placeAt(
               person,
-              i ? -6.42 : -5.94,
-              z < -21 ? (z < -24 ? -23.36 : -22.55) : -19.45,
+              z < -21 ? (i ? -6.44 : -5.96) : i ? -6.12 : -5.62,
+              z < -21 ? (z < -24 ? -23.36 : -22.55) : -19.56,
             );
           } else Object.assign(person, { x, y, z });
+          if (
+            s.seats & (1 << i) &&
+            person.x === -5.68 &&
+            person.z === (i ? -20.72 : -21.48) &&
+            y === floorY
+          )
+            seats |= 1 << i;
         });
         if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
           mask = s.mask;
@@ -306,7 +374,7 @@ export function controls() {
       return people[index].y - floorY;
     },
     setTrees(data: string) {
-      trees = JSON.parse(data);
+      trees = [...JSON.parse(data), table];
       plan = undefined;
     },
     step(dt: number) {
@@ -319,6 +387,8 @@ export function controls() {
       const [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
       remaining = Math.max(0, remaining - dt);
       if (dx || dz || world.seeking || this.active) remaining = 0;
+      if (world.seeking) seats = 0;
+      if (dx || dz) seats &= ~(1 << this.active);
       if (dx || dz) walk(p, dx, dz, trees);
       if (world.holding && (p.x !== x || p.z !== z)) {
         const tx = o.x + p.x - x,
@@ -334,7 +404,11 @@ export function controls() {
         } else placeAt(o, tx, tz, upper(o));
       }
       if (this.active === 0) {
-        if (!world.holding && !remaining) moveAsh(dt);
+        if (!world.holding && !remaining) {
+          const before = { ...ash };
+          moveAsh(dt);
+          if (gap(before, ash) > 0) seats &= ~2;
+        }
         if (world.approach) {
           const kind = world.approach;
           const ready = gap(jaclyn, ash) < 1.5 && world.gesture?.(kind, true);
@@ -378,6 +452,8 @@ export function controls() {
         });
       return {
         mask,
+        seats,
+        parked: table.z > -20,
         pose: world.holding ? 'hand' : remaining ? pose : '',
         facing,
         x: p.x + 3,

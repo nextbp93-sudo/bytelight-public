@@ -1,6 +1,6 @@
 import { footprint, roomBlocked, upper, stairs, elevation } from './cottage';
 export type Point = { x: number; z: number };
-export type Obstacle = Point & { r: number };
+export type Obstacle = Point & { r: number; downstairs?: boolean };
 export const pond = { x: 4, z: -5 };
 export const shore = (x: number, z: number) => Math.hypot((x - pond.x) / 6, (z - pond.z) / 4.7);
 export const radius = 42;
@@ -38,7 +38,7 @@ export function levelAt(p: Point & { y?: number }, x: number, z: number) {
 export function canMove(p: Point & { y?: number }, x: number, z: number, objects: Obstacle[]) {
   const high = levelAt(p, x, z);
   if (high ? roomBlocked(x, z, true) : blocked(x, z, objects)) return false;
-  if (high && objects.some((o) => Math.hypot(o.x - x, o.z - z) < o.r)) return false;
+  if (high && objects.some((o) => !o.downstairs && Math.hypot(o.x - x, o.z - z) < o.r)) return false;
   return true;
 }
 export function walk(p: Point & { y?: number }, dx: number, dz: number, objects: Obstacle[]) {
@@ -247,7 +247,7 @@ export function hidingSpots(from: Point, trees: Obstacle[], route: ReturnType<ty
     const end = route(from, { x, z }).at(-1);
     if (end && Math.hypot(end.x - x, end.z - z) < 0.49) spots.push({ x, z, label });
   }
-  const shuffled = trees.map((tree) => ({ tree, key: Math.random() })).sort((a, b) => a.key - b.key);
+  const shuffled = trees.filter((o) => !o.downstairs).map((tree) => ({ tree, key: Math.random() })).sort((a, b) => a.key - b.key);
   for (const { tree: t } of shuffled) {
     const d = Math.hypot(t.x - from.x, t.z - from.z);
     if (d < 10) continue;
