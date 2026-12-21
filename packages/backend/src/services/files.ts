@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { PROJECT_ROOT } from '../config.js';
 
 const FILES_DIR = join(PROJECT_ROOT, 'data', 'files');
+export const MAX_ZIP_SIZE = 32 * 1024 * 1024;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 const ALLOWED_TYPES: Record<string, string> = {
@@ -66,8 +67,9 @@ export function resolveMimeType(originalFilename: string, browserMime: string): 
 }
 
 export function saveFile(buffer: Buffer, originalFilename: string, mimeType: string): FileMetadata {
-  if (buffer.length > MAX_FILE_SIZE) throw new Error(`File exceeds ${MAX_FILE_SIZE / 1024 / 1024}MB limit`);
   mimeType = resolveMimeType(originalFilename, mimeType);
+  const limit = ALLOWED_TYPES[mimeType] === '.zip' ? MAX_ZIP_SIZE : MAX_FILE_SIZE;
+  if (buffer.length > limit) throw new RangeError(`File exceeds the ${limit / 1024 / 1024} MB limit.`);
   if (!ALLOWED_TYPES[mimeType]) throw new Error(`File type ${mimeType} not allowed`);
   ensureFilesDir();
   const fileId = crypto.randomUUID();

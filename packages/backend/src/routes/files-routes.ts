@@ -3,12 +3,12 @@ import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { getDb } from '../services/db.js';
-import { saveFile, getFile, deleteFile, listFiles } from '../services/files.js';
+import { MAX_ZIP_SIZE, saveFile, getFile, deleteFile, listFiles } from '../services/files.js';
 import { referencedFileIds } from '../services/file-references.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  limits: { fileSize: MAX_ZIP_SIZE + 1, files: 1 }, // Multer rejects at equality; saveFile enforces per-type limits.
 });
 
 const uploadRateLimiter = rateLimit({
@@ -37,9 +37,17 @@ export function createFilesRoutes(): Router {
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Upload failed';
       console.error('File upload error:', msg);
-      res.status(400).json({ error: msg });
+      res.status(error instanceof RangeError ? 413 : 400).json({ error: msg });
     }
   });
+
+  router.use('/files', ((err, _req, res, next) => {
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({ error: `Upload too large. ZIP limit: ${MAX_ZIP_SIZE / 1024 / 1024} MB; other files: 10 MB.` });
+      return;
+    }
+    next(err);
+  }) as import('express').ErrorRequestHandler);
 
   // File listing (MUST be before /files/:id)
   router.get('/files/list', (req, res) => {

@@ -64,3 +64,29 @@ test('short chat videos are stored with a video content type', () => {
     deleteFile(clip.fileId);
   }
 });
+
+test('Home accepts a Meshy-sized ZIP and explains size limits', async () => {
+  await withServer(async base => {
+    async function upload(size: number, name: string, type: string) {
+      const form = new FormData();
+      form.append('file', new Blob([new ArrayBuffer(size)], { type }), name);
+      return fetch(base + '/files', { method: 'POST', body: form });
+    }
+    const res = await upload(22_300_000, 'character.zip', 'application/zip');
+    assert.equal(res.status, 200);
+    const { fileId, size } = await res.json();
+    try {
+      assert.equal(size, 22_300_000);
+      const saved = await fetch(base + '/files/' + fileId);
+      assert.equal(saved.headers.get('content-type'), 'application/zip');
+      assert.equal((await saved.arrayBuffer()).byteLength, size);
+    } finally {
+      deleteFile(fileId);
+    }
+    for (const [limit, name, type] of [[10, 'pic.png', 'image/png'], [32, 'big.zip', 'application/zip']] as const) {
+      const rejected = await upload(limit * 1024 * 1024 + 2, name, type);
+      assert.equal(rejected.status, 413);
+      assert.match((await rejected.json()).error, new RegExp(limit + ' MB'));
+    }
+  });
+});
