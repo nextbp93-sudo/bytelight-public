@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { controls } from './workshopWalk';
 import { stride } from './meadow';
+import { roomBlocked } from './cottage';
 
 test('Workshop uses meadow speed outside and allows simultaneous independent movement', () => {
   const s = controls();
@@ -86,4 +87,34 @@ test('Stars collect once, survive reload; Ash can hide out of reach', () => {
   assert.equal(restored.world.tag!(), false);
   assert.equal(restored.world.gesture!('hug'), false);
   assert.ok(restored.world.hint!(2));
+});
+
+test('den furniture blocks walking, leaves aisles and frees older bookmarks', () => {
+  for (const [u, v] of [
+    [-1.76, -0.1],
+    [-4.46, -2.06],
+    [-3.13, -0.07],
+    [-4.4, -3.36],
+  ]) {
+    const x = u - 3,
+      z = v - 21;
+    assert(roomBlocked(x, z));
+    const s = controls(),
+      saved = JSON.parse(s.save());
+    saved.people[0] = { x, y: 1.92, z };
+    saved.mask = 3;
+    s.restore(JSON.stringify(saved));
+    const restored = JSON.parse(s.save());
+    const p = restored.people[0];
+    assert(!roomBlocked(p.x, p.z));
+    assert(Math.hypot(p.x - x, p.z - z) < 2);
+    assert.equal(restored.mask, 3);
+  }
+  for (const [u, v] of [
+    [-4.2, 0],
+    [-3, -1.9],
+    [-3, 1.7],
+    [-5, 0],
+  ])
+    assert(!roomBlocked(u - 3, v - 21));
 });

@@ -8,8 +8,8 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    '8e395e14-0f5a-40b2-b6cf-4dfe7ceea901',
-    '5d44cc96a067bdcf8f1def222629cf0ff7aa406d0878a2eefa210153a5bfd452',
+    '25f7f451-a2f5-472f-9c41-1a1f18738429',
+    'f80e82a955aef8475f91165958832d91400c64bf96019ffafb7d06ff8e5faa7c',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
@@ -163,7 +163,9 @@ export default function GodotView({
       stop();
     };
   }, [stick]);
-  const drag = useRef<{ id: number; x: number; y: number }>(null);
+  const drag = useRef<{ id: number; x: number; y: number; travel: number }>(
+    null,
+  );
   const pad = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     if (!el.hasPointerCapture(e.pointerId)) return;
@@ -193,11 +195,17 @@ export default function GodotView({
         onPointerDown={(e) => {
           move();
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          drag.current = {
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            travel: 0,
+          };
         }}
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
+          d.travel += Math.hypot(e.clientX - d.x, e.clientY - d.y);
           stick.yaw -= (e.clientX - d.x) * 0.009;
           stick.pitch = Math.max(
             -0.48,
@@ -205,6 +213,18 @@ export default function GodotView({
           );
           d.x = e.clientX;
           d.y = e.clientY;
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current;
+          if (
+            !d ||
+            d.id !== e.pointerId ||
+            d.travel + Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8
+          )
+            return;
+          const r = e.currentTarget.getBoundingClientRect();
+          stick.tapX = (e.clientX - r.left) / r.width;
+          stick.tapY = (e.clientY - r.top) / r.height;
         }}
         onLostPointerCapture={() => (drag.current = null)}
       />

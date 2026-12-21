@@ -23,7 +23,7 @@ test('walk the route to either floor and back, including the wings', () => {
     [3, -2, 1],
     [-7, 0, 0],
     [9, 0, 0],
-    [-3, 0, 0],
+    [-3, -2, 0], // hearth aisle (the old centre point is now the table)
   ]) {
     const p = { x: -3, z: -14.5, y: 1.5 };
     for (const dest of [

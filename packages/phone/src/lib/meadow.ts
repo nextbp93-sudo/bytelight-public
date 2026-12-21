@@ -261,6 +261,6 @@ export function hidingSpots(from: Point, trees: Obstacle[], route: ReturnType<ty
     );
     if (spots.length === 4) break;
   }
-  if (spots.length < 4 || Math.random() < 0.35) add(-5, -22, 'inside the cottage');
+  if (spots.length < 4 || Math.random() < 0.35) add(-6, -23, 'inside the cottage');
   return spots.slice(-4);
 }

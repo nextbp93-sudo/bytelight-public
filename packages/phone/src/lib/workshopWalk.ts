@@ -1,4 +1,11 @@
-import { elevation, floorY, roomName, stairs, upper } from './cottage';
+import {
+  denFurniture,
+  elevation,
+  floorY,
+  roomName,
+  stairs,
+  upper,
+} from './cottage';
 import {
   canTag,
   canMove,
@@ -254,7 +261,14 @@ export function controls() {
           return;
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
-          Object.assign(person, { x, y, z });
+          // Older saves may now be inside furniture. Keep both people in the den.
+          if (Math.abs(y - floorY) < 0.24 && denFurniture(x + 3, z + 21)) {
+            placeAt(
+              person,
+              i ? -6.42 : -5.94,
+              z < -21 ? (z < -24 ? -23.36 : -22.55) : -19.45,
+            );
+          } else Object.assign(person, { x, y, z });
         });
         if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
           mask = s.mask;
@@ -269,6 +283,8 @@ export function controls() {
       }
     },
     world,
+    tapX: -1,
+    tapY: 0,
     request: 0,
     active: 0,
     yaw: 0,

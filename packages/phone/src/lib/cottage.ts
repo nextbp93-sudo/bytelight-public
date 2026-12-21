@@ -9,6 +9,15 @@ export const footprint = (x: number, z: number) =>
     Math.max(Math.abs(x + 3) - 5, Math.abs(z + 21) - 4),
     Math.max(Math.abs(x + 1.5) - 10.6, Math.abs(z + 21) - 2.55),
   );
+// Ground floor only; coordinates relative to the cottage centre.
+export function denFurniture(u: number, v: number) {
+  return u < -1.2 && u > -4.85 && (
+    (u > -2.49 && Math.abs(v + 0.1) < 1.42) || // velvet sofa
+    (u < -3.88 && Math.abs(v + 2.06) < 0.73) || // record cabinet
+    (v < -2.94 && v > -3.9) || // bookcases
+    Math.hypot(u + 3.13, v + 0.07) < 0.68 // tea table
+  );
+}
 export function roomBlocked(x: number, z: number, high = false) {
   const u = x + 3,
     v = z + 21,
@@ -27,6 +36,7 @@ export function roomBlocked(x: number, z: number, high = false) {
   if (a < 5.4 && b < 4.4) {
     if (b > 3.55) return v < 0 || a > 0.71;
     if (a > 4.55) return b > 0.59;
+    if (denFurniture(u, v)) return true;
     if (u < -1.53 && u > -4.28 && v < -2.79) return true;
     return a > 0.65 && a < 1.45 && Math.abs(b - 1.54) < 0.77;
   }
