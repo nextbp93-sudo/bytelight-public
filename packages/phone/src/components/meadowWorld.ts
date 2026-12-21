@@ -1,3 +1,4 @@
+import { garden } from './meadowGarden';
 import { walkers } from './meadowWalkers';
 import { inkFigures, storySky } from './meadowInk';
 import * as T from 'three';
@@ -73,15 +74,20 @@ export function build(
       y = height(x, z);
     pos.setY(i, y);
     const path = Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.86 && shore(x, z) > 1.05;
-    const color = new T.Color(shore(x, z) < 1.14 ? 0xd6b980 : path ? 0xd4ad73 : 0x79a864);
-    if (!path && shore(x, z) > 1.14)
-      color.lerp(new T.Color(0xb1bd69), 0.48 + 0.36 * Math.sin(x * 0.32 + z * 0.4) + rand() * 0.13);
+    // Consume the original seed so trees, collisions and hiding places stay put.
+    if (!path && shore(x, z) > 1.14) rand();
+    const color = new T.Color(shore(x, z) < 1.12 ? 0xffdfac : 0xffffff);
     colors.push(color.r, color.g, color.b);
   }
   ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   ground.computeVertexNormals();
-  scene.add(new T.Mesh(ground, new T.MeshLambertMaterial({ vertexColors: true })));
-  const water = shape(scene, pole, 0x4fa6b3, pond.x, -0.04, pond.z, 6.6, 0.1, 5.3);
+  const soil = new T.MeshLambertMaterial({ vertexColors: true });
+  scene.add(new T.Mesh(ground, soil));
+  const lake = new T.MeshBasicMaterial();
+  const water = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 64), lake);
+  water.scale.set(6.6, 0.1, 5.3);
+  water.position.set(pond.x, -0.04, pond.z);
+  scene.add(water);
   const crowns: Obstacle[] = [];
   let tree = -1;
   const fades: Array<(values: number[]) => void> = [];
@@ -96,17 +102,17 @@ export function build(
     w: number,
     h: number,
     d: number,
+    angle?: number,
   ) {
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, d);
-    dummy.rotation.y = rand() * 6.28;
+    dummy.rotation.y = angle ?? rand() * 6.28;
     dummy.updateMatrix();
     if (!batches.has(g)) batches.set(g, []);
     batches.get(g)!.push({ tree, matrix: dummy.matrix.clone(), color: new T.Color(c) });
   }
   const obstacles: Obstacle[] = [];
-  const blade = new T.ConeGeometry(1, 1, 3, 1, true);
-  const bud = new T.OctahedronGeometry();
+  const leaves = [0, 1, 2].map(() => new T.PlaneGeometry(1, 1));
   const stars = [
     [-1.1, 3],
     [11, -6],
@@ -146,46 +152,53 @@ export function build(
     tree = crowns.push({ x, z, r: s * (i % 4 ? 1.52 : 2.55) }) - 1;
     obstacles.push({ x, z, r: 0.36 + s * 0.25 });
     scatter(pole, 0x6e443c, x, y + 1.42 * s, z, 0.2 * s, 3.4 * s, 0.2 * s);
-    if (i % 4) {
-      for (let j = 0; j < 3; j++)
-        scatter(
-          cone,
-          [0x235353, 0x31635a, 0x49805c][j],
-          x,
-          y + (2.6 + j * 0.92) * s,
-          z,
-          (1.52 - j * 0.27) * s,
-          2.9 * s,
-          (1.52 - j * 0.27) * s,
-        );
-    } else {
-      for (let j = 0; j < 5; j++)
-        scatter(
-          ball,
-          [0xb44e68, 0xe98088, 0xf6a0aa, 0xfaafb0, 0xffc0ae][j],
-          x + Math.cos(j * 3) * s,
-          y + (3 + j * 0.3) * s,
-          z + Math.sin(j * 3) * s,
-          1.55 * s,
-          1.26 * s,
-          1.55 * s,
-        );
-    }
+    const angle = rand() * Math.PI;
+    for (let j = 1; j < (i % 4 ? 3 : 5); j++) rand();
+    const canopy = leaves[i % 4 ? (i % 3 ? 0 : 1) : 2];
+    const w = i % 4 ? 3.94 : 5.7,
+      h = i % 4 ? 5.25 : 4.5;
+    for (let j = 0; j < 3; j++)
+      scatter(
+        canopy,
+        j === 0 ? 0xffffff : 0xe7e3dd,
+        x,
+        y + (1.48 + h / 2) * s,
+        z,
+        w * s,
+        h * s,
+        1,
+        angle + (j * Math.PI) / 3,
+      );
   }
-  tree = -1;
-  for (let i = 0; i < 2350; i++) {
-    const x = rand() * 86 - 43,
-      z = rand() * 86 - 43,
-      y = height(x, z);
-    if (cottageDistance(x, z) < 0.5 || shore(x, z) < 1.1 || Math.abs(x + 2.8 + 2 * Math.cos(z * 0.31)) < 0.95)
-      continue;
-    const h = 0.09 + rand() * 0.25;
-    scatter(blade, i % 2 ? 0x729444 : 0x618d5c, x, y + h * 0.31, z, 0.065, h * 1.55, 0.065);
-    if (i % 3 === 0)
-      scatter(bud, [0xfffbe1, 0xffcc49, 0xd591dc, 0xfff8d9][i % 4], x, y + h, z, 0.094, 0.065, 0.094);
-  }
+  const planting = garden(scene, crowns);
+  soil.map = planting.turf;
+
+  lake.onBeforeCompile = (shader) => {
+    shader.uniforms.clockTime = planting.time;
+    shader.fragmentShader =
+      'uniform float clockTime; varying vec3 pool;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      float wave=sin(pool.z*31.+sin(pool.x*4.+clockTime)+clockTime*1.7);
+      float light=sin(pool.x*8.+pool.z*14.+clockTime);
+      float strip=exp(-pow(abs(pool.x-2.7+wave*.38),2.)*.64);
+      diffuseColor.rgb=mix(vec3(.065,.26,.29),vec3(.56,.46,.5),.43+.34*sin(pool.z*.45)+wave*.035);
+      diffuseColor.rgb+=vec3(.7,.48,.22)*(strip*.55+smoothstep(1.6,2.,wave+light)*(.33+strip));`,
+      );
+    shader.vertexShader =
+      'varying vec3 pool;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\npool=(modelMatrix*vec4(position,1.)).xyz;',
+      );
+  };
   for (const [geo, batch] of batches) {
-    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ flatShading: true }), batch.length);
+    const map = planting.treeMaps[leaves.findIndex((l) => l === geo)];
+    const material = map
+      ? new T.MeshBasicMaterial({ map, side: T.DoubleSide, alphaTest: 0.44 })
+      : new T.MeshLambertMaterial({ flatShading: true });
+    const mesh = new T.InstancedMesh(geo, material, batch.length);
     // Dither individual trees without making the whole forest transparent or splitting draw calls.
     if (batch.some((b) => b.tree >= 0)) {
       const fade = new T.InstancedBufferAttribute(new Float32Array(batch.length).fill(1), 1);
@@ -892,6 +905,7 @@ export function build(
           : ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8],
       );
     }
+    planting.time.value = t;
     water.position.y = -0.04 + Math.sin(t) * 0.008;
     rings.forEach((m, i) => {
       const f = (i * 0.21 + t * 0.29) % 1;
@@ -963,6 +977,7 @@ export function build(
     cancelAnimationFrame(frame);
     resize.disconnect();
     abort.abort();
+    planting.dispose();
     pair.dispose();
     scene.traverse((object) => {
       if (object instanceof T.Mesh) {
