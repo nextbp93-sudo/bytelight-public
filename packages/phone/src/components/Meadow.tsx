@@ -72,6 +72,25 @@ export default function Meadow({
     [left, remain] = useState(0);
   const [draft, write] = useState(''),
     [chat, talk] = useState(false);
+  // Only volunteered text, never world events or a position snapshot.
+  const outbox = useRef<string[]>([]);
+  const [queued, pending] = useState(0);
+  function clearQueue() {
+    outbox.current = [];
+    pending(0);
+  }
+  function submitTalk() {
+    const words = draft.trim();
+    if (!words || !online.current || outbox.current.length >= 5) return;
+    if (mode.current === 'off' && !current.current) {
+      void invite('Jaclyn speaks', words);
+      return;
+    }
+    outbox.current.push(words);
+    pending(outbox.current.length);
+    write('');
+    talk(false);
+  }
   const online = useRef(connected);
   online.current = connected;
   function halt() {
@@ -89,6 +108,11 @@ export default function Meadow({
   }
   function cancel() {
     halt();
+    clearQueue();
+    if (mode.current !== 'off') {
+      write('');
+      talk(false);
+    }
     session.current.seeking = false;
     stage('off');
     pauseWalk(false);
@@ -98,13 +122,22 @@ export default function Meadow({
     const walking = budget.current.left > 0 && budget.current.until > Date.now();
     halt();
     if (mode.current === 'seek') stage('paused');
-    if (mode.current === 'off') pauseWalk(walking);
+    if (mode.current === 'off') {
+      pauseWalk(walking);
+      if (outbox.current.length) {
+        const unsent = outbox.current;
+        clearQueue();
+        write((previous) => [...unsent, previous].filter(Boolean).join('\n'));
+        talk(true);
+      }
+    }
   }
   function allowed() {
     return online.current && !document.hidden && !active.current;
   }
   function hide() {
     cancel();
+    write('');
     talk(false);
     show(false);
     session.current.seeking = true;
@@ -143,15 +176,16 @@ export default function Meadow({
     current.current = token;
     wait(true);
     show(false);
-    say(
-      seeking
-        ? 'Searching · ' + (sweep.current + 1)
-        : look
-          ? 'Sending Ash’s view…'
-          : text
-            ? 'You · ' + text
-            : 'Waiting for Ash · keep walking…',
-    );
+    if (event !== 'Jaclyn replies')
+      say(
+        seeking
+          ? 'Searching · ' + (sweep.current + 1)
+          : look
+            ? 'Sending Ash’s view…'
+            : text
+              ? 'You · ' + text
+              : 'Waiting for Ash · keep walking…',
+      );
     try {
       const photo = look ? await session.current.look?.() : undefined;
       if (look && !photo) throw new Error('No view');
@@ -177,6 +211,11 @@ export default function Meadow({
           return;
         }
         unlink.current = close;
+        const clues =
+          seeking && outbox.current.length
+            ? '\nJaclyn says during the hunt (answer her briefly while searching; only these volunteered clues are allowed): ' +
+              JSON.stringify(outbox.current)
+            : '';
         send(
           id,
           seeking
@@ -184,9 +223,10 @@ export default function Meadow({
                 token +
                 '. Search pass ' +
                 (sweep.current + 1) +
-                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
+                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, automatic hints, past positions or other tools. If you see Jaclyn in purple, approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
                 token +
-                ':stay] which ends this pass.]'
+                ':stay] which ends this pass.]' +
+                clues
             : '[Elsewhere Together. Automatic game event: ' +
                 event +
                 '. Use the bytelight MCP elsewhere tool with token ' +
@@ -195,6 +235,7 @@ export default function Meadow({
                 token +
                 ':stay] which keeps any MCP movement.]',
         );
+        if (clues) clearQueue();
       } else if (photo) {
         const form = new FormData();
         form.append('file', photo, 'meadow.jpg');
@@ -225,7 +266,7 @@ export default function Meadow({
             ':meet] replacing meet with your choice.]' +
             (text ? '\n' + text : ''),
         );
-      if (text) {
+      if (text && event === 'Jaclyn speaks') {
         write('');
         talk(false);
       }
@@ -311,6 +352,11 @@ export default function Meadow({
                           go: 'Exploring',
                         }[choice.goal]),
             );
+            if (outbox.current.length) {
+              const next = outbox.current.join('\n');
+              clearQueue();
+              void invite('Jaclyn replies', next);
+            }
             return;
           }
         } catch {
@@ -428,13 +474,25 @@ export default function Meadow({
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
       <div className="meadow-top">
         <button onClick={back}>‹ Rooms</button>
-        {!ash && !state && round === 'off' && (
-          <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>
+        {!ash && !state && (
+          <button
+            onClick={() => {
+              actions(false);
+              talk(!chat);
+            }}
+          >
+            {chat ? 'Close' : 'Talk'}
+          </button>
         )}
         <span>
           ⌂ {bearing} · ✦ {stars}/6
         </span>
       </div>
+      {queued > 0 && (
+        <small className="meadow-queued" role="status">
+          {queued} queued · {round === 'hide' ? 'when ready' : round === 'paused' ? 'on resume' : 'next turn'}
+        </small>
+      )}
       {state ? (
         <p>{state}</p>
       ) : note ? (
@@ -502,18 +560,20 @@ export default function Meadow({
           className="meadow-talk"
           onSubmit={(e) => {
             e.preventDefault();
-            if (draft.trim() && !current.current) void invite('Jaclyn speaks', draft.trim());
+            submitTalk();
           }}
         >
           <input
             autoFocus
             aria-label="Talk to Ash"
             value={draft}
-            placeholder="Say something…"
+            placeholder={round === 'off' ? 'Say something…' : 'Give Ash a clue…'}
             maxLength={600}
             onChange={(e) => write(e.target.value)}
           />
-          <button disabled={!connected || joining || !draft.trim()}>{joining ? 'Waiting…' : 'Send'}</button>
+          <button disabled={!connected || queued >= 5 || !draft.trim()}>
+            {queued >= 5 ? 'Full' : 'Send'}
+          </button>
         </form>
       )}
       {!ash && !state && !chat && round === 'off' && (

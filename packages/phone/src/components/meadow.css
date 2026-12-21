@@ -178,3 +178,24 @@
     padding-inline: 9px;
   }
 }
+.meadow-queued {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--sat, 0px) + 66px);
+  padding: 4px 12px;
+  white-space: nowrap;
+  color: #ffebba;
+  background: #291931ed;
+  border-radius: 16px;
+  pointer-events: none;
+}
+.meadow:has(.meadow-queued) p {
+  top: calc(var(--sat, 0px) + 96px);
+}
+.meadow:has(.meadow-talk) .meadow-queued {
+  top: calc(var(--sat, 0px) + 130px);
+}
+.meadow:has(.meadow-talk):has(.meadow-queued) p {
+  top: calc(var(--sat, 0px) + 159px);
+}
