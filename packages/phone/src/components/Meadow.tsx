@@ -5,6 +5,7 @@ import { apiFetch, sendUserMessageToThread } from '../bytelight';
 import { Together } from '../lib/together';
 import { decision, nextSweep, type Touch, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
+import Doorstep from './Doorstep';
 
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
 export default function Meadow({
@@ -22,6 +23,7 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
+  const [doorstep, openDoorstep] = useState(false);
   const [saved] = useState(loadBookmark);
   const [round, setRound] = useState<Round>(saved && saved.mode !== 'together' ? saved.mode : 'off');
   const mode = useRef(round);
@@ -549,6 +551,7 @@ export default function Meadow({
     pulse();
   }
   useEffect(() => {
+    if (doorstep) return;
     if (!together) return;
     const interval = window.setInterval(() => {
       if (Date.now() >= budget.current.until && !current.current) {
@@ -622,7 +625,8 @@ export default function Meadow({
       el.removeEventListener('webglcontextlost', fail);
       dispose?.();
     };
-  }, []);
+  }, [doorstep]);
+  if (doorstep) return <Doorstep back={() => openDoorstep(false)} />;
   return (
     <div className="meadow">
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
@@ -699,6 +703,7 @@ export default function Meadow({
           </button>
           {menu && (
             <div className="meadow-actions">
+              <button onClick={() => openDoorstep(true)}>Painted doorway</button>
               <button
                 onClick={() => {
                   session.current.storybook = !ink;

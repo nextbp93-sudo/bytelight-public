@@ -12,6 +12,43 @@
   -webkit-user-select: none;
   touch-action: none;
 }
+.doorstep-study {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: #f3e6d0;
+  color: #3d2a22;
+  font: 15px Georgia, serif;
+  touch-action: none;
+}
+.doorstep-study::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .14;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.72' numOctaves='3' seed='12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
+}
+.doorstep-study canvas { width: 100%; height: 100%; display: block; }
+.doorstep-study button,
+.doorstep-title,
+.doorstep-study small,
+.doorstep-study p {
+  position: absolute;
+  z-index: 2;
+  background: #f3e6d0dd;
+  border: 1px solid #6a475277;
+  color: #3d2a22;
+  border-radius: 22px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 20px #5f3f4930;
+}
+.doorstep-back { top: calc(var(--sat, 0px) + 14px); left: 14px; min-height: 44px; }
+.doorstep-title { top: calc(var(--sat, 0px) + 14px); right: 14px; }
+.doorstep-study small,
+.doorstep-study p { bottom: calc(env(safe-area-inset-bottom) + 18px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .meadow canvas {
   width: 100%;
   height: 100%;
