@@ -2,7 +2,8 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { apiFetch } from '../bytelight/api';
-import { footprint, floorY, stairs, upper } from '../lib/cottage';
+import { cottageView } from '../lib/cottageView';
+import { floorY, upper } from '../lib/cottage';
 
 export async function loadCottage(signal: AbortSignal) {
   const response = await apiFetch('/api/files/f3a4469e-edba-45f3-8d09-943fff5ee722', { signal });
@@ -18,20 +19,21 @@ export function cottage(scene: T.Scene, house: T.Group, renderer: T.WebGLRendere
   house.add(hinge);
   const sky = new T.Plane(new T.Vector3(0, -1, 0), 100);
   const wall = new T.Plane(new T.Vector3(0, 0, -1), 100);
-  const upstairs: T.Object3D[] = [],
-    covers: T.Object3D[] = [];
+  const landing = wall.clone();
   renderer.localClippingEnabled = true;
   for (const o of [...house.children]) {
     if (!(o instanceof T.Mesh)) continue;
     if (o.name.startsWith('Door')) hinge.attach(o);
-    if (/^(04|Nursery)/.test(o.name)) upstairs.push(o);
-    if (/^(05|07|09)/.test(o.name)) covers.push(o);
     const m = o.material;
     m.side = T.DoubleSide;
     if (m.transparent) m.depthWrite = false;
     // Keep the floorboards underfoot when the near walls peel away.
     const floor = /^(bf8051|d09964|cf9360|d69c68|ca9259)$/.test(m.name);
-    m.clippingPlanes = floor ? [sky] : [sky, wall];
+    // Some boards on both floors share a material in the GLB.
+    if (floor && o.name.startsWith('04')) {
+      o.material = m.clone();
+      o.material.clippingPlanes = [sky, landing];
+    } else m.clippingPlanes = floor ? [sky] : [sky, wall];
   }
   house.position.set(-3, floorY, -21);
   scene.add(house);
@@ -43,23 +45,22 @@ export function cottage(scene: T.Scene, house: T.Group, renderer: T.WebGLRendere
     // Temporary dollhouse cutaway only for the local camera. The companion
     // camera must never see through walls during hide and seek.
     cut(p: T.Vector3, eye: T.Vector3, yaw: number) {
-      const near = footprint(p.x, p.z) < 0.68;
-      const climbing = stairs(p.x, p.z);
-      if (near) {
-        covers.forEach((o) => (o.visible = false));
-        const high = upper(p);
-        upstairs.forEach((o) => (o.visible = high || climbing));
-        sky.constant = p.y + 2.15;
-      }
-      if (near || footprint(eye.x, eye.z) < 1) {
-        wall.normal.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-        wall.constant = -wall.normal.dot(p) + (near ? 0.37 : 0.76);
-      }
+      const { ceiling, behind } = cottageView(p, eye);
+      const x = -Math.sin(yaw),
+        z = -Math.cos(yaw);
+      sky.normal.set(0.025 * x, -1, 0.025 * z).normalize();
+      sky.constant = -sky.normal.dot(p) + ceiling - p.y;
+      // Tilt the cut slightly so that passing a parallel wall reveals
+      // the room gradually from the top down, not in a single frame.
+      wall.normal.set(x, -0.24, z).normalize();
+      wall.constant = -wall.normal.dot(p) + behind + 0.28;
+      // An upper floor in front of the stair camera is a ceiling until
+      // we reach the landing. Slide its near edge back as we climb.
+      landing.copy(wall);
+      landing.constant += 9 * T.MathUtils.smoothstep(p.y - floorY, 2.65, 3);
     },
     restore() {
-      sky.constant = wall.constant = 100;
-      upstairs.forEach((o) => (o.visible = true));
-      covers.forEach((o) => (o.visible = true));
+      sky.constant = wall.constant = landing.constant = 100;
     },
   };
 }

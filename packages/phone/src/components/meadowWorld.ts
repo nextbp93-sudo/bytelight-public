@@ -917,19 +917,19 @@ export function build(
     focus.lerp(centre, 1 - Math.exp(-dt * 11));
     const inside = cottageDistance(p.x, p.z) < 0.68;
     const closeness = 1 - T.MathUtils.smoothstep(cottageDistance(p.x, p.z), 0.6, 1.7);
-    const tilt = T.MathUtils.lerp(pitch, Math.max(pitch, 0.67), closeness);
-    const rayX = Math.sin(yaw) * Math.cos(tilt),
-      rayZ = Math.cos(yaw) * Math.cos(tilt);
+
+    const rayX = Math.sin(yaw) * Math.cos(pitch),
+      rayZ = Math.cos(yaw) * Math.cos(pitch);
     let arm = cam.aspect < 1 ? 6.5 - 1.5 * closeness : 4.4 - 0.3 * closeness;
     for (let n = 0.55; n < arm; n += 0.28) {
       const x = focus.x + rayX * n,
         z = focus.z + rayZ * n;
-      if (height(x, z) + 0.23 > focus.y + n * Math.sin(tilt)) {
+      if (height(x, z) + 0.23 > focus.y + n * Math.sin(pitch)) {
         arm = Math.max(1.5, n - 0.4);
         break;
       }
     }
-    cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(tilt) * arm, focus.z + rayZ * arm);
+    cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(pitch) * arm, focus.z + rayZ * arm);
     crowns.forEach((tree, i) => {
       const hidden = occludes(p, cam.position, tree) || occludes(focus, cam.position, tree);
       visibility[i] = hidden ? Math.max(0, visibility[i] - dt * 12) : Math.min(1, visibility[i] + dt * 4);
@@ -954,9 +954,12 @@ export function build(
       !stairs(other.x, other.z) &&
       cottageDistance(other.x, other.z) < 0
     );
-    renderer.render(scene, cam);
-    companion.visible = true;
-    home.restore();
+    try {
+      renderer.render(scene, cam);
+    } finally {
+      companion.visible = true;
+      home.restore();
+    }
   }
   frame = requestAnimationFrame(tick);
   return () => {
