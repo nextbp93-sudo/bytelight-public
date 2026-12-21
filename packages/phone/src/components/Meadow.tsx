@@ -583,6 +583,7 @@ export default function Meadow({
   const active = useRef(ash);
   const [hint, show] = useState(!saved);
   useEffect(() => {
+    if (doorstep) return;
     let closed = false,
       dispose: (() => void) | undefined;
     const fail = () => {
