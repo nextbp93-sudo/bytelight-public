@@ -157,6 +157,9 @@
   z-index: 2;
 }
 .meadow-actions {
+  max-height: calc(100% - var(--sat, 0px) - 285px);
+  overflow-y: auto;
+  touch-action: pan-y;
   bottom: calc(env(safe-area-inset-bottom) + 213px);
 }
 .meadow-round {

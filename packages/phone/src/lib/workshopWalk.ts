@@ -1,5 +1,8 @@
-import { floorY, roomName, stairs, upper } from './cottage';
+import { elevation, floorY, roomName, stairs, upper } from './cottage';
 import {
+  canTag,
+  canMove,
+  hidingSpots,
   shore,
   height,
   walk,
@@ -25,9 +28,107 @@ export function controls() {
   let path: Point[] = [],
     cooldown = 0;
   let pending: ((data: string) => void) | undefined;
+  const stars = [
+    [-1.1, 3],
+    [11, -6],
+    [-9, -13],
+    [-31, 13],
+    [29, 20],
+    [13, -34],
+  ].map(([x, z]) => ({ x, z }));
+  const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+  const arrow = (x: number, z: number, yaw: number) =>
+    ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][
+      ((Math.round(((Math.atan2(x, z) - yaw) * 4) / Math.PI) % 8) + 8) % 8
+    ];
+  const placeAt = (p: typeof ash, x: number, z: number, high = false) =>
+    Object.assign(p, { x, z, y: elevation(x, z, high, height(x, z)) });
+  let mask = 0,
+    pose = '',
+    remaining = 0,
+    facing = 0,
+    approaching = 0,
+    guide = '';
   const world: WalkSession = {
     goal: 'stay',
     snapshot: 'ready',
+    cover: () => hidingSpots(jaclyn, trees, (plan ??= planner(trees))),
+    conceal: ({ x, z }) => {
+      stick.stop();
+      remaining = 0;
+      placeAt(ash, x, z);
+      heading = Math.atan2(jaclyn.x - x, jaclyn.z - z);
+    },
+    tag: () => canTag(jaclyn, ash, trees),
+    hint: (level) => {
+      const d = gap(jaclyn, ash);
+      const heat =
+        d < 3
+          ? 'Burning up!'
+          : d < 10
+            ? 'Hot'
+            : d < 20
+              ? 'Warm'
+              : d < 32
+                ? 'Cool'
+                : 'Freezing';
+      return (
+        heat +
+        (level > 1
+          ? ' · ' + arrow(jaclyn.x - ash.x, jaclyn.z - ash.z, stick.yaw)
+          : '') +
+        (level > 2
+          ? cottageDistance(ash.x, ash.z) < 0
+            ? ' · Check indoors'
+            : ' · Try the meadow'
+          : '')
+      );
+    },
+    doorstep: () => {
+      stick.stop();
+      remaining = 0;
+      stick.pitch = 0.24;
+      stick.yaw = 0;
+      people.forEach((p, i) => placeAt(p, -3.39 + i * 1.04, -14.4));
+    },
+    gesture: (kind) => {
+      if (
+        world.seeking ||
+        !canTag(jaclyn, ash, trees) ||
+        people.some((p) => stairs(p.x, p.z))
+      )
+        return false;
+      const angle = Math.atan2(ash.x - jaclyn.x, ash.z - jaclyn.z);
+      const d = kind === 'hand' ? 0.94 : kind === 'kiss' ? 0.36 : 0.39;
+      const target = {
+        x: jaclyn.x + Math.sin(angle) * d,
+        z: jaclyn.z + Math.cos(angle) * d,
+        y: jaclyn.y,
+      };
+      if (
+        !canMove(jaclyn, target.x, target.z, trees) ||
+        !canTag(jaclyn, target, trees) ||
+        stairs(target.x, target.z)
+      )
+        return false;
+      placeAt(ash, target.x, target.z, upper(jaclyn));
+      world.goal = 'stay';
+      world.turn = 0;
+      world.revision++;
+      world.holding = kind === 'hand';
+      pose = kind;
+      remaining = world.holding ? 0 : 2.2;
+      facing = world.holding ? angle - Math.PI / 2 : angle;
+      heading = world.holding ? facing : angle + Math.PI;
+      world.notice?.(
+        kind === 'hand'
+          ? 'We joined hands'
+          : kind === 'hug'
+            ? 'We hugged'
+            : 'We kissed',
+      );
+      return true;
+    },
     revision: 0,
     ahead: () => ({
       x: ash.x + 1.6 * Math.sin(heading),
@@ -64,13 +165,18 @@ export function controls() {
       cooldown = 0;
     }
     const meet = world.goal === 'meet';
+    const gapTo = (p: Point) => Math.hypot(ash.x - p.x, ash.z - p.z);
     const dest = meet
       ? jaclyn
-      : world.goal === 'pond'
-        ? { x: 4, z: 1 }
-        : world.goal === 'go'
-          ? world.point
-          : null;
+      : world.goal === 'star'
+        ? stars
+            .filter((_, i) => !(mask & (1 << i)))
+            .sort((a, b) => gapTo(a) - gapTo(b))[0]
+        : world.goal === 'pond'
+          ? { x: 4, z: 1 }
+          : world.goal === 'go'
+            ? world.point
+            : null;
     if (!dest) return;
     const gap = Math.hypot(dest.x - ash.x, dest.z - ash.z);
     if (upper(dest) === upper(ash) && gap < (meet ? 1.25 : 0.08)) {
@@ -79,7 +185,8 @@ export function controls() {
       cooldown = 0;
       return;
     }
-    if (world.goal === 'go') path = [dest];
+    if (world.goal === 'go' && gap < 1.9 && upper(ash) === upper(dest))
+      path = [dest];
     else if ((cooldown -= dt) <= 0) {
       plan ??= planner(trees);
       path = plan(ash, dest);
@@ -106,9 +213,20 @@ export function controls() {
   let last = place(),
     anchor = { ...jaclyn };
   const stick = {
+    count: (_n: number) => {},
+    resetStars() {
+      mask = 0;
+      this.count(0);
+    },
+    collected: () => stars.filter((_, i) => mask & (1 << i)).length,
+    starData: () =>
+      JSON.stringify(
+        stars.map(({ x, z }) => [x + 3, height(x, z) - floorY + 1, z + 21]),
+      ),
     save() {
       return JSON.stringify({
         people,
+        mask,
         heading,
         yaw: this.yaw,
         pitch: this.pitch,
@@ -138,6 +256,8 @@ export function controls() {
           const { x, y, z } = s.people[i];
           Object.assign(person, { x, y, z });
         });
+        if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
+          mask = s.mask;
         this.active = s.active;
         this.yaw = s.yaw;
         this.pitch = s.pitch;
@@ -171,6 +291,7 @@ export function controls() {
     },
     setTrees(data: string) {
       trees = JSON.parse(data);
+      plan = undefined;
     },
     step(dt: number) {
       const p = people[this.active],
@@ -180,28 +301,69 @@ export function controls() {
       const speed =
         cottageDistance(x, z) < 1.6 ? (stairs(x, z) ? 0.26 : 0.4) : 1;
       const [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
+      remaining = Math.max(0, remaining - dt);
+      if (dx || dz || world.seeking || this.active) remaining = 0;
       if (dx || dz) walk(p, dx, dz, trees);
+      if (world.holding && (p.x !== x || p.z !== z)) {
+        const tx = o.x + p.x - x,
+          tz = o.z + p.z - z;
+        if (
+          stairs(p.x, p.z) ||
+          stairs(tx, tz) ||
+          !canMove(o, tx, tz, trees) ||
+          !canTag(p, Object.assign({}, p, { x: tx, z: tz }), trees)
+        ) {
+          world.holding = false;
+          world.singleFile?.();
+        } else placeAt(o, tx, tz, upper(o));
+      }
       if (this.active === 0) {
-        moveAsh(dt);
+        if (!world.holding && !remaining) moveAsh(dt);
+        if (world.approach) {
+          const kind = world.approach;
+          const ready = gap(jaclyn, ash) < 1.5 && world.gesture?.(kind, true);
+          if (ready || (approaching += dt) > 15) {
+            world.approach = undefined;
+            world.goal = 'stay';
+            world.arrived?.(ready ? kind : null);
+          }
+        } else approaching = 0;
         if (p.x !== x || p.z !== z) {
           const here = place();
           if (
             here !== last ||
             Math.hypot(jaclyn.x - anchor.x, jaclyn.z - anchor.z) > 12
           ) {
-            world.notice?.('Jaclyn reached ' + here);
+            if (!world.seeking) world.notice?.('Jaclyn reached ' + here);
             last = here;
             anchor = { ...jaclyn };
           }
         }
       } else if (x !== p.x || z !== p.z) heading = Math.atan2(p.x - x, p.z - z);
-      world.events = [
-        'Ash: ' +
-          (roomName(ash.x, ash.z, upper(ash)) || 'Meadow') +
-          '; ' +
-          world.goal,
-      ];
+      const next = roomName(x, z, upper(p)) || arrow(x + 3, z + 17, this.yaw);
+      if (next !== guide) {
+        guide = next;
+        world.guide?.(guide);
+      }
+      if (!world.seeking)
+        stars.forEach((star, i) => {
+          if (
+            mask & (1 << i) ||
+            !people.some((person) => gap(person, star) < 1.05)
+          )
+            return;
+          mask |= 1 << i;
+          this.count(this.collected());
+          world.notice?.('A star collected');
+          if (world.goal === 'star') {
+            world.goal = 'stay';
+            path = [];
+          }
+        });
       return {
+        mask,
+        pose: world.holding ? 'hand' : remaining ? pose : '',
+        facing,
         x: p.x + 3,
         y: p.y - floorY,
         z: p.z + 21,

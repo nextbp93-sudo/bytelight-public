@@ -1,10 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { apiFetch } from '../bytelight/api';
 import { controls } from '../lib/workshopWalk';
-import type { MeadowProps } from './Meadow';
-import { link } from '../lib/meadowLink';
-import { Together } from '../lib/together';
-import { decision } from '../lib/meadow';
 // Private, version-pinned Home attachments. Verify both before executing code.
 const packages = [
   [
@@ -12,44 +8,33 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    'fa29b93a-fd91-46c4-b584-d07de9bbf56f',
-    'df42389731a1e60c4cb52e4a3a8252fbedb123c15315faeb0dcbdbc038bb042e',
+    'e49d40e1-eadc-499c-844c-6887e5063773',
+    'b912c10ba890d3889809cb2815c362c8ac5c84b69d6da6501390f61c05372304',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
   const res = await apiFetch('/api/files/' + id, { signal });
-  if (!res.ok) throw Error('Workshop unavailable');
+  if (!res.ok) throw Error('Elsewhere unavailable');
   const data = await res.arrayBuffer();
   const hash = Array.from(
     new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
     (b) => b.toString(16).padStart(2, '0'),
   ).join('');
-  if (hash !== digest) throw Error('Workshop package mismatch');
+  if (hash !== digest) throw Error('Elsewhere package mismatch');
   return new Uint8Array(data);
 }
 
-export default function Workshop({
-  back,
-  connected,
-  create,
-  thread,
-  read,
-  send,
-}: MeadowProps) {
+export default function GodotView({
+  stick,
+  status,
+  move,
+}: {
+  stick: ReturnType<typeof controls>;
+  status: React.Dispatch<React.SetStateAction<string>>;
+  move: () => void;
+}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const bookmark = 'elsewhere.workshop.v1';
-  const [stick] = useState(() => {
-    const s = controls();
-    try {
-      s.restore(localStorage.getItem(bookmark) || '');
-    } catch {}
-    return s;
-  });
-  const [budget] = useState(() => new Together());
-  const [together, join] = useState(false);
-  const [left, count] = useState(0);
-  const [chat, talk] = useState(false);
-  const [draft, write] = useState('');
   useEffect(() => {
     const save = () => {
       try {
@@ -66,135 +51,6 @@ export default function Workshop({
       document.removeEventListener('visibilitychange', save);
     };
   }, [stick]);
-  const [ash, swap] = useState(stick.active === 1);
-  const [message, status] = useState('Opening the Godot cottage…');
-  const [busy, setBusy] = useState(false);
-  const [words, say] = useState('');
-  const session = useRef<{
-    token: string;
-    close?: () => void;
-    timer?: number;
-  } | null>(null);
-  const created = useRef<string | undefined>(undefined);
-  function end(continueWalk = false) {
-    const turn = session.current;
-    session.current = null;
-    clearTimeout(turn?.timer);
-    turn?.close?.();
-    if (!continueWalk) {
-      budget.stop();
-      join(false);
-      stick.stop();
-    }
-    setBusy(false);
-  }
-  useEffect(() => {
-    function pause(event: Event) {
-      if (
-        (document.hidden || event?.type === 'pagehide') &&
-        (session.current || budget.left)
-      ) {
-        end();
-        say('Visit paused. Invite Ash again when you’re back.');
-      }
-    }
-    if (!connected && (session.current || budget.left)) {
-      end();
-      say('Visit disconnected.');
-    }
-    document.addEventListener('visibilitychange', pause);
-    window.addEventListener('pagehide', pause);
-    return () => {
-      window.removeEventListener('pagehide', pause);
-      document.removeEventListener('visibilitychange', pause);
-    };
-  }, [connected]);
-  useEffect(() => () => end(), []);
-  useEffect(() => {
-    if (!together) return;
-    stick.world.notice = (event) => budget.notice(event);
-    const tick = () => {
-      if (document.hidden || !connected) return;
-      if (Date.now() >= budget.until) {
-        end();
-        say('Together ended.');
-        return;
-      }
-      if (session.current || chat) return;
-      const reason = budget.next(Date.now());
-      count(budget.left);
-      if (reason) void invite(reason);
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => {
-      clearInterval(timer);
-      stick.world.notice = undefined;
-    };
-  }, [together, connected, chat, thread]);
-  async function invite(reason = 'One visit', text = '') {
-    if (document.hidden || session.current || !connected || stick.active !== 0)
-      return;
-    const token = crypto.randomUUID();
-    session.current = { token };
-    const live = () => session.current?.token === token && !document.hidden;
-    setBusy(true);
-    if (!together || text || reason === 'Together Mode began')
-      say(text ? 'Sent to Ash…' : 'Inviting Ash…');
-    session.current.timer = window.setTimeout(() => {
-      if (session.current?.token === token) {
-        end();
-        say('Visit timed out. Try inviting Ash again.');
-      }
-    }, 90000);
-    try {
-      const id = thread || created.current || (await create());
-      if (!live()) return;
-      created.current = id;
-      const close = await link(id, token, stick.world, live, say);
-      if (!live()) {
-        close();
-        return;
-      }
-      session.current!.close = close;
-      send(
-        id,
-        '[Elsewhere meadow Together invitation · Godot Workshop. Use bytelight MCP elsewhere token ' +
-          token +
-          ' now. Start with look: a single live forward view from your eyes. Jaclyn wears peach and jeans. Choose your own movement: left/right rotate 90 degrees, step goes forward, meet follows Jaclyn, pond heads to the bank, stay stops. Look again after moving. Only describe what you see; say if no image. No star or touch here. Up to 10 sequential actions. One short reply ending [walk:' +
-          token +
-          ':stay] closes this turn. ' +
-          reason +
-          '.]' +
-          (text ? ' Jaclyn says: ' + text : ''),
-      );
-      const poll = async () => {
-        if (!live()) return;
-        try {
-          const rows = await read(id);
-          if (!live()) return;
-          const reply = rows.map((r) => decision(r, token)).find(Boolean);
-          if (reply) {
-            const keep =
-              together && budget.left > 0 && Date.now() < budget.until;
-            if (keep) budget.defer(Date.now());
-            end(keep);
-            say(reply.words || 'Visit finished.');
-            return;
-          }
-        } catch {
-          /* Retry a transient read until the visit expires. */
-        }
-        if (live()) window.setTimeout(poll, 1500);
-      };
-      window.setTimeout(poll, 1200);
-    } catch {
-      if (session.current?.token === token) {
-        end();
-        say('Could not invite Ash. Try again.');
-      }
-    }
-  }
   useEffect(() => {
     const host = frame.current!,
       abort = new AbortController();
@@ -268,7 +124,8 @@ export default function Workshop({
         focusCanvas: false,
         canvasResizePolicy: 0,
         onPrint: (line: string) => {
-          if (line.includes('Cottage ready')) status('');
+          if (line.includes('Cottage ready') && !abort.signal.aborted)
+            status('');
         },
       });
       stop = () => {
@@ -281,7 +138,7 @@ export default function Workshop({
       await engine.startGame();
     };
     const fail = () =>
-      status('Workshop couldn’t open here. Your meadow is safe.');
+      status('Elsewhere couldn’t open here. Your meadow is safe.');
     const timer = setTimeout(
       () =>
         status((m) =>
@@ -320,7 +177,7 @@ export default function Workshop({
       'translate(' + stick.h * 36 + 'px,' + stick.v * 36 + 'px)';
   };
   return (
-    <div className="meadow">
+    <>
       <iframe
         title="Godot cottage"
         ref={frame}
@@ -334,6 +191,7 @@ export default function Workshop({
       <div
         style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
         onPointerDown={(e) => {
+          move();
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         }}
@@ -350,125 +208,21 @@ export default function Workshop({
         }}
         onLostPointerCapture={() => (drag.current = null)}
       />
-      <div className="meadow-top">
-        <button onClick={back}>‹ Meadow</button>
-        {!ash && !message && (
-          <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>
-        )}
-        <span>
-          <a
-            style={{ pointerEvents: 'auto', color: 'inherit' }}
-            target="_blank"
-            rel="noreferrer"
-            href="https://godotengine.org/license/"
-          >
-            Godot
-          </a>{' '}
-          · {ash ? 'Ash' : 'Jaclyn'}
-        </span>
+      <div
+        className="meadow-pad"
+        onPointerDown={(e) => {
+          move();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pad(e);
+        }}
+        onPointerMove={pad}
+        onLostPointerCapture={(e) => {
+          stick.h = stick.v = 0;
+          e.currentTarget.querySelector('i')!.style.transform = '';
+        }}
+      >
+        <i />
       </div>
-      {message ? (
-        <p
-          style={{
-            position: 'absolute',
-            top: '40%',
-            left: '50%',
-            width: '80%',
-          }}
-        >
-          {message}
-        </p>
-      ) : (
-        <>
-          <div
-            className="meadow-pad"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              pad(e);
-            }}
-            onPointerMove={pad}
-            onLostPointerCapture={(e) => {
-              stick.h = stick.v = 0;
-              e.currentTarget.querySelector('i')!.style.transform = '';
-            }}
-          >
-            <i />
-          </div>
-          {chat && !ash && (
-            <form
-              className="meadow-talk"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!connected || session.current || !draft.trim()) return;
-                void invite('Conversation', draft.trim());
-                write('');
-                talk(false);
-              }}
-            >
-              <input
-                aria-label="Talk to Ash"
-                placeholder="Say something…"
-                autoFocus
-                maxLength={600}
-                value={draft}
-                onChange={(e) => write(e.target.value)}
-              />
-              <button disabled={!connected || busy || !draft.trim()}>
-                {busy ? 'Wait…' : 'Send'}
-              </button>
-            </form>
-          )}
-          {words && (
-            <p className="meadow-note" onClick={() => say('')}>
-              {words}
-            </p>
-          )}
-          {!ash && (!busy || together) && (
-            <button
-              className="meadow-invite"
-              style={{ bottom: 'calc(env(safe-area-inset-bottom) + 134px)' }}
-              disabled={!connected}
-              onClick={() => {
-                if (together) {
-                  end();
-                  say('');
-                } else if (!session.current) {
-                  budget.start(Date.now());
-                  count(budget.left);
-                  talk(false);
-                  join(true);
-                }
-              }}
-            >
-              {together ? 'End walk · ' + left : 'Together ✦'}
-            </button>
-          )}
-          {!ash && !together && (
-            <button
-              className="meadow-invite"
-              disabled={!connected}
-              onClick={() => {
-                if (busy) {
-                  end();
-                  say('');
-                } else void invite();
-              }}
-            >
-              {busy ? 'End visit' : 'Invite Ash'}
-            </button>
-          )}
-          <button
-            disabled={busy || together || chat}
-            className="meadow-swap"
-            onClick={() => {
-              stick.active = ash ? 0 : 1;
-              swap(!ash);
-            }}
-          >
-            Switch
-          </button>
-        </>
-      )}
-    </div>
+    </>
   );
 }

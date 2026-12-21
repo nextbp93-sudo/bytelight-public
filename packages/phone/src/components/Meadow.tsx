@@ -7,13 +7,15 @@ import { decision, nextSweep, type Touch, type WalkSession } from '../lib/meadow
 import type { Message } from '../bytelight/protocol';
 
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
-import Workshop from './Workshop';
-export type MeadowProps = Omit<React.ComponentProps<typeof Walk>, 'openWorkshop'>;
+import { controls } from '../lib/workshopWalk';
+import GodotView from './Workshop';
+export type MeadowProps = Omit<React.ComponentProps<typeof Walk>, 'openWorkshop' | 'godot'>;
 export default function Meadow(props: MeadowProps) {
-  const [lab, setLab] = useState(false);
-  return lab ? <Workshop {...props} back={() => setLab(false)} /> : <Walk {...props} openWorkshop={() => setLab(true)} />;
+  const [godot, change] = useState(true);
+  return <Walk key={String(godot)} {...props} godot={godot} openWorkshop={() => change(!godot)} />;
 }
 function Walk({
+  godot,
   openWorkshop,
   back,
   connected,
@@ -22,6 +24,7 @@ function Walk({
   send,
   read,
 }: {
+  godot: boolean;
   openWorkshop: () => void;
   back: () => void;
   connected: boolean;
@@ -30,7 +33,15 @@ function Walk({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
-  const [saved] = useState(loadBookmark);
+  const [saved] = useState(() => (godot ? undefined : loadBookmark()));
+  const [stick] = useState(() => {
+    const s = controls();
+    if (godot)
+      try {
+        s.restore(localStorage.getItem('elsewhere.workshop.v1') || '');
+      } catch {}
+    return s;
+  });
   const [round, setRound] = useState<Round>(saved && saved.mode !== 'together' ? saved.mode : 'off');
   const mode = useRef(round);
   function stage(value: Round) {
@@ -91,6 +102,10 @@ function Walk({
       budget.current.notice(event);
     },
   });
+  if (godot && session.current !== stick.world) {
+    Object.assign(stick.world, session.current, { snapshot: 'ready' });
+    session.current = stick.world;
+  }
   const current = useRef(''),
     created = useRef(''),
     timer = useRef<number>(0);
@@ -283,8 +298,8 @@ function Walk({
               : 'Waiting for Ash · keep walking…',
       );
     try {
-      const photo = look ? await session.current.look?.() : undefined;
-      if (look && !photo) throw new Error('No view');
+      const photo = look && !godot ? await session.current.look?.() : undefined;
+      if (look && !godot && !photo) throw new Error('No view');
       if (current.current !== token) return;
       const id = thread || created.current || (await create());
       created.current = id;
@@ -311,7 +326,7 @@ function Walk({
             ':stay] ]\n' +
             text,
         );
-      } else if (auto) {
+      } else if (auto || godot) {
         const close = await link(
           id,
           token,
@@ -336,7 +351,9 @@ function Walk({
                 token +
                 '. Search pass ' +
                 (sweep.current + 1) +
-                '. Start with look: four eye views, top row front/right, bottom back/left. Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, automatic hints, past positions or other tools. If you see Jaclyn (peach blouse and jeans, or purple in the original style), approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
+                '. Start with look: ' +
+                (godot ? 'one forward view.' : 'four eye views, top row front/right, bottom back/left.') +
+                ' Move and look from several new positions: left/right turn 90°, step walks forward. Up to ten actions. No tracking, automatic hints, past positions or other tools. If you see Jaclyn (peach blouse and jeans, or purple in the original style), approach her, describe her exact visible surroundings and include [spotted] before the walk tag. Otherwise report where you searched briefly without conceding; the hunt continues until Jaclyn confirms. Never give up. End with [walk:' +
                 token +
                 ':stay] which ends this pass.]' +
                 clues
@@ -348,7 +365,8 @@ function Walk({
                 affection +
                 'End your reply with [walk:' +
                 token +
-                ':stay] which keeps any MCP movement.]',
+                ':stay] which keeps any MCP movement.]' +
+                (text ? '\n' + text : ''),
         );
         if (clues) clearQueue();
       } else if (photo) {
@@ -589,11 +607,20 @@ function Walk({
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<HTMLDivElement>(null);
   const [state, set] = useState('Opening the garden gate…');
-  const [stars, count] = useState(0);
-  const [ash, switchTo] = useState(saved?.ash ?? false);
+  const [stars, count] = useState(stick.collected());
+  const [ash, switchTo] = useState(saved?.ash ?? stick.active === 1);
   const active = useRef(ash);
   const [hint, show] = useState(!saved);
   useEffect(() => {
+    if (godot) {
+      stick.count = count;
+      return () => {
+        unlink.current?.();
+        current.current = '';
+        clearTimeout(timer.current);
+        stick.stop();
+      };
+    }
     let closed = false,
       dispose: (() => void) | undefined;
     const fail = () => {
@@ -647,9 +674,21 @@ function Walk({
   }, []);
   return (
     <div className="meadow">
-      <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
+      {godot ? (
+        <GodotView
+          stick={stick}
+          status={set}
+          move={() => {
+            show(false);
+            actions(false);
+          }}
+        />
+      ) : (
+        <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
+      )}
       <div className="meadow-top">
         <button onClick={back}>‹ Rooms</button>
+        {state && godot && <button onClick={openWorkshop}>Classic meadow</button>}
         {!ash && !state && round !== 'count' && (
           <button
             onClick={() => {
@@ -739,7 +778,18 @@ function Walk({
               <button disabled={!connected} onClick={myTurn}>
                 Ash hides
               </button>
-              <button onClick={openWorkshop}>Workshop</button>
+              {godot && stars === 6 && <button onClick={() => stick.resetStars()}>Play stars again</button>}
+              <button onClick={openWorkshop}>{godot ? 'Classic meadow' : 'Elsewhere'}</button>
+              {godot && (
+                <a
+                  style={{ color: 'inherit', background: '#291931cc', textAlign: 'center' }}
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://godotengine.org/license/"
+                >
+                  Godot license
+                </a>
+              )}
             </div>
           )}
         </>
@@ -821,9 +871,11 @@ function Walk({
           Look ✧
         </button>
       )}
-      <div ref={pad} className="meadow-pad" aria-label="Movement joystick">
-        <i />
-      </div>
+      {!godot && (
+        <div ref={pad} className="meadow-pad" aria-label="Movement joystick">
+          <i />
+        </div>
+      )}
       {round === 'off' && (
         <button
           className="meadow-swap"
@@ -831,6 +883,7 @@ function Walk({
             cancel();
             talk(false);
             active.current = !active.current;
+            stick.active = Number(active.current);
             switchTo(active.current);
           }}
         >

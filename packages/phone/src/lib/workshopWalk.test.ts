@@ -51,3 +51,39 @@ test('Workshop can ascend and descend the cottage stairs', () => {
   for (let i = 0; i < 360; i++) s.step(1 / 60);
   assert.ok(s.step(0).z > 6);
 });
+
+test('Paired poses expire, handholding walks, hunts block gestures', () => {
+  const s = controls();
+  for (const kind of ['hug', 'kiss'] as const) {
+    assert.equal(s.world.gesture?.(kind), true);
+    assert.equal(s.step(0.01).pose, kind);
+    for (let i = 0; i < 180; i++) s.step(1 / 60);
+    assert.equal(s.step(0).pose, '');
+  }
+  assert.ok(s.world.gesture?.('hand'));
+  s.v = 1;
+  const a = s.step(0),
+    b = s.step(0.03);
+  assert.ok(b.oz > a.oz && b.z > a.z);
+  s.world.seeking = true;
+  assert.equal(s.world.gesture?.('kiss'), false);
+});
+test('Stars collect once, survive reload; Ash can hide out of reach', () => {
+  const s = controls();
+  s.world.goal = 'star';
+  s.world.revision++;
+  for (let i = 0; i < 220; i++) s.step(1 / 60);
+  assert.equal(s.collected(), 1);
+  const restored = controls();
+  restored.restore(s.save());
+  assert.equal(restored.collected(), 1);
+  restored.resetStars();
+  assert.equal(restored.collected(), 0);
+  restored.setTrees(JSON.stringify([{ x: 16, z: -18, r: 0.65 }]));
+  const spot = restored.world.cover!()[0];
+  assert.ok(spot);
+  restored.world.conceal!(spot);
+  assert.equal(restored.world.tag!(), false);
+  assert.equal(restored.world.gesture!('hug'), false);
+  assert.ok(restored.world.hint!(2));
+});
