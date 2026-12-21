@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { guardedWake, renewJustUs } from './just-us.js';
 import { query, AbortError, listSessions, type Options, type Query, type McpServerConfig, type ListSessionsOptions, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServerInfo, Message } from '@bytelight/shared';
 import { resolveEffortForModel, normalizeModelRef, type ModelRef } from '@bytelight/shared';
@@ -973,6 +974,7 @@ export class AgentService {
     }
     const platform = opts?.platform || 'web';
     const priority = queuePriorityFor(platform, opts?.audience);
+    if (platform === 'web') renewJustUs(threadId);
 
     // A turn already running on the warm CLI session can be reached directly.
     // Without this the message parks in the queue behind the very turn it is
@@ -1095,12 +1097,12 @@ export class AgentService {
    * his own lane, as him — the owned-bell door — whatever The
    * Room is set to. See wakeLaneFor for which door.
    */
-  async processAutonomous(threadId: string, prompt: string, ownerId?: string): Promise<string> {
+  async processAutonomous(threadId: string, prompt: string, ownerId?: string, timer = false): Promise<string> {
     if (!hasResidentSeat(threadId)) {
       console.warn(`[Agent] Wake in thread ${threadId} skipped — no resident seated, no model call`);
       return '';
     }
-    return queryQueue.enqueue(PRIORITIES.autonomous, async () => {
+    return guardedWake(job => queryQueue.enqueue(PRIORITIES.autonomous, job, AUTONOMOUS_QUEUE_TIMEOUT_MS), async () => {
       const lane = ownerId ? this.wakeLaneFor(ownerId) : null;
       const laneOpts = lane ? { lane: { companionId: lane } } : undefined;
       // Wake failover (Jaclyn, 2026-12-08): GPT → Claude → Neon. Skip any
@@ -1123,7 +1125,7 @@ export class AgentService {
         console.warn(`[WakeFailover] ${engine.provider}/${engine.model} out of quota — trying the next engine`);
       }
       return '';
-    }, AUTONOMOUS_QUEUE_TIMEOUT_MS);
+    }, timer);
   }
 
   /**

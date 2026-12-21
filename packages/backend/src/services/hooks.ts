@@ -1135,6 +1135,7 @@ export async function buildOrientationParts(ctx: HookContext, includeStatic = tr
       '  Something left at a place waits for her to arrive; it is never posted to chat. Never name where a place is.',
       '',
       'SCHEDULE:',
+      `  ${SC} schedule just-us on|off|status (pause routine wakes for private time; auto-opens after 30 min without Home messages; timers still ring)`,
       `  ${SC} schedule status|enable|disable|reschedule [wakeType] [cronExpr]`,
       '',
       'TIMERS:',

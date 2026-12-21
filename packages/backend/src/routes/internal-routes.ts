@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { justUs, setJustUs } from '../services/just-us.js';
 import { Router, type Response } from 'express';
 import { requireLocalhost } from '../middleware/localhost.js';
 import { staleBlockText } from '../services/heartbeat/stale-walls.js';
@@ -808,6 +809,13 @@ export function createInternalRoutes(): Router {
 
     try {
       switch (action) {
+        case 'just-us': {
+          if (wakeType && !['on','off','status'].includes(wakeType)) {
+            res.status(400).json({error:'Use on, off or status'}); return;
+          }
+          res.json(!wakeType || wakeType === 'status' ? justUs() : setJustUs(wakeType === 'on'));
+          break;
+        }
         case 'status': {
           const tasks = await orchestrator.getStatus();
           res.json({ tasks });

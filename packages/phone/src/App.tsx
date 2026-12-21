@@ -38,6 +38,7 @@ import { AgentApp } from './components/AgentApp';
 import { PacksApp } from './components/PacksApp';
 import { CommandCenterApp } from './components/CommandCenterApp';
 import { ModelPill } from './components/ModelPill';
+import { JustUs } from './components/JustUs';
 import { CanvasApp } from './components/CanvasApp';
 import { XRayApp } from './components/XRayApp';
 import { GamesApp } from './components/GamesApp';
@@ -2702,6 +2703,7 @@ export default function App() {
         {!isSearching && (
           <div className="w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pb-3 sm:pb-4 px-4">
             <ModelPill themeConfig={activeTheme} themeMode={theme.mode} />
+            <JustUs />
             <RateLimitBanner themeConfig={activeTheme} themeMode={theme.mode} />
             <ContextIndicator themeConfig={activeTheme} themeMode={theme.mode} />
           </div>

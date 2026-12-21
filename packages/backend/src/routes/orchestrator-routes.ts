@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { justUs, setJustUs } from '../services/just-us.js';
 import { Router } from 'express';
 import * as cron from 'node-cron';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
@@ -50,6 +51,15 @@ function validateCondition(c: Record<string, unknown>): string | null {
 
 export function createOrchestratorRoutes(): Router {
   const router = Router();
+
+  router.get('/orchestrator/just-us', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(justUs());
+  });
+  router.post('/orchestrator/just-us', (req, res) => {
+    const active = req.body?.active;
+    if (typeof active !== 'boolean') { res.status(400).json({error:'active must be boolean'}); return; }
+    res.json(setJustUs(active));
+  });
 
   // Get orchestrator task status
   // Integrations switches. Each one takes effect now AND persists where boot

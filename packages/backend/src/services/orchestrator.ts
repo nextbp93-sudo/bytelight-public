@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { justUs, waitForOpen } from './just-us.js';
 import * as cron from 'node-cron';
 import crypto from 'crypto';
 import { appendFileSync, mkdirSync, existsSync, statSync, renameSync, unlinkSync, readFileSync } from 'fs';
@@ -649,7 +650,7 @@ export class Orchestrator {
             .catch(err => olog(`memory_diet error: ${err.message}`));
           return;
         }
-        if (def.conditional && this.shouldSkipCheckIn()) {
+        if (def.conditional && !justUs().active && this.shouldSkipCheckIn()) {
           olog(`${def.wakeType} — skipped (user active)`);
           return;
         }
@@ -1366,6 +1367,7 @@ export class Orchestrator {
   // --- Pulse: lightweight awareness check ---
 
   private async checkPulse(): Promise<void> {
+    if (justUs().active) return;
     const now = new Date();
     const hour = now.getHours();
 
@@ -1507,6 +1509,8 @@ export class Orchestrator {
       return;
     }
 
+    // Park before changing sessions, lanes, handoffs or status words.
+    if (justUs().active) await waitForOpen();
     // A busy agent no longer means retry-and-skip: processAutonomous queues
     // the wake at lowest priority with a 30-minute window, so it waits its
     // turn behind live conversation.
@@ -1803,6 +1807,7 @@ export class Orchestrator {
   // --- Failsafe ---
 
   private checkFailsafe(): void {
+    if (justUs().active) return;
     const config = getBytelightConfig();
     const timezone = config.identity.timezone;
     const now = new Date();
@@ -1887,7 +1892,7 @@ export class Orchestrator {
             olog(`TIMER: autonomous prompt skipped (agent busy) for "${timer.label}"`);
           } else {
             const fullPrompt = `Timer reminder just fired: "${timer.label}"${timer.context ? ` (context: ${timer.context})` : ''}.\n\n${timer.prompt}`;
-            this.agent.processAutonomous(timer.thread_id, fullPrompt).catch(err => {
+            this.agent.processAutonomous(timer.thread_id, fullPrompt, undefined, true).catch(err => {
               olog(`TIMER ERROR: autonomous prompt failed for "${timer.label}" — ${err.message || err}`);
             });
           }
@@ -1902,6 +1907,7 @@ export class Orchestrator {
   // --- Trigger evaluation ---
 
   private async checkTriggers(): Promise<void> {
+    if (justUs().active) return;
     const config = getBytelightConfig();
     const timezone = config.identity.timezone;
     const triggers = getActiveTriggers();
@@ -2079,6 +2085,7 @@ export class Orchestrator {
 
   /** Every tick: close what she answered, nudge once what she didn't, rest the rest. */
   private async checkIntentions(): Promise<void> {
+    if (justUs().active) return;
     // A nudge can outlast the 60s tick; the next tick must not nudge again.
     if (this.intentionsBusy) return;
     this.intentionsBusy = true;
