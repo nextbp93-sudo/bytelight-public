@@ -59,6 +59,10 @@ export default function Meadow({
     snapshot: '',
     revision: 0,
     guide,
+    singleFile() {
+      hold(false);
+      say('Single file on the stairs. ♡');
+    },
     arrived(kind) {
       approach(false);
       hold(kind === 'hand');
@@ -342,7 +346,10 @@ export default function Meadow({
       } else if (photo) {
         const form = new FormData();
         form.append('file', photo, 'meadow.jpg');
-        const res = await apiFetch('/api/files', { method: 'POST', body: form });
+        const res = await apiFetch('/api/files', {
+          method: 'POST',
+          body: form,
+        });
         if (!res.ok) throw new Error('Upload failed');
         const meta = await res.json();
         if (!meta?.fileId || !meta.url) throw new Error('No receipt');
@@ -587,10 +594,17 @@ export default function Meadow({
     };
     const el = canvas.current!;
     el.addEventListener('webglcontextlost', fail);
+    const controller = new AbortController();
     import('./meadowWorld')
-      .then(({ build }) => {
+      .then(async ({ build, loadCottage }) => {
+        if (closed) return;
+        const house = await loadCottage(controller.signal).catch(() => {
+          if (!closed) set('The cottage could not load. Return to Rooms and reopen Elsewhere.');
+        });
+        if (!house) return;
         if (closed) return;
         dispose = build(
+          house,
           el,
           pad.current!,
           active,
@@ -614,6 +628,7 @@ export default function Meadow({
       .catch(fail);
     return () => {
       closed = true;
+      controller.abort();
       unlink.current?.();
       unlink.current = null;
       current.current = '';
@@ -698,6 +713,15 @@ export default function Meadow({
           </button>
           {menu && (
             <div className="meadow-actions">
+              <button
+                onClick={() => {
+                  cancel();
+                  show(false);
+                  session.current.doorstep?.();
+                }}
+              >
+                Front path
+              </button>
               <button onClick={() => touch('hug')}>Hug</button>
               <button onClick={() => touch('kiss')}>Kiss</button>
               {!holding && <button onClick={() => touch('hand')}>Hold hands</button>}

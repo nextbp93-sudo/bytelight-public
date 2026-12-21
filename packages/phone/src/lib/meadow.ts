@@ -1,3 +1,4 @@
+import { footprint, roomBlocked, upper, stairs, elevation } from './cottage';
 export type Point = { x: number; z: number };
 export type Obstacle = Point & { r: number };
 export const pond = { x: 4, z: -5 };
@@ -5,7 +6,7 @@ export const shore = (x: number, z: number) => Math.hypot((x - pond.x) / 6, (z -
 export const radius = 42;
 export const canSeek = (action: string) =>
   ['look', 'left', 'right', 'step', 'stay', 'speak'].includes(action);
-export const cottageDistance = (x: number, z: number) => Math.max(Math.abs(x + 3) - 5, Math.abs(z + 21) - 4);
+export const cottageDistance = (x: number, z: number) => footprint(x, z);
 export function height(x: number, z: number) {
   const d = shore(x, z);
   const hills =
@@ -18,10 +19,7 @@ export function height(x: number, z: number) {
   return d < 1 ? (d - 1) * 1.6 : Math.min(1, (d - 1) * 0.9) * hills;
 }
 export function blocked(x: number, z: number, objects: Obstacle[]) {
-  const u = Math.abs(x + 3),
-    v = z + 21;
-  if (u < 5.45 && Math.abs(v) < 4.45 && (u > 4.55 || v < -3.55 || (v > 3.55 && u > 0.95))) return true;
-  if ((u < 1.45 && v < -2.45 && v > -4) || (x < -5.8 && x > -8 && Math.abs(v) < 1.85)) return true;
+  if (roomBlocked(x, z)) return true;
   return (
     Math.hypot(x, z) > radius || shore(x, z) < 1.09 || objects.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)
   );
@@ -30,9 +28,29 @@ export function stride(x: number, z: number, yaw: number, elapsed: number) {
   const s = (Math.min(0.05, elapsed) * 5.9) / Math.max(1, Math.hypot(x, z));
   return [(x * Math.cos(yaw) + z * Math.sin(yaw)) * s, (z * Math.cos(yaw) - x * Math.sin(yaw)) * s];
 }
-export function walk(p: Point, dx: number, dz: number, objects: Obstacle[]) {
-  if (!blocked(p.x + dx, p.z, objects)) p.x += dx;
-  if (!blocked(p.x, p.z + dz, objects)) p.z += dz;
+export function levelAt(p: Point & { y?: number }, x: number, z: number) {
+  // The shared centre strip is the only transition. At its foot step
+  // onto the ground floor; at its head step onto the upstairs landing.
+  if (stairs(x, z)) return z + 21 < 1.55;
+  if (stairs(p.x, p.z)) return p.z + 21 < 0;
+  return upper(p);
+}
+export function canMove(p: Point & { y?: number }, x: number, z: number, objects: Obstacle[]) {
+  const high = levelAt(p, x, z);
+  if (high ? roomBlocked(x, z, true) : blocked(x, z, objects)) return false;
+  if (high && objects.some((o) => Math.hypot(o.x - x, o.z - z) < o.r)) return false;
+  return true;
+}
+export function walk(p: Point & { y?: number }, dx: number, dz: number, objects: Obstacle[]) {
+  function step(x: number, z: number) {
+    if (!canMove(p, x, z, objects)) return;
+    const high = levelAt(p, x, z);
+    p.x = x;
+    p.z = z;
+    if (p.y !== undefined) p.y = elevation(x, z, high, height(x, z));
+  }
+  step(p.x + dx, p.z);
+  step(p.x, p.z + dz);
 }
 
 // Test a whole crown against the sight line, including the camera end.
@@ -47,6 +65,8 @@ export function occludes(player: Point, eye: Point, tree: Obstacle) {
 export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type Touch = 'hug' | 'kiss' | 'hand';
 export type WalkSession = {
+  singleFile?: () => void;
+  doorstep?: () => void;
   cover?: () => ReturnType<typeof hidingSpots>;
   conceal?: (p: Point) => void;
   tag?: () => boolean;
@@ -96,14 +116,17 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
 export function planner(objects: Obstacle[]) {
   const side = radius * 4 + 1,
     size = side * side;
-  const point = (i: number) => ({ x: (i % side) * 0.5 - radius, z: Math.floor(i / side) * 0.5 - radius });
+  const point = (i: number) => ({
+    x: (i % side) * 0.5 - radius,
+    z: Math.floor(i / side) * 0.5 - radius,
+  });
   const index = (p: Point) => Math.round((p.z + radius) * 2) * side + Math.round((p.x + radius) * 2);
   const open = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
     const p = point(i);
     open[i] = Number(!blocked(p.x, p.z, objects));
   }
-  return (from: Point, to: Point) => {
+  const groundRoute = (from: Point, to: Point) => {
     const start = index(from),
       prev = new Int32Array(size).fill(-1),
       queue = [start];
@@ -129,6 +152,57 @@ export function planner(objects: Obstacle[]) {
     for (let i = best; i !== start; i = prev[i]) path.push(point(i));
     return path.reverse();
   };
+  // Smaller grid upstairs so the landing beside the rail is a real route.
+  const upstairs = (a: Point, b: Point) => {
+    const points: Point[] = [];
+    const ids = new Map<string, number>();
+    for (let i = -18; i <= 18; i++)
+      for (let j = -14; j <= 14; j++) {
+        const x = -3 + i / 4,
+          z = -21 + j / 4;
+        if (roomBlocked(x, z, true)) continue;
+        ids.set(x + ',' + z, points.length);
+        points.push({ x, z });
+      }
+    const nearest = (p: Point) =>
+      points.reduce(
+        (n, q, i) =>
+          Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(points[n].x - p.x, points[n].z - p.z) ? i : n,
+        0,
+      );
+    const start = nearest(a),
+      end = nearest(b),
+      queue = [start],
+      prev = new Int32Array(points.length).fill(-1);
+    prev[start] = start;
+    for (let k = 0; k < queue.length && prev[end] < 0; k++) {
+      const i = queue[k],
+        p = points[i];
+      for (const [dx, dz] of [
+        [0.25, 0],
+        [-0.25, 0],
+        [0, 0.25],
+        [0, -0.25],
+      ]) {
+        const j = ids.get(p.x + dx + ',' + (p.z + dz));
+        if (j === undefined || prev[j] >= 0) continue;
+        prev[j] = i;
+        queue.push(j);
+      }
+    }
+    const path: Point[] = [];
+    if (prev[end] >= 0) for (let i = end; i !== start; i = prev[i]) path.push(points[i]);
+    return path.reverse();
+  };
+  const foot = { x: -3, z: -19.5 };
+  return (from: Point, to: Point) => {
+    const a = upper(from),
+      b = upper(to);
+    if (a === b) return a ? upstairs(from, to) : groundRoute(from, to);
+    return a
+      ? [...upstairs(from, foot), foot, ...groundRoute(foot, to)]
+      : [...groundRoute(from, foot), foot, ...upstairs(foot, to)];
+  };
 }
 
 // Patrol only public terrain, never the hider’s position.
@@ -152,9 +226,10 @@ export function nextSweep(turn: number, words: string) {
 }
 
 export function canTag(a: Point, b: Point, trees: Obstacle[]) {
+  if (upper(a) !== upper(b)) return false;
   if (Math.hypot(a.x - b.x, a.z - b.z) > 2.4) return false;
   for (let i = 1; i < 24; i++) {
-    if (blocked(a.x + ((b.x - a.x) * i) / 24, a.z + ((b.z - a.z) * i) / 24, trees)) return false;
+    if (!canMove(a, a.x + ((b.x - a.x) * i) / 24, a.z + ((b.z - a.z) * i) / 24, trees)) return false;
   }
   return true;
 }

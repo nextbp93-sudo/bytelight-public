@@ -1,3 +1,7 @@
+import { cottage } from './meadowCottage';
+export { loadCottage } from './meadowCottage';
+import { elevation, roomBlocked, roomName, stairs, upper } from '../lib/cottage';
+import { canMove } from '../lib/meadow';
 import { garden } from './meadowGarden';
 import { walkers } from './meadowWalkers';
 import { storySky } from './meadowInk';
@@ -21,6 +25,7 @@ import {
 
 import type { SceneSave } from '../lib/meadowSave';
 export function build(
+  model: T.Group,
   canvas: HTMLCanvasElement,
   pad: HTMLDivElement,
   active: { current: boolean },
@@ -30,7 +35,11 @@ export function build(
   saved?: SceneSave,
   save?: (world: SceneSave) => void,
 ) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+  });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
   canvas.style.background = 'linear-gradient(#719ac7,#ecabc0 34%,#ffdaa9 53%,#cfa1b2)';
   const scene = new T.Scene(),
@@ -256,7 +265,11 @@ export function build(
       skin = ash ? 0xc47d50 : 0xf4b18b;
     const shadow = new T.Mesh(
       new T.CircleGeometry(0.46, 16),
-      new T.MeshBasicMaterial({ color: 0x251b2a, transparent: true, opacity: 0.24 }),
+      new T.MeshBasicMaterial({
+        color: 0x251b2a,
+        transparent: true,
+        opacity: 0.24,
+      }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.04;
@@ -304,97 +317,9 @@ export function build(
   const people = [person(false), person(true)];
   const pair = walkers(people);
   const visibility = crowns.map(() => 1);
-  // An independent, on-demand view. Never copy the player's canvas or HUD.
-  const house = new T.Group(),
-    roof = new T.Group(),
-    front = new T.Group(),
-    backWall = new T.Group();
-  const sides = [new T.Group(), new T.Group()];
-  house.position.set(-3, 1.5, -21);
-  scene.add(house);
-  house.add(front, roof, backWall, ...sides);
-  const box = new T.BoxGeometry();
-  const wood = 0x583038,
-    plaster = 0xe0ac77,
-    gold = 0xffca69;
-  const block = (
-    g: T.Object3D,
-    c: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-  ) => shape(g, box, c, x, y, z, w, h, d);
-  block(house, 0x90513c, 0, -0.1, 0, 10, 0.24, 8);
-  block(house, 0x6c2547, 0, 0.04, 0, 5, 0.025, 4);
-  block(house, 0xda885b, 0, 0.06, 0, 4.7, 0.02, 3.7);
-  block(house, 0x863658, 0, 0.08, 0, 4.45, 0.01, 3.45);
-  block(backWall, plaster, 0, 1.65, -4, 10, 3.3, 0.24);
-  block(front, wood, 0, 2.96, 4, 10, 0.68, 0.3);
-  for (const sign of [-1, 1]) {
-    const side = sides[sign === 1 ? 1 : 0];
-    block(side, plaster, 5 * sign, 1.65, 0, 0.24, 3.3, 8);
-    block(front, plaster, 3.15 * sign, 1.4, 4, 3.7, 2.8, 0.24);
-    for (const wall of [front, backWall]) {
-      const face = wall === front ? 1 : -1;
-      block(wall, wood, sign * 4.85, 1.65, 4 * face, 0.32, 3.3, 0.38);
-      block(wall, wood, sign * 1.32, 1.4, 4 * face, 0.25, 2.8, 0.38);
-      block(wall, wood, sign * 3, 1.6, 4 * face, 1.8, 1.8, 0.35);
-      for (const a of [-1, 1])
-        for (const b of [-1, 1])
-          block(wall, gold, sign * 3 + a * 0.4, 1.6 + b * 0.4, 4 * face, 0.69, 0.69, 0.4);
-    }
-    block(roof, 0x59253c, 0, 4.43, sign * 2.25, 11, 0.35, 5.4).rotation.x = sign * 0.54;
-    block(house, wood, -3.8, 0.66, sign * 1.38, 1.3, 0.82, 0.24);
-  }
-  const gable = new T.Shape();
-  gable.moveTo(-4, 0);
-  gable.lineTo(4, 0);
-  gable.lineTo(0, 2.48);
-  gable.closePath();
-  const attic = new T.Mesh(
-    new T.ExtrudeGeometry(gable, { depth: 10, bevelEnabled: false }),
-    new T.MeshLambertMaterial({ color: 0x92503c }),
-  );
-  attic.rotation.y = Math.PI / 2;
-  attic.position.set(-5, 3.22, 0);
-  roof.add(attic);
-  block(roof, wood, 0, 5.6, -3.3, 1.15, 3, 1);
-  block(roof, 0xa85f47, 0, 7, -3.3, 1.5, 0.35, 1.3);
-  block(house, 0x58604a, -3.8, 0.36, 0, 1.36, 0.65, 2.7);
-  block(house, 0x344b43, -4.4, 0.85, 0, 0.4, 1.35, 3);
-  block(backWall, 0x704444, 0, 1.25, -3.55, 2.5, 2.5, 1);
-  block(backWall, wood, 0, 2.43, -3.5, 3, 0.22, 1.3);
-  block(backWall, 0x321c2a, 0, 0.79, -3, 1.8, 1.58, 0.15);
-  // A very small fox keeps the fire.
-  shape(backWall, ball, 0xd76632, 0, 2.82, -3.26, 0.34, 0.28, 0.25);
-  shape(backWall, ball, 0xffdfa9, 0, 2.73, -3.08, 0.2, 0.13, 0.14);
-  shape(backWall, ball, wood, 0, 2.76, -2.94, 0.055);
-  for (const sign of [-1, 1]) {
-    shape(backWall, cone, 0xaa432c, sign * 0.21, 3.04, -3.26, 0.13, 0.32, 0.12);
-    shape(backWall, ball, wood, sign * 0.13, 2.85, -3.04, 0.04);
-    shape(backWall, pole, 0xffdea8, sign * 1.09, 2.7, -3.26, 0.1, 0.32, 0.1);
-    shape(backWall, cone, gold, sign * 1.09, 2.94, -3.26, 0.06, 0.19, 0.06);
-    block(backWall, wood, sign * 3, 1.58, -3.76, 0.08, 1.63, 0.08);
-    block(backWall, wood, sign * 3, 0.66, -3.7, 2.1, 0.14, 0.52);
-    for (const y of [1.57, 2.45]) block(backWall, 0x7e3942, sign * 3, y, -3.72, 1.75, 0.065, 0.06);
-    shape(house, ball, sign > 0 ? 0xc47a48 : 0xe7c07b, -4, 0.98, sign * 0.84, 0.24, 0.39, 0.42);
-  }
-  for (const sign of [-1, 1]) {
-    const log = shape(backWall, pole, wood, sign * 0.24, 0.18, -2.67, 0.12, 1.05, 0.12);
-    log.rotation.z = sign * 1.28;
-  }
-  const flames = [-1, 0, 1].map((i) =>
-    shape(backWall, cone, i ? 0xff7733 : 0xffcf60, i * 0.43, 0.57, -2.88, 0.4, 1, 0.3),
-  );
-  const fire = new T.PointLight(0xff9933, 14, 8);
-  fire.position.set(0, 1, -2);
-  house.add(fire);
-  const beacon = new T.Mesh(new T.OctahedronGeometry(0.48), new T.MeshBasicMaterial({ color: 0xffe697 }));
-  beacon.position.set(0, 3, 4.4);
-  front.add(beacon);
+  const home = cottage(scene, model, renderer);
+  const surface = (x: number, z: number, high = false) => elevation(x, z, high, height(x, z));
+  const togetherStep = (p: T.Vector3, x: number, z: number) => !stairs(x, z) && canMove(p, x, z, obstacles);
   const heartShape = new T.Shape();
   heartShape.moveTo(0, -0.23);
   heartShape.bezierCurveTo(-0.58, 0.12, -0.14, 0.37, 0, 0.16);
@@ -408,11 +333,21 @@ export function build(
   let touchAt = -10000,
     kiss = false;
   let approachingSince = 0;
-  const clearBetween = (a: Point, b: Point) =>
-    [0.2, 0.4, 0.5, 0.6, 0.8].every((f) => !blocked(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f, obstacles));
+  const clearBetween = (a: Point & { y?: number }, b: Point) =>
+    [0.2, 0.4, 0.5, 0.6, 0.8].every((f) =>
+      canMove(a, a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f, obstacles),
+    );
   session.gesture = (kind, mutual) => {
     const [a, b] = people.map((person) => person.root.position);
-    if (session.seeking || a.distanceTo(b) > 2.4 || !clearBetween(a, b)) return false;
+    if (
+      session.seeking ||
+      upper(a) !== upper(b) ||
+      stairs(a.x, a.z) ||
+      stairs(b.x, b.z) ||
+      a.distanceTo(b) > 2.4 ||
+      !clearBetween(a, b)
+    )
+      return false;
     session.goal = 'stay';
     session.turn = 0;
     session.revision++;
@@ -423,11 +358,11 @@ export function build(
       const scale = 1.04 / gap;
       const x = a.x + (b.x - a.x) * scale,
         z = a.z + (b.z - a.z) * scale;
-      if (gap < 0.01 || blocked(x, z, obstacles)) {
+      if (gap < 0.01 || !togetherStep(a, x, z) || !clearBetween(a, { x, z })) {
         session.holding = false;
         return false;
       }
-      b.set(x, height(x, z), z);
+      b.set(x, surface(x, z, upper(a)), z);
       session.notice?.('We joined hands');
       return true;
     }
@@ -441,6 +376,7 @@ export function build(
   session.ahead = () => {
     const root = people[1].root;
     return {
+      y: root.position.y,
       x: root.position.x + 3 * Math.sin(root.rotation.y),
       z: root.position.z + 3 * Math.cos(root.rotation.y),
     };
@@ -528,9 +464,10 @@ export function build(
     lastX = 0,
     lastY = 0,
     found = 0;
-  if (saved && saved.people.every((p) => !blocked(p.x, p.z, obstacles))) {
-    saved.people.forEach(({ x, z, y }, i) => {
-      people[i].root.position.set(x, height(x, z), z);
+  if (saved) {
+    saved.people.forEach(({ x, z, y, upper: high }, i) => {
+      if (high ? roomBlocked(x, z, true) : blocked(x, z, obstacles)) return;
+      people[i].root.position.set(x, surface(x, z, high), z);
       people[i].root.rotation.y = y;
     });
     yaw = saved.yaw;
@@ -547,7 +484,7 @@ export function build(
   session.cover = () => hidingSpots(jackPos, obstacles, (plan ??= planner(obstacles)));
   session.conceal = ({ x, z }) => {
     touchAt = -10000;
-    ashPos.set(x, height(x, z), z);
+    ashPos.set(x, surface(x, z), z);
     people[1].root.rotation.y = Math.atan2(jackPos.x - x, jackPos.z - z);
     checkpoint();
   };
@@ -578,7 +515,12 @@ export function build(
   };
   function checkpoint() {
     save?.({
-      people: people.map(({ root }) => ({ x: root.position.x, z: root.position.z, y: root.rotation.y })),
+      people: people.map(({ root }) => ({
+        x: root.position.x,
+        z: root.position.z,
+        y: root.rotation.y,
+        upper: upper(root.position),
+      })),
       stars: stars.reduce((mask, star, i) => (star.visible ? mask : mask | (1 << i)), 0),
       yaw,
       pitch,
@@ -687,6 +629,20 @@ export function build(
     previous = 0,
     started = false;
   const focus = new T.Vector3(0, height(0, 8) + 1, 8);
+  session.doorstep = () => {
+    stop();
+    keys.clear();
+    touchAt = -10000;
+    yaw = 0;
+    pitch = 0.24;
+    people.forEach(({ root }, i) => {
+      root.position.set(-3.39 + i * 1.04, height(-3.39 + i * 1.04, -14.4), -14.4);
+      root.rotation.y = Math.PI;
+    });
+    focus.copy(jackPos);
+    focus.y += 1;
+    checkpoint();
+  };
   let close = false,
     bank = false,
     lastSnapshot = -Infinity;
@@ -702,14 +658,39 @@ export function build(
       other = people[1 - idx].root.position;
     const key = (code: string) => Number(keys.has(code));
     yaw += dt * 2 * (key('ArrowLeft') - key('ArrowRight'));
-    const [dx, dz] = stride(
+    let [dx, dz] = stride(
       joyX + key('KeyD') - key('KeyA'),
       joyZ + key('KeyS') - key('KeyW') + key('ArrowDown') - key('ArrowUp'),
       yaw,
-      dt,
+      dt * (cottageDistance(p.x, p.z) < 1.6 ? (stairs(p.x, p.z) ? 0.26 : 0.4) : 1),
     );
     const x = p.x,
       z = p.z;
+    // Ease a nearly straight approach into the centre of the single-file stair.
+    if (
+      Math.abs(dz) > Math.abs(dx) * 2 &&
+      Math.abs(x + 3) < 0.7 &&
+      (stairs(x, z) ||
+        (!upper(p) && dz < 0 && z + 21 < 2.46 && z + 21 > 1.9) ||
+        (upper(p) && dz > 0 && z + 21 < -2.52))
+    ) {
+      dx = T.MathUtils.clamp(-3 - x, -dt * 1.6, dt * 1.6);
+    }
+    if (
+      session.holding &&
+      dz < 0 &&
+      p.z + 21 < 2.44 &&
+      p.z + 21 > 1.9 &&
+      Math.abs(p.x + 3) < 0.76 &&
+      !upper(p)
+    ) {
+      session.holding = false;
+      if (!idx && !session.seeking) {
+        session.goal = 'meet';
+        session.revision++;
+      }
+      session.singleFile?.();
+    }
     if (session.holding) {
       // Pivot toward the direction of travel without swapping sides.
       if (Math.hypot(dx, dz) > 0.001) {
@@ -720,8 +701,11 @@ export function build(
           -dt * 4,
           dt * 4,
         );
-        const b = { x: p.x + 1.04 * Math.cos(angle + turn), z: p.z - 1.04 * Math.sin(angle + turn) };
-        if (!blocked(b.x, b.z, obstacles) && clearBetween(p, b)) {
+        const b = {
+          x: p.x + 1.04 * Math.cos(angle + turn),
+          z: p.z - 1.04 * Math.sin(angle + turn),
+        };
+        if (togetherStep(other, b.x, b.z) && clearBetween(p, b)) {
           other.x = b.x;
           other.z = b.z;
         }
@@ -734,13 +718,26 @@ export function build(
         if (!u && !v) continue;
         const a = { x: p.x + u, z: p.z + v },
           b = { x: other.x + u, z: other.z + v };
-        if (blocked(a.x, a.z, obstacles) || blocked(b.x, b.z, obstacles) || !clearBetween(a, b)) continue;
+        if (
+          !togetherStep(p, a.x, a.z) ||
+          !togetherStep(other, b.x, b.z) ||
+          !clearBetween({ ...a, y: p.y }, b)
+        )
+          continue;
         p.x = a.x;
         p.z = a.z;
         other.x = b.x;
         other.z = b.z;
       }
-    } else walk(p, dx, dz, [...obstacles, { x: other.x, z: other.z, r: 0.69 }]);
+    } else
+      walk(p, dx, dz, [
+        ...obstacles,
+        {
+          x: other.x,
+          z: other.z,
+          r: upper(p) === upper(other) && cottageDistance(p.x, p.z) > 0.5 ? 0.69 : 0,
+        },
+      ]);
     const distance = Math.hypot(p.x - x, p.z - z);
     if (distance > 0.001) {
       if (!started) {
@@ -782,7 +779,12 @@ export function build(
               : targetStar?.visible
                 ? targetStar.position
                 : null;
-      if (dest && Math.hypot(dest.x - other.x, dest.z - other.z) > (goal === 'meet' ? 1.35 : 0.49)) {
+      if (
+        dest &&
+        (upper(dest) !== upper(other) ||
+          Math.hypot(dest.x - other.x, dest.z - other.z) > (goal === 'meet' ? 1.35 : 0.49) ||
+          (goal === 'meet' && !clearBetween(other, dest)))
+      ) {
         if (ms >= nextPlan) {
           plan ??= planner(obstacles);
           path = plan(other, dest);
@@ -796,7 +798,10 @@ export function build(
           const x = other.x,
             z = other.z,
             k = Math.min(1, (dt * 4.3) / Math.max(0.001, length));
-          walk(other, a * k, b * k, [...obstacles, { x: p.x, z: p.z, r: 0.71 }]);
+          walk(other, a * k, b * k, [
+            ...obstacles,
+            { x: p.x, z: p.z, r: upper(p) === upper(other) ? 0.71 : 0 },
+          ]);
           travel = Math.hypot(other.x - x, other.z - z);
           if (length <= dt * 4.3) path.shift();
           if (travel > 0.001) {
@@ -812,7 +817,7 @@ export function build(
       } else nextPlan = 0;
     }
     people.forEach(({ root, body, limbs }, i) => {
-      root.position.y = height(root.position.x, root.position.z);
+      root.position.y = surface(root.position.x, root.position.z, upper(root.position));
       const pace = Math.min(1, (i === idx ? distance : travel) / (dt * 4));
       people[i].phase += dt * (6 + pace * 7);
       const swing = Math.sin(people[i].phase) * pace;
@@ -857,8 +862,7 @@ export function build(
       body.rotation.z = (kiss ? 0.06 : 0.135) * embrace;
       for (const { arm } of limbs) arm.rotation.x = -(kiss ? 0.95 : 1.55) * embrace;
     }
-    flames.forEach((f, i) => (f.scale.y = 1 + 0.23 * Math.sin(9 * t + i * 7)));
-    beacon.rotation.y = t;
+    home.door([p, other], dt);
     stars.forEach((star, i) => {
       if (!star.visible) return;
       const a = star.position;
@@ -881,7 +885,7 @@ export function build(
     if (ms - lastSnapshot > 200) {
       lastSnapshot = ms;
       const [jack, ash] = people.map((w) => w.root.position);
-      const distance = Math.hypot(jack.x - ash.x, jack.z - ash.z);
+      const distance = jack.distanceTo(ash);
       if (!close && distance < 1.45) session.notice?.('We came within reach');
       if (distance < 1.45) close = true;
       if (distance > 3.5) close = false;
@@ -896,9 +900,8 @@ export function build(
       session.snapshot = 'ready';
       const angle = Math.atan2(p.x + 3, p.z + 17) - yaw;
       session.guide?.(
-        cottageDistance(p.x, p.z) < 0
-          ? 'Home'
-          : ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8],
+        roomName(p.x, p.z, upper(p)) ||
+          ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8],
       );
     }
     planting.time.value = t;
@@ -908,19 +911,25 @@ export function build(
       m.scale.setScalar(0.1 + f);
       m.material.opacity = (1 - f) * 0.54;
     });
-    focus.lerp(new T.Vector3(p.x, p.y + 1.07, p.z), 1 - Math.exp(-dt * 11));
-    const rayX = Math.sin(yaw) * Math.cos(pitch),
-      rayZ = Math.cos(yaw) * Math.cos(pitch);
-    let arm = cam.aspect < 1 ? 6.5 : 4.4;
+    const centre = p.clone();
+    if (session.holding) centre.lerp(other, 0.5);
+    centre.y += 1.07;
+    focus.lerp(centre, 1 - Math.exp(-dt * 11));
+    const inside = cottageDistance(p.x, p.z) < 0.68;
+    const closeness = 1 - T.MathUtils.smoothstep(cottageDistance(p.x, p.z), 0.6, 1.7);
+    const tilt = T.MathUtils.lerp(pitch, Math.max(pitch, 0.67), closeness);
+    const rayX = Math.sin(yaw) * Math.cos(tilt),
+      rayZ = Math.cos(yaw) * Math.cos(tilt);
+    let arm = cam.aspect < 1 ? 6.5 - 1.5 * closeness : 4.4 - 0.3 * closeness;
     for (let n = 0.55; n < arm; n += 0.28) {
       const x = focus.x + rayX * n,
         z = focus.z + rayZ * n;
-      if (height(x, z) + 0.23 > focus.y + n * Math.sin(pitch)) {
+      if (height(x, z) + 0.23 > focus.y + n * Math.sin(tilt)) {
         arm = Math.max(1.5, n - 0.4);
         break;
       }
     }
-    cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(pitch) * arm, focus.z + rayZ * arm);
+    cam.position.set(focus.x + rayX * arm, focus.y + Math.sin(tilt) * arm, focus.z + rayZ * arm);
     crowns.forEach((tree, i) => {
       const hidden = occludes(p, cam.position, tree) || occludes(focus, cam.position, tree);
       visibility[i] = hidden ? Math.max(0, visibility[i] - dt * 12) : Math.min(1, visibility[i] + dt * 4);
@@ -933,33 +942,27 @@ export function build(
     }
     heart.quaternion.copy(cam.quaternion);
     // Cut away only for the player's camera. Ash's look always sees solid walls.
-    const near = cottageDistance(p.x, p.z) < 0.6;
-    const wallParts = [roof, front, backWall, ...sides];
-    if (near) {
-      roof.visible = false;
-      front.visible = cam.position.z < -17;
-      backWall.visible = cam.position.z > -25;
-      sides[0].visible = cam.position.x > -8;
-      sides[1].visible = cam.position.x < 2;
-    } else if (cottageDistance(cam.position.x, cam.position.z) < 0.5) {
-      house.visible = false;
-    }
-    pair.update(
-      dt,
-      idx ? [travel, distance] : [distance, travel],
-      !!session.holding,
-      embrace,
-      kiss,
-    );
+    home.cut(p, cam.position, yaw);
+    pair.update(dt, idx ? [travel, distance] : [distance, travel], !!session.holding, embrace, kiss);
     pair.cover();
+    // An actor on a floor removed by the cutaway must not float above us.
+    const companion = people[1 - idx].root;
+    companion.visible = !(
+      inside &&
+      upper(other) !== upper(p) &&
+      !stairs(p.x, p.z) &&
+      !stairs(other.x, other.z) &&
+      cottageDistance(other.x, other.z) < 0
+    );
     renderer.render(scene, cam);
-    house.visible = true;
-    wallParts.forEach((part) => (part.visible = true));
+    companion.visible = true;
+    home.restore();
   }
   frame = requestAnimationFrame(tick);
   return () => {
     clearInterval(autosave);
     checkpoint();
+    delete session.doorstep;
     delete session.cover;
     delete session.conceal;
     delete session.tag;

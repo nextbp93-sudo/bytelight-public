@@ -1,5 +1,5 @@
 export type SceneSave = {
-  people: { x: number; z: number; y: number }[];
+  people: { x: number; z: number; y: number; upper?: boolean }[];
   stars: number;
   yaw: number;
   pitch: number;
