@@ -14,6 +14,7 @@ import {
   type Obstacle,
 } from '../lib/meadow';
 
+import type { SceneSave } from '../lib/meadowSave';
 export function build(
   canvas: HTMLCanvasElement,
   pad: HTMLDivElement,
@@ -21,6 +22,8 @@ export function build(
   count: (n: number) => void,
   moved: () => void,
   session: WalkSession,
+  saved?: SceneSave,
+  save?: (world: SceneSave) => void,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.45));
@@ -486,6 +489,29 @@ export function build(
     lastX = 0,
     lastY = 0,
     found = 0;
+  if (saved && saved.people.every((p) => !blocked(p.x, p.z, obstacles))) {
+    saved.people.forEach(({ x, z, y }, i) => {
+      people[i].root.position.set(x, height(x, z), z);
+      people[i].root.rotation.y = y;
+    });
+    yaw = saved.yaw;
+    pitch = saved.pitch;
+    stars.forEach((star, i) => {
+      if (saved.stars & (1 << i)) {
+        star.visible = false;
+        found++;
+      }
+    });
+    count(found);
+  }
+  function checkpoint() {
+    save?.({
+      people: people.map(({ root }) => ({ x: root.position.x, z: root.position.z, y: root.rotation.y })),
+      stars: stars.reduce((mask, star, i) => (star.visible ? mask : mask | (1 << i)), 0),
+      yaw,
+      pitch,
+    });
+  }
   const abort = new AbortController(),
     opts = { signal: abort.signal },
     keys = new Set<string>();
@@ -568,6 +594,12 @@ export function build(
     keys.clear();
     look = -1;
   }
+  window.addEventListener('pagehide', checkpoint, opts);
+  document.addEventListener('visibilitychange', checkpoint, opts);
+  canvas.addEventListener('webglcontextlost', checkpoint, opts);
+  const autosave = window.setInterval(() => {
+    if (!document.hidden) checkpoint();
+  }, 2000);
   window.addEventListener('blur', reset, opts);
   document.addEventListener('visibilitychange', reset, opts);
   const resize = new ResizeObserver(() => {
@@ -721,6 +753,7 @@ export function build(
         );
         star.visible = false;
         count(++found);
+        checkpoint();
       }
     });
     if (ms - lastSnapshot > 200) {
@@ -794,6 +827,8 @@ export function build(
   }
   frame = requestAnimationFrame(tick);
   return () => {
+    clearInterval(autosave);
+    checkpoint();
     delete session.gesture;
     delete session.ahead;
     delete session.look;

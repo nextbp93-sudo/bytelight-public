@@ -6,6 +6,7 @@ import { Together } from '../lib/together';
 import { decision, nextSweep, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
 
+import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
 export default function Meadow({
   back,
   connected,
@@ -21,17 +22,37 @@ export default function Meadow({
   send: (id: string, text: string) => void;
   read: (id: string) => Promise<Message[]>;
 }) {
-  const [round, stage] = useState<'off' | 'hide' | 'seek'>('off');
+  const [saved] = useState(loadBookmark);
+  const [round, setRound] = useState<Round>(saved && saved.mode !== 'together' ? saved.mode : 'off');
+  const mode = useRef(round);
+  function stage(value: Round) {
+    mode.current = value;
+    setRound(value);
+  }
   const [menu, actions] = useState(false);
-  const score = useRef([0, 0]);
-  const sweep = useRef(0);
-
+  const score = useRef(saved?.score ?? [0, 0]);
+  const sweep = useRef(saved?.sweep ?? 0);
+  const [sleeping, rest] = useState(saved?.mode === 'together');
+  const togetherPaused = useRef(sleeping);
+  function pauseWalk(value: boolean) {
+    togetherPaused.current = value;
+    rest(value);
+  }
   const [bearing, guide] = useState('');
   const unlink = useRef<(() => boolean) | null>(null);
   const events = useRef<string[]>([]);
-  const budget = useRef(new Together());
+  const [walk] = useState(() => {
+    const value = new Together();
+    if (saved?.mode === 'together') {
+      value.left = saved.left;
+      value.until = saved.until;
+    }
+    return value;
+  });
+  const budget = useRef(walk);
   const session = useRef<WalkSession>({
     goal: 'stay',
+    seeking: round !== 'off',
     snapshot: '',
     revision: 0,
     guide,
@@ -53,13 +74,10 @@ export default function Meadow({
     [chat, talk] = useState(false);
   const online = useRef(connected);
   online.current = connected;
-  function cancel() {
-    session.current.seeking = false;
-    stage('off');
+  function halt() {
     actions(false);
     unlink.current?.();
     unlink.current = null;
-    budget.current.stop();
     setTogether(false);
     current.current = '';
     clearTimeout(timer.current);
@@ -68,6 +86,19 @@ export default function Meadow({
     session.current.revision++;
     wait(false);
     say('');
+  }
+  function cancel() {
+    halt();
+    session.current.seeking = false;
+    stage('off');
+    pauseWalk(false);
+    budget.current.stop();
+  }
+  function pause() {
+    const walking = budget.current.left > 0 && budget.current.until > Date.now();
+    halt();
+    if (mode.current === 'seek') stage('paused');
+    if (mode.current === 'off') pauseWalk(walking);
   }
   function allowed() {
     return online.current && !document.hidden && !active.current;
@@ -129,7 +160,7 @@ export default function Meadow({
       created.current = id;
       if (current.current !== token) return;
       if (!allowed()) {
-        cancel();
+        pause();
         return;
       }
       budget.current.defer(Date.now());
@@ -201,7 +232,11 @@ export default function Meadow({
       const end = Date.now() + 90000;
       async function receive() {
         if (current.current !== token) return;
-        if (!allowed() || Date.now() > end) {
+        if (!allowed()) {
+          pause();
+          return;
+        }
+        if (Date.now() > end) {
           cancel();
           say(
             seeking
@@ -236,7 +271,7 @@ export default function Meadow({
               function patrol() {
                 if (current.current !== token || !session.current.seeking) return;
                 if (!allowed()) {
-                  cancel();
+                  pause();
                   return;
                 }
                 if (session.current.goal === 'go' && Date.now() < deadline) {
@@ -304,8 +339,11 @@ export default function Meadow({
       return;
     }
     if (!allowed() || current.current) return;
-    budget.current.start(Date.now());
-    remain(6);
+    if (togetherPaused.current && budget.current.until > Date.now() && budget.current.left) {
+      budget.current.notice('Walk resumed');
+    } else budget.current.start(Date.now());
+    pauseWalk(false);
+    remain(budget.current.left);
     setTogether(true);
     show(false);
     pulse();
@@ -323,25 +361,29 @@ export default function Meadow({
     return () => clearInterval(interval);
   }, [together, chat, thread, connected]);
   useEffect(() => {
-    if (!connected) cancel();
-    function pause() {
-      if (document.hidden) cancel();
+    if (!connected) pause();
+    function visibility() {
+      if (document.hidden) pause();
     }
-    document.addEventListener('visibilitychange', pause);
-    return () => document.removeEventListener('visibilitychange', pause);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', pause);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', pause);
+    };
   }, [connected]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<HTMLDivElement>(null);
   const [state, set] = useState('Opening the garden gate…');
   const [stars, count] = useState(0);
-  const [ash, switchTo] = useState(false);
-  const active = useRef(false);
-  const [hint, show] = useState(true);
+  const [ash, switchTo] = useState(saved?.ash ?? false);
+  const active = useRef(ash);
+  const [hint, show] = useState(!saved);
   useEffect(() => {
     let closed = false,
       dispose: (() => void) | undefined;
     const fail = () => {
-      if (!closed) cancel();
+      if (!closed) pause();
       if (!closed) set('The meadow needs WebGL 2. Try reopening it, or return to Rooms.');
     };
     const el = canvas.current!;
@@ -349,7 +391,25 @@ export default function Meadow({
     import('./meadowWorld')
       .then(({ build }) => {
         if (closed) return;
-        dispose = build(el, pad.current!, active, count, () => show(false), session.current);
+        dispose = build(
+          el,
+          pad.current!,
+          active,
+          count,
+          () => show(false),
+          session.current,
+          saved?.world,
+          (world) =>
+            saveBookmark({
+              mode: mode.current === 'off' && budget.current.left > 0 ? 'together' : mode.current,
+              score: score.current,
+              sweep: sweep.current,
+              ash: active.current,
+              left: budget.current.left,
+              until: budget.current.until,
+              world,
+            }),
+        );
         set('');
       })
       .catch(fail);
@@ -357,7 +417,6 @@ export default function Meadow({
       closed = true;
       unlink.current?.();
       unlink.current = null;
-      budget.current.stop();
       current.current = '';
       clearTimeout(timer.current);
       el.removeEventListener('webglcontextlost', fail);
@@ -409,15 +468,15 @@ export default function Meadow({
       )}
       {round !== 'off' && (
         <div className="meadow-round">
-          {round === 'hide' && (
+          {(round === 'hide' || round === 'paused') && (
             <button
-              disabled={!connected}
+              disabled={!connected || !!state}
               onClick={() => {
                 stage('seek');
                 void invite('Seek', '', false, true);
               }}
             >
-              Ready!
+              {round === 'paused' ? 'Resume hunt' : 'Ready!'}
             </button>
           )}
           {round === 'seek' && (
@@ -431,7 +490,11 @@ export default function Meadow({
       )}
       {!ash && !state && round === 'off' && (
         <button className="meadow-invite" disabled={!together && (!connected || joining)} onClick={toggle}>
-          {together ? 'Stop · ' + left + ' left' : 'Together ✦'}
+          {together
+            ? 'Stop · ' + left + ' left'
+            : sleeping && budget.current.until > Date.now()
+              ? 'Resume walk'
+              : 'Together ✦'}
         </button>
       )}
       {!ash && chat && !state && (
