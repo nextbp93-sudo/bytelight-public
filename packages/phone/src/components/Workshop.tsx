@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../bytelight/api';
-import { floorY } from '../lib/cottage';
-import { height, walk, type Obstacle } from '../lib/meadow';
-
+import { controls } from '../lib/workshopWalk';
+import type { MeadowProps } from './Meadow';
+import { link } from '../lib/meadowLink';
+import { decision } from '../lib/meadow';
 // Private, version-pinned Home attachments. Verify both before executing code.
 const packages = [
   [
@@ -10,8 +11,8 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    '4cb141ef-4591-4e2c-9db8-0a7745a55f94',
-    '9e3b8cdaa2d66bc63d5165d9cc74a337f4efa90e997a734f040070212110237a',
+    'fa29b93a-fd91-46c4-b584-d07de9bbf56f',
+    'df42389731a1e60c4cb52e4a3a8252fbedb123c15315faeb0dcbdbc038bb042e',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
@@ -26,50 +27,104 @@ async function download([id, digest]: string[], signal: AbortSignal) {
   return new Uint8Array(data);
 }
 
-function controls() {
-  // Simulate in meadow coordinates; Godot uses the cottage as its origin.
-  const people = [-3, -1.55].map((x) => ({ x, y: height(x, -13), z: -13 }));
-  let trees: Obstacle[] = [];
-  return {
-    spawnHeight(index: number) {
-      return people[index].y - floorY;
-    },
-    setTrees(data: string) {
-      trees = JSON.parse(data);
-    },
-    active: 0,
-    yaw: 0,
-    pitch: 0.18,
-    h: 0,
-    v: 0,
-    distance: 0,
-    step(dt: number) {
-      const p = people[this.active],
-        c = Math.cos(this.yaw),
-        s = Math.sin(this.yaw);
-      const speed = 2.15 * Math.min(0.05, dt);
-      walk(
-        p,
-        (this.h * c + this.v * s) * speed,
-        (this.v * c - this.h * s) * speed,
-        trees,
-      );
-      return {
-        x: p.x + 3,
-        y: p.y - floorY,
-        z: p.z + 21,
-        active: this.active,
-        pitch: this.pitch,
-        yaw: this.yaw,
-      };
-    },
-  };
-}
-export default function Workshop({ back }: { back: () => void }) {
+export default function Workshop({
+  back,
+  connected,
+  create,
+  thread,
+  read,
+  send,
+}: MeadowProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [stick] = useState(controls);
   const [ash, swap] = useState(false);
   const [message, status] = useState('Opening the Godot cottage…');
+  const [busy, setBusy] = useState(false);
+  const [words, say] = useState('');
+  const session = useRef<{
+    token: string;
+    close?: () => void;
+    timer?: number;
+  } | null>(null);
+  const created = useRef<string | undefined>(undefined);
+  function end() {
+    const turn = session.current;
+    session.current = null;
+    clearTimeout(turn?.timer);
+    turn?.close?.();
+    stick.stop();
+    setBusy(false);
+  }
+  useEffect(() => {
+    function pause() {
+      if (document.hidden && session.current) {
+        end();
+        say('Visit paused. Invite Ash again when you’re back.');
+      }
+    }
+    if (!connected && session.current) {
+      end();
+      say('Visit disconnected.');
+    }
+    document.addEventListener('visibilitychange', pause);
+    return () => document.removeEventListener('visibilitychange', pause);
+  }, [connected]);
+  useEffect(() => () => end(), []);
+  async function invite() {
+    if (session.current || !connected || stick.active !== 0) return;
+    const token = crypto.randomUUID();
+    session.current = { token };
+    const live = () => session.current?.token === token && !document.hidden;
+    setBusy(true);
+    say('Inviting Ash…');
+    session.current.timer = window.setTimeout(() => {
+      if (live()) {
+        end();
+        say('Visit timed out. Try inviting Ash again.');
+      }
+    }, 90000);
+    try {
+      const id = thread || created.current || (await create());
+      if (!live()) return;
+      created.current = id;
+      const close = await link(id, token, stick.world, live, say);
+      if (!live()) {
+        close();
+        return;
+      }
+      session.current!.close = close;
+      send(
+        id,
+        '[Elsewhere meadow Together invitation · Godot Workshop. Use bytelight MCP elsewhere token ' +
+          token +
+          ' now. Start with look: a single live forward view from your eyes. Jaclyn wears peach and jeans. Choose your own movement: left/right rotate 90 degrees, step goes forward, meet follows Jaclyn, pond heads to the bank, stay stops. Look again after moving. Only describe what you see; say if no image. No star or touch here. Up to 10 sequential actions. One short reply ending [walk:' +
+          token +
+          ':stay] closes the visit.]',
+      );
+      const poll = async () => {
+        if (!live()) return;
+        try {
+          const rows = await read(id);
+          if (!live()) return;
+          const reply = rows.map((r) => decision(r, token)).find(Boolean);
+          if (reply) {
+            end();
+            say(reply.words || 'Visit finished.');
+            return;
+          }
+        } catch {
+          /* Retry a transient read until the visit expires. */
+        }
+        if (live()) window.setTimeout(poll, 1500);
+      };
+      window.setTimeout(poll, 1200);
+    } catch {
+      if (live()) {
+        end();
+        say('Could not invite Ash. Try again.');
+      }
+    }
+  }
   useEffect(() => {
     const host = frame.current!,
       abort = new AbortController();
@@ -246,7 +301,27 @@ export default function Workshop({ back }: { back: () => void }) {
           >
             <i />
           </div>
+          {words && (
+            <p className="meadow-note" onClick={() => say('')}>
+              {words}
+            </p>
+          )}
+          {!ash && (
+            <button
+              className="meadow-invite"
+              disabled={!connected}
+              onClick={() => {
+                if (busy) {
+                  end();
+                  say('');
+                } else void invite();
+              }}
+            >
+              {busy ? 'End visit' : 'Invite Ash'}
+            </button>
+          )}
           <button
+            disabled={busy}
             className="meadow-swap"
             onClick={() => {
               stick.active = ash ? 0 : 1;

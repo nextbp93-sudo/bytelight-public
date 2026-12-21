@@ -8,9 +8,10 @@ import type { Message } from '../bytelight/protocol';
 
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
 import Workshop from './Workshop';
-export default function Meadow(props: Omit<React.ComponentProps<typeof Walk>, 'openWorkshop'>) {
+export type MeadowProps = Omit<React.ComponentProps<typeof Walk>, 'openWorkshop'>;
+export default function Meadow(props: MeadowProps) {
   const [lab, setLab] = useState(false);
-  return lab ? <Workshop back={() => setLab(false)} /> : <Walk {...props} openWorkshop={() => setLab(true)} />;
+  return lab ? <Workshop {...props} back={() => setLab(false)} /> : <Walk {...props} openWorkshop={() => setLab(true)} />;
 }
 function Walk({
   openWorkshop,
