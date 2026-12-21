@@ -1,5 +1,6 @@
 import { floorY, roomName, stairs, upper } from './cottage';
 import {
+  shore,
   height,
   walk,
   stride,
@@ -99,7 +100,54 @@ export function controls() {
       heading = Math.atan2(ash.x - x, ash.z - z);
     else if (world.goal === 'go') world.goal = 'stay';
   }
+  const place = () =>
+    roomName(jaclyn.x, jaclyn.z, upper(jaclyn)) ||
+    (shore(jaclyn.x, jaclyn.z) < 1.36 ? 'Pond' : 'Meadow');
+  let last = place(),
+    anchor = { ...jaclyn };
   const stick = {
+    save() {
+      return JSON.stringify({
+        people,
+        heading,
+        yaw: this.yaw,
+        pitch: this.pitch,
+        active: this.active,
+      });
+    },
+    restore(raw: string) {
+      try {
+        const s = JSON.parse(raw);
+        if (
+          !Array.isArray(s.people) ||
+          s.people.length !== 2 ||
+          ![0, 1].includes(s.active) ||
+          ![s.heading, s.pitch, s.yaw].every(Number.isFinite) ||
+          s.pitch < -0.48 ||
+          s.pitch > 1.12 ||
+          !s.people.every(
+            (p: typeof jaclyn) =>
+              [p.x, p.y, p.z].every(Number.isFinite) &&
+              Math.hypot(p.x, p.z) <= 42 &&
+              p.y >= -2 &&
+              p.y <= 5,
+          )
+        )
+          return;
+        people.forEach((person, i) => {
+          const { x, y, z } = s.people[i];
+          Object.assign(person, { x, y, z });
+        });
+        this.active = s.active;
+        this.yaw = s.yaw;
+        this.pitch = s.pitch;
+        heading = s.heading;
+        last = place();
+        anchor = { ...jaclyn };
+      } catch {
+        /* Discard a malformed local bookmark. */
+      }
+    },
     world,
     request: 0,
     active: 0,
@@ -133,8 +181,20 @@ export function controls() {
         cottageDistance(x, z) < 1.6 ? (stairs(x, z) ? 0.26 : 0.4) : 1;
       const [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
       if (dx || dz) walk(p, dx, dz, trees);
-      if (this.active === 0) moveAsh(dt);
-      else if (x !== p.x || z !== p.z) heading = Math.atan2(p.x - x, p.z - z);
+      if (this.active === 0) {
+        moveAsh(dt);
+        if (p.x !== x || p.z !== z) {
+          const here = place();
+          if (
+            here !== last ||
+            Math.hypot(jaclyn.x - anchor.x, jaclyn.z - anchor.z) > 12
+          ) {
+            world.notice?.('Jaclyn reached ' + here);
+            last = here;
+            anchor = { ...jaclyn };
+          }
+        }
+      } else if (x !== p.x || z !== p.z) heading = Math.atan2(p.x - x, p.z - z);
       world.events = [
         'Ash: ' +
           (roomName(ash.x, ash.z, upper(ash)) || 'Meadow') +

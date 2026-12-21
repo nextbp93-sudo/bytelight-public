@@ -3,6 +3,7 @@ import { apiFetch } from '../bytelight/api';
 import { controls } from '../lib/workshopWalk';
 import type { MeadowProps } from './Meadow';
 import { link } from '../lib/meadowLink';
+import { Together } from '../lib/together';
 import { decision } from '../lib/meadow';
 // Private, version-pinned Home attachments. Verify both before executing code.
 const packages = [
@@ -36,8 +37,36 @@ export default function Workshop({
   send,
 }: MeadowProps) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [stick] = useState(controls);
-  const [ash, swap] = useState(false);
+  const bookmark = 'elsewhere.workshop.v1';
+  const [stick] = useState(() => {
+    const s = controls();
+    try {
+      s.restore(localStorage.getItem(bookmark) || '');
+    } catch {}
+    return s;
+  });
+  const [budget] = useState(() => new Together());
+  const [together, join] = useState(false);
+  const [left, count] = useState(0);
+  const [chat, talk] = useState(false);
+  const [draft, write] = useState('');
+  useEffect(() => {
+    const save = () => {
+      try {
+        localStorage.setItem(bookmark, stick.save());
+      } catch {}
+    };
+    const timer = window.setInterval(save, 5000);
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', save);
+    return () => {
+      save();
+      clearInterval(timer);
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', save);
+    };
+  }, [stick]);
+  const [ash, swap] = useState(stick.active === 1);
   const [message, status] = useState('Opening the Godot cottage…');
   const [busy, setBusy] = useState(false);
   const [words, say] = useState('');
@@ -47,38 +76,73 @@ export default function Workshop({
     timer?: number;
   } | null>(null);
   const created = useRef<string | undefined>(undefined);
-  function end() {
+  function end(continueWalk = false) {
     const turn = session.current;
     session.current = null;
     clearTimeout(turn?.timer);
     turn?.close?.();
-    stick.stop();
+    if (!continueWalk) {
+      budget.stop();
+      join(false);
+      stick.stop();
+    }
     setBusy(false);
   }
   useEffect(() => {
-    function pause() {
-      if (document.hidden && session.current) {
+    function pause(event: Event) {
+      if (
+        (document.hidden || event?.type === 'pagehide') &&
+        (session.current || budget.left)
+      ) {
         end();
         say('Visit paused. Invite Ash again when you’re back.');
       }
     }
-    if (!connected && session.current) {
+    if (!connected && (session.current || budget.left)) {
       end();
       say('Visit disconnected.');
     }
     document.addEventListener('visibilitychange', pause);
-    return () => document.removeEventListener('visibilitychange', pause);
+    window.addEventListener('pagehide', pause);
+    return () => {
+      window.removeEventListener('pagehide', pause);
+      document.removeEventListener('visibilitychange', pause);
+    };
   }, [connected]);
   useEffect(() => () => end(), []);
-  async function invite() {
-    if (session.current || !connected || stick.active !== 0) return;
+  useEffect(() => {
+    if (!together) return;
+    stick.world.notice = (event) => budget.notice(event);
+    const tick = () => {
+      if (document.hidden || !connected) return;
+      if (Date.now() >= budget.until) {
+        end();
+        say('Together ended.');
+        return;
+      }
+      if (session.current || chat) return;
+      const reason = budget.next(Date.now());
+      count(budget.left);
+      if (reason) void invite(reason);
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => {
+      clearInterval(timer);
+      stick.world.notice = undefined;
+    };
+  }, [together, connected, chat, thread]);
+  async function invite(reason = 'One visit', text = '') {
+    if (document.hidden || session.current || !connected || stick.active !== 0)
+      return;
     const token = crypto.randomUUID();
     session.current = { token };
     const live = () => session.current?.token === token && !document.hidden;
     setBusy(true);
-    say('Inviting Ash…');
+    if (!together || text || reason === 'Together Mode began')
+      say(text ? 'Sent to Ash…' : 'Inviting Ash…');
     session.current.timer = window.setTimeout(() => {
-      if (live()) {
+      if (session.current?.token === token) {
         end();
         say('Visit timed out. Try inviting Ash again.');
       }
@@ -99,7 +163,10 @@ export default function Workshop({
           token +
           ' now. Start with look: a single live forward view from your eyes. Jaclyn wears peach and jeans. Choose your own movement: left/right rotate 90 degrees, step goes forward, meet follows Jaclyn, pond heads to the bank, stay stops. Look again after moving. Only describe what you see; say if no image. No star or touch here. Up to 10 sequential actions. One short reply ending [walk:' +
           token +
-          ':stay] closes the visit.]',
+          ':stay] closes this turn. ' +
+          reason +
+          '.]' +
+          (text ? ' Jaclyn says: ' + text : ''),
       );
       const poll = async () => {
         if (!live()) return;
@@ -108,7 +175,10 @@ export default function Workshop({
           if (!live()) return;
           const reply = rows.map((r) => decision(r, token)).find(Boolean);
           if (reply) {
-            end();
+            const keep =
+              together && budget.left > 0 && Date.now() < budget.until;
+            if (keep) budget.defer(Date.now());
+            end(keep);
             say(reply.words || 'Visit finished.');
             return;
           }
@@ -119,7 +189,7 @@ export default function Workshop({
       };
       window.setTimeout(poll, 1200);
     } catch {
-      if (live()) {
+      if (session.current?.token === token) {
         end();
         say('Could not invite Ash. Try again.');
       }
@@ -150,6 +220,26 @@ export default function Workshop({
       canvas.id = 'game';
       canvas.style.cssText = 'display:block;width:100vw;height:100vh';
       doc.body.append(canvas);
+      // Match the original meadow's mobile detail without the cost of 3x Retina.
+      const resize = () => {
+        const scale = Math.min(window.devicePixelRatio || 1, 1.45);
+        const width = Math.round(host.clientWidth * scale),
+          height = Math.round(host.clientHeight * scale);
+        if (
+          width &&
+          height &&
+          (canvas.width !== width || canvas.height !== height)
+        ) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+      };
+      resize();
+      const observer = new ResizeObserver(resize);
+      observer.observe(host);
+      abort.signal.addEventListener('abort', () => observer.disconnect(), {
+        once: true,
+      });
       win.workshop = stick;
       win.fetch = async (url) => {
         const file = String(url);
@@ -176,7 +266,7 @@ export default function Workshop({
         executable: 'game',
         persistentPaths: [],
         focusCanvas: false,
-        canvasResizePolicy: 2,
+        canvasResizePolicy: 0,
         onPrint: (line: string) => {
           if (line.includes('Cottage ready')) status('');
         },
@@ -262,6 +352,9 @@ export default function Workshop({
       />
       <div className="meadow-top">
         <button onClick={back}>‹ Meadow</button>
+        {!ash && !message && (
+          <button onClick={() => talk(!chat)}>{chat ? 'Close' : 'Talk'}</button>
+        )}
         <span>
           <a
             style={{ pointerEvents: 'auto', color: 'inherit' }}
@@ -301,12 +394,56 @@ export default function Workshop({
           >
             <i />
           </div>
+          {chat && !ash && (
+            <form
+              className="meadow-talk"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!connected || session.current || !draft.trim()) return;
+                void invite('Conversation', draft.trim());
+                write('');
+                talk(false);
+              }}
+            >
+              <input
+                aria-label="Talk to Ash"
+                placeholder="Say something…"
+                autoFocus
+                maxLength={600}
+                value={draft}
+                onChange={(e) => write(e.target.value)}
+              />
+              <button disabled={!connected || busy || !draft.trim()}>
+                {busy ? 'Wait…' : 'Send'}
+              </button>
+            </form>
+          )}
           {words && (
             <p className="meadow-note" onClick={() => say('')}>
               {words}
             </p>
           )}
-          {!ash && (
+          {!ash && (!busy || together) && (
+            <button
+              className="meadow-invite"
+              style={{ bottom: 'calc(env(safe-area-inset-bottom) + 134px)' }}
+              disabled={!connected}
+              onClick={() => {
+                if (together) {
+                  end();
+                  say('');
+                } else if (!session.current) {
+                  budget.start(Date.now());
+                  count(budget.left);
+                  talk(false);
+                  join(true);
+                }
+              }}
+            >
+              {together ? 'End walk · ' + left : 'Together ✦'}
+            </button>
+          )}
+          {!ash && !together && (
             <button
               className="meadow-invite"
               disabled={!connected}
@@ -321,7 +458,7 @@ export default function Workshop({
             </button>
           )}
           <button
-            disabled={busy}
+            disabled={busy || together || chat}
             className="meadow-swap"
             onClick={() => {
               stick.active = ash ? 0 : 1;
