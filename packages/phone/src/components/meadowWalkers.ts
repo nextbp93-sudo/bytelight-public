@@ -1,3 +1,4 @@
+import { alignWalkCycle } from '../lib/meadowTiming';
 import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
@@ -34,9 +35,7 @@ function walker(model: GLTF, root: T.Group, isAsh: boolean) {
   const rig = model.scene;
   const clip = model.animations[0];
   const mixer = new T.AnimationMixer(rig);
-  const start = Math.min(...clip.tracks.map((track) => track.times[0]));
-  for (const track of clip.tracks) track.shift(-start);
-  clip.resetDuration();
+  alignWalkCycle(clip);
   if (isAsh) {
     // The hips already counter-rotate. Soften the extra chest twist, passing
     // the removed yaw to the head to keep his gaze steady on this rig.
