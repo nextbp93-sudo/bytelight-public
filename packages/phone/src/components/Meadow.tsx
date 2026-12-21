@@ -7,7 +7,13 @@ import { decision, nextSweep, type Touch, type WalkSession } from '../lib/meadow
 import type { Message } from '../bytelight/protocol';
 
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
-export default function Meadow({
+import Workshop from './Workshop';
+export default function Meadow(props: Omit<React.ComponentProps<typeof Walk>, 'openWorkshop'>) {
+  const [lab, setLab] = useState(false);
+  return lab ? <Workshop back={() => setLab(false)} /> : <Walk {...props} openWorkshop={() => setLab(true)} />;
+}
+function Walk({
+  openWorkshop,
   back,
   connected,
   thread,
@@ -15,6 +21,7 @@ export default function Meadow({
   send,
   read,
 }: {
+  openWorkshop: () => void;
   back: () => void;
   connected: boolean;
   thread?: string;
@@ -731,6 +738,7 @@ export default function Meadow({
               <button disabled={!connected} onClick={myTurn}>
                 Ash hides
               </button>
+              <button onClick={openWorkshop}>Workshop</button>
             </div>
           )}
         </>
