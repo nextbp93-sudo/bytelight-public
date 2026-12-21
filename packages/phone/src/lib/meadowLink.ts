@@ -60,6 +60,9 @@ export async function link(
         } else if (cmd.action === 'speak') {
           say('Ash · ' + cmd.text);
           reply.text = 'Displayed';
+        } else if (world.holding || world.approach) {
+          reply.text =
+            'Walking together or approaching. Finish the turn with [touch:release] before independent movement.';
         } else if (['left', 'right', 'step', 'stay', 'meet', 'pond', 'star'].includes(cmd.action)) {
           world.turn = cmd.action === 'left' ? 1 : cmd.action === 'right' ? -1 : 0;
           world.point = cmd.action === 'step' ? world.ahead?.() : undefined;

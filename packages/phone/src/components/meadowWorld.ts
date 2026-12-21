@@ -392,13 +392,35 @@ export function build(
   scene.add(heart);
   let touchAt = -10000,
     kiss = false;
-  session.gesture = (kind) => {
+  let approachingSince = 0;
+  const clearBetween = (a: Point, b: Point) =>
+    [0.2, 0.4, 0.5, 0.6, 0.8].every((f) => !blocked(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f, obstacles));
+  session.gesture = (kind, mutual) => {
     const [a, b] = people.map((person) => person.root.position);
-    if (session.seeking || a.distanceTo(b) > 2.4 || blocked((a.x + b.x) / 2, (a.z + b.z) / 2, obstacles))
-      return false;
+    if (session.seeking || a.distanceTo(b) > 2.4 || !clearBetween(a, b)) return false;
+    session.goal = 'stay';
+    session.turn = 0;
+    session.revision++;
+    session.holding = kind === 'hand';
+    if (kind === 'hand') {
+      touchAt = -10000;
+      const gap = Math.hypot(b.x - a.x, b.z - a.z);
+      const scale = 1.04 / gap;
+      const x = a.x + (b.x - a.x) * scale,
+        z = a.z + (b.z - a.z) * scale;
+      if (gap < 0.01 || blocked(x, z, obstacles)) {
+        session.holding = false;
+        return false;
+      }
+      b.set(x, height(x, z), z);
+      session.notice?.('We joined hands');
+      return true;
+    }
     kiss = kind === 'kiss';
     touchAt = performance.now();
-    session.notice?.(kiss ? 'Jaclyn kissed Ash' : 'Jaclyn hugged Ash');
+    session.notice?.(
+      mutual ? (kiss ? 'We kissed' : 'We hugged') : kiss ? 'Jaclyn kissed Ash' : 'Jaclyn hugged Ash',
+    );
     return true;
   };
   session.ahead = () => {
@@ -638,7 +660,37 @@ export function build(
     );
     const x = p.x,
       z = p.z;
-    walk(p, dx, dz, [...obstacles, { x: other.x, z: other.z, r: 0.69 }]);
+    if (session.holding) {
+      // Pivot toward the direction of travel without swapping sides.
+      if (Math.hypot(dx, dz) > 0.001) {
+        const angle = Math.atan2(p.z - other.z, other.x - p.x);
+        const delta = Math.atan2(dx, dz) - angle;
+        const turn = T.MathUtils.clamp(
+          Math.atan2(Math.sin(2 * delta), Math.cos(2 * delta)) / 2,
+          -dt * 4,
+          dt * 4,
+        );
+        const b = { x: p.x + 1.04 * Math.cos(angle + turn), z: p.z - 1.04 * Math.sin(angle + turn) };
+        if (!blocked(b.x, b.z, obstacles) && clearBetween(p, b)) {
+          other.x = b.x;
+          other.z = b.z;
+        }
+      }
+      // Move as a pair. Never pull either person through a wall or tree.
+      for (const [u, v] of [
+        [dx, 0],
+        [0, dz],
+      ]) {
+        if (!u && !v) continue;
+        const a = { x: p.x + u, z: p.z + v },
+          b = { x: other.x + u, z: other.z + v };
+        if (blocked(a.x, a.z, obstacles) || blocked(b.x, b.z, obstacles) || !clearBetween(a, b)) continue;
+        p.x = a.x;
+        p.z = a.z;
+        other.x = b.x;
+        other.z = b.z;
+      }
+    } else walk(p, dx, dz, [...obstacles, { x: other.x, z: other.z, r: 0.69 }]);
     const distance = Math.hypot(p.x - x, p.z - z);
     if (distance > 0.001) {
       if (!started) {
@@ -649,7 +701,17 @@ export function build(
         delta = Math.atan2(p.x - x, p.z - z) - root.rotation.y;
       root.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 15);
     }
-    let travel = 0;
+    let travel = session.holding ? distance : 0;
+    if (session.approach) {
+      approachingSince ||= ms;
+      const kind = session.approach;
+      const ready = Math.hypot(p.x - other.x, p.z - other.z) < 1.5 && session.gesture?.(kind, true);
+      if (ready || ms - approachingSince > 18000) {
+        session.approach = undefined;
+        session.goal = 'stay';
+        session.arrived?.(ready ? kind : null);
+      }
+    } else approachingSince = 0;
     if (revision !== session.revision) {
       revision = session.revision;
       path = [];
@@ -658,7 +720,7 @@ export function build(
         Math.hypot(star.position.x - other.x, star.position.z - other.z);
       targetStar = stars.filter((s) => s.visible).sort((a, b) => range(a) - range(b))[0];
     }
-    if (!idx && session.goal !== 'stay') {
+    if (!idx && !session.holding && session.goal !== 'stay') {
       const goal = session.goal;
       const dest =
         goal === 'go'
@@ -708,7 +770,8 @@ export function build(
       limbs.forEach(({ leg, knee, arm, sign }) => {
         leg.rotation.x = sign * swing * 0.66;
         knee.rotation.x = Math.max(0, sign * swing) * 0.7;
-        arm.rotation.x = -sign * swing * 0.69;
+        arm.position.y = 1.09;
+        arm.rotation.set(-sign * swing * 0.69, 0, 0);
       });
     });
     const phase = (ms - touchAt) / (kiss ? 1800 : 2800);
@@ -726,6 +789,15 @@ export function build(
     for (const { root, body, limbs } of people) {
       body.position.z = 0;
       body.rotation.set(0, 0, 0);
+      if (session.holding) {
+        const angle = Math.atan2(p.z - other.z, other.x - p.x);
+        const facing = distance > 0.001 ? Math.atan2(p.x - x, p.z - z) : people[0].root.rotation.y;
+        root.rotation.y = angle + (Math.cos(angle - facing) < 0 ? Math.PI : 0);
+        const sign = (root.position === p ? 1 : -1) * (Math.cos(root.rotation.y - angle) > 0 ? 1 : -1);
+        const inner = limbs.find((l) => l.sign === sign)!.arm;
+        inner.rotation.set(0, 0, sign * 0.57);
+        inner.position.y = 1.09 + (other.y - p.y) * (root.position === p ? 0.5 : -0.5) - body.position.y;
+      }
       if (!embrace) continue;
       const dest = root.position === p ? other : p;
       root.rotation.y = Math.atan2(dest.x - root.position.x, dest.z - root.position.z);

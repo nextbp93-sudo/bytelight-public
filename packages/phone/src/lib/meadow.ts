@@ -45,13 +45,17 @@ export function occludes(player: Point, eye: Point, tree: Obstacle) {
   return Math.hypot(player.x + k * dx - tree.x, player.z + k * dz - tree.z) < tree.r + 0.34;
 }
 export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
+export type Touch = 'hug' | 'kiss' | 'hand';
 export type WalkSession = {
+  holding?: boolean;
+  approach?: Touch;
+  arrived?: (kind: Touch | null) => void;
   goal: Goal;
   snapshot: string;
   guide?: (s: string) => void;
   seeking?: boolean;
   sawFrame?: boolean;
-  gesture?: (kind: 'hug' | 'kiss') => boolean;
+  gesture?: (kind: Touch, mutual?: boolean) => boolean;
   ahead?: () => Point;
   events?: string[];
   look?: () => Promise<Blob>;
@@ -69,7 +73,10 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
   if (!match || match[1] !== id) return null;
   const point = match[3] !== undefined ? { x: Number(match[3]), z: Number(match[4]) } : undefined;
   if (point && blocked(point.x, point.z, [])) return null;
+  const words = row.content.slice(0, match.index).trim();
+  const tag = /\[touch:(hug|kiss|hand|release)\]$/i.exec(words);
   return {
+    touch: tag?.[1].toLowerCase() as Touch | 'release' | undefined,
     point,
     turn: match[2].toLowerCase() === 'left' ? 1 : match[2].toLowerCase() === 'right' ? -1 : 0,
     goal: /^(left|right)$/i.test(match[2])
@@ -77,7 +84,7 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
       : point
         ? ('go' as const)
         : (match[2].toLowerCase() as Goal),
-    words: row.content.slice(0, match.index).trim(),
+    words: tag ? words.slice(0, tag.index).trim() : words,
   };
 }
 

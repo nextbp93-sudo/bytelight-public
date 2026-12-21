@@ -199,3 +199,17 @@
 .meadow:has(.meadow-talk):has(.meadow-queued) p {
   top: calc(var(--sat, 0px) + 159px);
 }
+.meadow-contact {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 204px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  z-index: 3;
+}
+.meadow-contact button:first-child {
+  background: #52243cef;
+  color: #ffe3ac;
+}

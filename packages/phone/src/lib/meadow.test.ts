@@ -107,3 +107,14 @@ test('search keeps moving beyond three passes and never expires on a miss', () =
 test('a sighting keeps the seeker in the area for the approach', () => {
   assert.equal(nextSweep(3, 'Behind that pine [spotted]'), undefined);
 });
+test('only live companion walk replies can offer gestures or release hands', () => {
+  const parse = (s: string, role = 'companion') => decision({ role, content: s + ' [walk:abc:stay]' }, 'abc');
+  for (const action of ['hug', 'kiss', 'hand', 'release']) {
+    const r = parse('Hey ♡ [touch:' + action + ']');
+    assert.equal(r?.touch, action);
+    assert.equal(r?.words, 'Hey ♡');
+  }
+  assert.equal(parse('[touch:kiss]', 'user'), null);
+  assert(!parse('[touch:kiss] just quoting')?.touch);
+  assert(!parse('[touch:other]')?.touch);
+});
