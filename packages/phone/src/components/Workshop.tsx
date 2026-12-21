@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../bytelight/api';
-import { roomBlocked, stairs, elevation, floorY } from '../lib/cottage';
+import { floorY } from '../lib/cottage';
+import { height, walk, type Obstacle } from '../lib/meadow';
 
 // Private, version-pinned Home attachments. Verify both before executing code.
 const packages = [
@@ -9,8 +10,8 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    'd1ba955e-c164-44dd-b4d6-24f5c9caa829',
-    '28a0413f9e7c943c33c390e41d53e537f90b0a4a6f3577f1e79ef912a8cd02b2',
+    '4cb141ef-4591-4e2c-9db8-0a7745a55f94',
+    '9e3b8cdaa2d66bc63d5165d9cc74a337f4efa90e997a734f040070212110237a',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
@@ -26,11 +27,16 @@ async function download([id, digest]: string[], signal: AbortSignal) {
 }
 
 function controls() {
-  const people = [
-    { x: 0, y: -0.42, z: 8 },
-    { x: 1.45, y: -0.42, z: 8 },
-  ];
+  // Simulate in meadow coordinates; Godot uses the cottage as its origin.
+  const people = [-3, -1.55].map((x) => ({ x, y: height(x, -13), z: -13 }));
+  let trees: Obstacle[] = [];
   return {
+    spawnHeight(index: number) {
+      return people[index].y - floorY;
+    },
+    setTrees(data: string) {
+      trees = JSON.parse(data);
+    },
     active: 0,
     yaw: 0,
     pitch: 0.18,
@@ -42,17 +48,20 @@ function controls() {
         c = Math.cos(this.yaw),
         s = Math.sin(this.yaw);
       const speed = 2.15 * Math.min(0.05, dt);
-      const move = (x: number, z: number) => {
-        if (Math.abs(x) > 16 || Math.abs(z) > 15) return;
-        const high = p.y > 0.24;
-        if (roomBlocked(x - 3, z - 21, high)) return;
-        const y = elevation(x - 3, z - 21, high, floorY - 0.42) - floorY;
-        if (Math.abs(y - p.y) > 0.2 && (high || stairs(x - 3, z - 21))) return;
-        Object.assign(p, { x, y, z });
+      walk(
+        p,
+        (this.h * c + this.v * s) * speed,
+        (this.v * c - this.h * s) * speed,
+        trees,
+      );
+      return {
+        x: p.x + 3,
+        y: p.y - floorY,
+        z: p.z + 21,
+        active: this.active,
+        pitch: this.pitch,
+        yaw: this.yaw,
       };
-      move(p.x + (this.h * c + this.v * s) * speed, p.z);
-      move(p.x, p.z + (this.v * c - this.h * s) * speed);
-      return { ...p, active: this.active, pitch: this.pitch, yaw: this.yaw };
     },
   };
 }
