@@ -29,3 +29,7 @@ test('reject broken bookmarks', () => {
   for (const raw of ['oops', '{}', JSON.stringify({ ...save, world: { ...save.world, stars: 64 } })])
     assert.equal(decode(raw, 500), undefined);
 });
+test('return to a hidden Ash without replaying his turn', () => {
+  assert.equal(decode(JSON.stringify({ ...save, mode: 'find' }), 0)?.mode, 'find');
+  assert.equal(decode(JSON.stringify({ ...save, mode: 'count' }), 0)?.mode, 'off');
+});

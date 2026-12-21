@@ -118,3 +118,23 @@ test('only live companion walk replies can offer gestures or release hands', () 
   assert(!parse('[touch:kiss] just quoting')?.touch);
   assert(!parse('[touch:other]')?.touch);
 });
+import { hidingSpots, canTag } from './meadow';
+test('Ash can only hide in distinct reachable cover away from the seeker', () => {
+  const trees = [
+    { x: 18, z: 6, r: 0.8 },
+    { x: -17, z: 6, r: 0.8 },
+    { x: 3, z: 32, r: 0.8 },
+    { x: 0, z: 10, r: 0.8 },
+  ];
+  const from = { x: 0, z: 8 };
+  const spots = hidingSpots(from, trees, planner(trees));
+  assert.equal(spots.length, 4);
+  for (const p of spots) {
+    assert(!blocked(p.x, p.z, trees));
+    assert(Math.hypot(p.x, p.z - 8) > 10);
+    assert(!canTag(from, p, trees));
+    assert(canTag(p, { x: p.x + 0.1, z: p.z }, []));
+  }
+  assert(!canTag({ x: -3, z: -25.6 }, { x: -3, z: -24 }, []));
+  assert(!canTag({ x: 17, z: 6 }, { x: 19, z: 6 }, trees));
+});

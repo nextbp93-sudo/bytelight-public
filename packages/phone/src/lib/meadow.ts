@@ -47,6 +47,10 @@ export function occludes(player: Point, eye: Point, tree: Obstacle) {
 export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type Touch = 'hug' | 'kiss' | 'hand';
 export type WalkSession = {
+  cover?: () => ReturnType<typeof hidingSpots>;
+  conceal?: (p: Point) => void;
+  tag?: () => boolean;
+  hint?: (level: number) => string;
   holding?: boolean;
   approach?: Touch;
   arrived?: (kind: Touch | null) => void;
@@ -145,4 +149,43 @@ const patrol = [
 export function nextSweep(turn: number, words: string) {
   if (/\[spotted\]/i.test(words)) return;
   return patrol[(turn - 1) % patrol.length];
+}
+
+export function canTag(a: Point, b: Point, trees: Obstacle[]) {
+  if (Math.hypot(a.x - b.x, a.z - b.z) > 2.4) return false;
+  for (let i = 1; i < 24; i++) {
+    if (blocked(a.x + ((b.x - a.x) * i) / 24, a.z + ((b.z - a.z) * i) / 24, trees)) return false;
+  }
+  return true;
+}
+
+export function hidingSpots(from: Point, trees: Obstacle[], route: ReturnType<typeof planner>) {
+  const spots: (Point & { label: string })[] = [];
+  function add(x: number, z: number, label: string) {
+    if (
+      Math.hypot(x, z) > 38 ||
+      Math.hypot(x - from.x, z - from.z) < 11 ||
+      blocked(x, z, trees) ||
+      spots.some((p) => Math.hypot(p.x - x, p.z - z) < 7)
+    )
+      return;
+    const end = route(from, { x, z }).at(-1);
+    if (end && Math.hypot(end.x - x, end.z - z) < 0.49) spots.push({ x, z, label });
+  }
+  const shuffled = trees.map((tree) => ({ tree, key: Math.random() })).sort((a, b) => a.key - b.key);
+  for (const { tree: t } of shuffled) {
+    const d = Math.hypot(t.x - from.x, t.z - from.z);
+    if (d < 10) continue;
+    const f = (t.r + 0.65) / d;
+    const x = Math.round(t.x + (t.x - from.x) * f),
+      z = Math.round(t.z + (t.z - from.z) * f);
+    add(
+      x,
+      z,
+      (z < -14 ? 'northern' : z > 14 ? 'southern' : 'central') + (x < 0 ? ' west' : ' east') + ' pines',
+    );
+    if (spots.length === 4) break;
+  }
+  if (spots.length < 4 || Math.random() < 0.35) add(-5, -22, 'inside the cottage');
+  return spots.slice(-4);
 }

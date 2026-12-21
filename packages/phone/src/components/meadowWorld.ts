@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {
   height,
+  hidingSpots,
+  canTag,
   cottageDistance,
   shore,
   walk,
@@ -526,6 +528,39 @@ export function build(
     });
     count(found);
   }
+  const [jackPos, ashPos] = people.map((person) => person.root.position);
+  session.cover = () => hidingSpots(jackPos, obstacles, (plan ??= planner(obstacles)));
+  session.conceal = ({ x, z }) => {
+    touchAt = -10000;
+    ashPos.set(x, height(x, z), z);
+    people[1].root.rotation.y = Math.atan2(jackPos.x - x, jackPos.z - z);
+    checkpoint();
+  };
+  session.tag = () => canTag(jackPos, ashPos, obstacles);
+  session.hint = (level) => {
+    const distance = Math.hypot(jackPos.x - ashPos.x, jackPos.z - ashPos.z);
+    const heat =
+      distance < 3
+        ? 'Burning up!'
+        : distance < 10
+          ? 'Hot'
+          : distance < 20
+            ? 'Warm'
+            : distance < 32
+              ? 'Cool'
+              : 'Freezing';
+    if (level === 1) return heat + '…';
+    const angle = Math.atan2(jackPos.x - ashPos.x, jackPos.z - ashPos.z) - yaw;
+    const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8];
+    return (
+      heat +
+      ' · ' +
+      arrow +
+      (level > 2
+        ? ' · ' + (cottageDistance(ashPos.x, ashPos.z) < 0 ? 'Check indoors' : 'Look among the pines')
+        : '')
+    );
+  };
   function checkpoint() {
     save?.({
       people: people.map(({ root }) => ({ x: root.position.x, z: root.position.z, y: root.rotation.y })),
@@ -901,6 +936,10 @@ export function build(
   return () => {
     clearInterval(autosave);
     checkpoint();
+    delete session.cover;
+    delete session.conceal;
+    delete session.tag;
+    delete session.hint;
     delete session.gesture;
     delete session.ahead;
     delete session.look;

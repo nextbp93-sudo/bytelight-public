@@ -55,7 +55,7 @@ export default function Meadow({
   const budget = useRef(walk);
   const session = useRef<WalkSession>({
     goal: 'stay',
-    seeking: round !== 'off',
+    seeking: round !== 'off' && round !== 'find',
     snapshot: '',
     revision: 0,
     guide,
@@ -98,7 +98,7 @@ export default function Meadow({
   function submitTalk() {
     const words = draft.trim();
     if (!words || !online.current || outbox.current.length >= 5) return;
-    if (mode.current === 'off' && !current.current) {
+    if ((mode.current === 'off' || mode.current === 'find') && !current.current) {
       void invite('Jaclyn speaks', words);
       return;
     }
@@ -155,10 +155,14 @@ export default function Meadow({
     budget.current.stop();
   }
   function pause() {
+    if (mode.current === 'count') {
+      cancel();
+      return;
+    }
     const walking = budget.current.left > 0 && budget.current.until > Date.now();
     halt();
     if (mode.current === 'seek') stage('paused');
-    if (mode.current === 'off') {
+    if (mode.current === 'off' || mode.current === 'find') {
       pauseWalk(walking);
       if (outbox.current.length) {
         const unsent = outbox.current;
@@ -182,11 +186,36 @@ export default function Meadow({
     stage('hide');
     say('Go hide! Ready keeps using turns until you score or end the game.');
   }
+  const hints = useRef(0);
+  function myTurn() {
+    if (!allowed()) return;
+    cancel();
+    talk(false);
+    write('');
+    show(false);
+    hints.current = 0;
+    stage('count');
+    void invite('Ash hides');
+  }
+  function tag() {
+    if (!session.current.tag?.()) {
+      say('Closer, Jack. Nothing between us!');
+      return;
+    }
+    judge(false);
+  }
   function judge(found: boolean) {
+    const mine = mode.current === 'find';
     score.current[found ? 1 : 0]++;
     cancel();
     say(
-      (found ? 'Found again. Ding!' : 'You got away!') +
+      (mine
+        ? found
+          ? 'Still hidden. Fox wins!'
+          : 'You found me! Ding.'
+        : found
+          ? 'Found again. Ding!'
+          : 'You got away!') +
         ' · Jaclyn ' +
         score.current[0] +
         ' : ' +
@@ -210,6 +239,14 @@ export default function Meadow({
   }
   async function invite(event: string, text = '', look = false, auto = false) {
     if (!allowed() || current.current) return;
+    const hiding = mode.current === 'count',
+      hidden = mode.current === 'find';
+    const spots = hiding ? session.current.cover?.() : undefined;
+    if (hiding && !spots?.length) {
+      cancel();
+      say('Try another clearing first.');
+      return;
+    }
     const seeking = !!session.current.seeking;
     const affection = seeking
       ? ''
@@ -245,7 +282,24 @@ export default function Meadow({
         return;
       }
       budget.current.defer(Date.now());
-      if (auto) {
+      if (hiding && spots) {
+        send(
+          id,
+          '[Elsewhere · Ash hides. Choose ONE numbered spot secretly: ' +
+            spots.map((spot, i) => i + 1 + ': ' + spot.label).join('; ') +
+            '. No tools. Reply only with [hide:N] replacing N with the chosen number followed by [walk:' +
+            token +
+            ':stay] . Do not describe or reveal the hiding spot.]',
+        );
+      } else if (hidden) {
+        send(
+          id,
+          '[Elsewhere · You are hiding. Stay hidden, no tools or movement. Reply playfully to Jaclyn without revealing your hiding place or inventing her location. End with [walk:' +
+            token +
+            ':stay] ]\n' +
+            text,
+        );
+      } else if (auto) {
         const close = await link(
           id,
           token,
@@ -331,6 +385,12 @@ export default function Meadow({
           return;
         }
         if (Date.now() > end) {
+          if (hiding || hidden) {
+            if (hiding) cancel();
+            else halt();
+            say('No answer. Try again.');
+            return;
+          }
           cancel();
           say(
             seeking
@@ -346,6 +406,27 @@ export default function Meadow({
           if (choice && allowed() && Date.now() <= end) {
             const moved = unlink.current?.();
             unlink.current = null;
+            if (hiding && spots) {
+              const number = Number(/\[hide:(\d+)\]/i.exec(choice.words)?.[1]);
+              const spot = spots[number - 1] ?? spots[Math.floor(Math.random() * spots.length)];
+              current.current = '';
+              wait(false);
+              stage('find');
+              session.current.conceal?.(spot);
+              say('Ready or not! Come close and tap Tag Ash. ♡');
+              return;
+            }
+            if (hidden) {
+              current.current = '';
+              wait(false);
+              say(choice.words || 'Shhh…');
+              if (outbox.current.length) {
+                const next = outbox.current.join('\n');
+                clearQueue();
+                void invite('Jaclyn replies', next);
+              }
+              return;
+            }
             if (seeking) {
               if (!session.current.sawFrame) {
                 cancel();
@@ -431,7 +512,8 @@ export default function Meadow({
       timer.current = window.setTimeout(receive, 1800);
     } catch {
       if (current.current === token) {
-        cancel();
+        if (hidden) halt();
+        else cancel();
         say(look ? 'Could not send the view. Try again.' : 'Could not send the invitation.');
       }
     }
@@ -545,7 +627,7 @@ export default function Meadow({
       <canvas ref={canvas} aria-label="Elsewhere meadow. Drag to look, use the circle to walk." />
       <div className="meadow-top">
         <button onClick={back}>‹ Rooms</button>
-        {!ash && !state && (
+        {!ash && !state && round !== 'count' && (
           <button
             onClick={() => {
               actions(false);
@@ -622,11 +704,22 @@ export default function Meadow({
               <button disabled={!connected} onClick={hide}>
                 Hide &amp; seek
               </button>
+              <button disabled={!connected} onClick={myTurn}>
+                Ash hides
+              </button>
             </div>
           )}
         </>
       )}
-      {round !== 'off' && (
+      {round === 'count' && (
+        <div className="meadow-curtain" role="status">
+          <span>✦</span>
+          <strong>No peeking…</strong>
+          <div>Ash is picking a hiding spot.</div>
+          <button onClick={cancel}>End game</button>
+        </div>
+      )}
+      {round !== 'off' && round !== 'count' && (
         <div className="meadow-round">
           {(round === 'hide' || round === 'paused') && (
             <button
@@ -638,6 +731,13 @@ export default function Meadow({
             >
               {round === 'paused' ? 'Resume hunt' : 'Ready!'}
             </button>
+          )}
+          {round === 'find' && (
+            <>
+              <button onClick={tag}>Tag Ash</button>
+              <button onClick={() => say(session.current.hint?.(++hints.current) ?? '…')}>Hint</button>
+              <button onClick={() => judge(true)}>I give up</button>
+            </>
           )}
           {round === 'seek' && (
             <>
@@ -669,7 +769,7 @@ export default function Meadow({
             autoFocus
             aria-label="Talk to Ash"
             value={draft}
-            placeholder={round === 'off' ? 'Say something…' : 'Give Ash a clue…'}
+            placeholder={round === 'off' || round === 'find' ? 'Say something…' : 'Give Ash a clue…'}
             maxLength={600}
             onChange={(e) => write(e.target.value)}
           />

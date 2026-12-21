@@ -4,7 +4,7 @@ export type SceneSave = {
   yaw: number;
   pitch: number;
 };
-export type Round = 'off' | 'hide' | 'seek' | 'paused';
+export type Round = 'off' | 'hide' | 'seek' | 'paused' | 'count' | 'find';
 export type Bookmark = {
   mode: Round | 'together';
   score: number[];
@@ -21,7 +21,7 @@ export function decode(raw: string, now: number): Bookmark | undefined {
     const b: Bookmark = JSON.parse(raw),
       w = b.world;
     if (
-      !['off', 'hide', 'seek', 'paused', 'together'].includes(b.mode) ||
+      !['off', 'hide', 'seek', 'paused', 'count', 'find', 'together'].includes(b.mode) ||
       typeof b.ash !== 'boolean' ||
       (b.ash && b.mode !== 'off') ||
       !Array.isArray(b.score) ||
@@ -41,6 +41,7 @@ export function decode(raw: string, now: number): Bookmark | undefined {
     )
       return;
     if (b.mode === 'seek') b.mode = 'paused';
+    if (b.mode === 'count') b.mode = 'off';
     if (b.mode === 'together' && (!b.left || b.until <= now)) b.mode = 'off';
     return b;
   } catch {

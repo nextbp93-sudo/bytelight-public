@@ -213,3 +213,31 @@
   background: #52243cef;
   color: #ffe3ac;
 }
+.meadow-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: radial-gradient(ellipse at 50% 42%, #58334a, #201523 78%);
+  color: #ffe6bc;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+}
+.meadow-curtain span {
+  font-size: 36px;
+}
+.meadow-curtain strong {
+  font-size: 26px;
+  font-weight: normal;
+}
+.meadow-curtain button {
+  margin-top: 22px;
+}
+@media (max-height: 540px) {
+  .meadow-actions {
+    flex-wrap: wrap;
+    left: 14px;
+    right: 14px;
+  }
+}
