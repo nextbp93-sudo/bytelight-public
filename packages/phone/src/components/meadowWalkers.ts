@@ -26,6 +26,10 @@ function aim(bone: T.Object3D, end: T.Object3D, target: T.Vector3) {
   const start = bone.getWorldPosition(new T.Vector3());
   const from = end.getWorldPosition(new T.Vector3()).sub(start).normalize();
   const to = target.clone().sub(start).normalize();
+  turn(bone, from, to);
+}
+
+function turn(bone: T.Object3D, from: T.Vector3, to: T.Vector3) {
   const parent = bone.parent!.getWorldQuaternion(new T.Quaternion());
   const delta = new T.Quaternion().setFromUnitVectors(from, to);
   bone.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent));
@@ -62,37 +66,55 @@ function walker(model: GLTF, root: T.Group, isAsh: boolean) {
       lower = bone('forearm'),
       hand = bone('hand');
     if (!upper || !lower || !hand) throw Error('Missing arm');
-    return { sign, upper, lower, hand, rest: upper.quaternion.clone(), elbow: lower.quaternion.clone() };
+    return { sign, upper, lower, hand, wrist: hand.quaternion.clone(), rest: upper.quaternion.clone(), elbow: lower.quaternion.clone() };
   });
+  const head = rig.getObjectByName('head')!;
+  const gaze = head.quaternion.clone();
+  const nod = new T.Quaternion();
   rig.visible = false;
   root.add(rig);
   let weight = 0;
   return (dt: number, distance: number, holding: boolean, embrace: number, kiss: boolean, other: T.Group) => {
     const speed = distance / Math.max(dt, 0.001);
     weight = T.MathUtils.damp(weight, Math.min(1, speed / 0.8), 16, dt);
-    const gap = root.position.distanceTo(other.position);
-    rig.position.z = (gap - (kiss ? 0.32 : 0.4)) * 0.5 * embrace;
-    rig.rotation.x = embrace * (kiss ? 0.06 : 0.035);
-    rig.rotation.z = embrace * (kiss ? 0.045 : 0.075);
+    const gap = Math.hypot(root.position.x - other.position.x, root.position.z - other.position.z);
+    head.quaternion.copy(gaze);
+    rig.position.y = embrace * ((other.position.y - root.position.y) / 2 + (isAsh ? -0.034 : 0.016));
+    rig.position.z = (gap - (kiss ? 0.291 : 0.34)) * 0.5 * embrace;
+    rig.rotation.x = embrace * (isAsh ? 0.054 : 0.028);
+    rig.rotation.z = embrace * (kiss ? 0.013 : 0.059);
     // Restore procedural adjustments before sampling (also when the mixer caches a stationary pose).
     for (const a of arms) {
       a.upper.quaternion.copy(a.rest);
       a.lower.quaternion.copy(a.elbow);
+      a.hand.quaternion.copy(a.wrist);
     }
     action.setEffectiveWeight(weight * (1 - embrace));
     mixer.update(dt * Math.min(2.35, speed / 0.85));
+    gaze.copy(head.quaternion);
+    if (embrace) {
+      // Pitch around the character's lateral axis, not the imported bone's local X.
+      const parent = head.parent!.getWorldQuaternion(new T.Quaternion());
+      const axis = new T.Vector3(1, 0, 0).applyQuaternion(root.quaternion).applyQuaternion(parent.invert());
+      nod.setFromAxisAngle(axis, embrace * (kiss ? (isAsh ? 0.38 : -0.38) : 0.13));
+      head.quaternion.premultiply(nod);
+    }
     const local = root.worldToLocal(other.position.clone());
     for (const { sign, upper, lower, hand } of arms) {
       const joined = holding && sign * local.x > 0;
       if (!joined && !embrace && weight > 0.999) continue;
       const shoulder = root.worldToLocal(upper.getWorldPosition(new T.Vector3()));
       const target = new T.Vector3(shoulder.x + sign * 0.075, shoulder.y - 0.59, 0.055);
-      if (joined) target.set(local.x / 2 - sign * 0.012, 0.95 + local.y / 2, 0.13);
-      if (embrace)
-        target.lerp(new T.Vector3(sign * 0.22, 1.28 + sign * 0.1 + local.y / 2, gap / 2 + 0.19), embrace);
+      if (joined) target.set(local.x / 2 - sign * 0.035, 0.986 + local.y / 2, 0.11);
+      if (embrace) {
+        const high = kiss ? !isAsh : isAsh;
+        const y = high ? (kiss ? 1.47 : 1.33) : 1.08;
+        target.lerp(new T.Vector3(sign * 0.065, y + sign * 0.04 + local.y / 2, gap / 2 + 0.151), embrace);
+      }
       const elbow = shoulder.clone().lerp(target, 0.52);
-      elbow.z -= joined ? 0.11 : 0.065;
-      elbow.x += sign * (0.025 + 0.17 * embrace);
+      if (embrace) elbow.y += (kiss ? (isAsh ? -0.17 : 0.08) : (isAsh ? -0.06 : -0.12)) * embrace;
+      elbow.z -= joined ? 0.11 : 0.065 - embrace * 0.108;
+      elbow.x += sign * (0.025 + 0.211 * embrace);
       const up = upper.quaternion.clone(),
         lo = lower.quaternion.clone();
       aim(upper, lower, root.localToWorld(elbow));
@@ -100,6 +122,13 @@ function walker(model: GLTF, root: T.Group, isAsh: boolean) {
       const blend = joined ? 1 : Math.max(embrace, 1 - weight);
       upper.quaternion.slerp(up, 1 - blend);
       lower.quaternion.slerp(lo, 1 - blend);
+      if (joined) {
+        // Bring palms together rather than letting the fingertips cross below the wrists.
+        const wrist = hand.getWorldPosition(new T.Vector3());
+        const from = wrist.clone().sub(lower.getWorldPosition(new T.Vector3())).normalize();
+        const to = root.localToWorld(new T.Vector3(local.x / 2, 0.99 + local.y / 2, 0.12)).sub(wrist).normalize();
+        turn(hand, from, to);
+      }
     }
   };
 }
@@ -143,8 +172,8 @@ export function walkers(people: { root: T.Group; body: T.Group }[]) {
     if (!abort.signal.aborted) console.warn('Elsewhere: using original figures');
   });
   return {
-    update(on: boolean, dt: number, steps: number[], holding: boolean, embrace: number, kiss: boolean) {
-      enabled = on && updates.length === 2;
+    update(dt: number, steps: number[], holding: boolean, embrace: number, kiss: boolean) {
+      enabled = updates.length === 2;
       updates.forEach((update, i) => {
         models[i].scene.visible = enabled;
         if (enabled) update(dt, steps[i], holding, embrace, kiss, people[1 - i].root);

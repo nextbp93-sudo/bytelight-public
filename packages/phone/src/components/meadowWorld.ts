@@ -1,6 +1,6 @@
 import { garden } from './meadowGarden';
 import { walkers } from './meadowWalkers';
-import { inkFigures, storySky } from './meadowInk';
+import { storySky } from './meadowInk';
 import * as T from 'three';
 import {
   height,
@@ -302,9 +302,7 @@ export function build(
     return { root, body, limbs, phase: 0 };
   }
   const people = [person(false), person(true)];
-  const ink = inkFigures(people);
   const pair = walkers(people);
-  let illustrated = false;
   const visibility = crowns.map(() => 1);
   // An independent, on-demand view. Never copy the player's canvas or HUD.
   const house = new T.Group(),
@@ -470,7 +468,6 @@ export function build(
       scene.background = new T.Color(0xffceb5);
       fades.forEach((update) => update(visibility.map(() => 1)));
       renderer.setRenderTarget(target);
-      ink.face(eye, illustrated);
       pair.cover();
       renderer.render(scene, eye);
       renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
@@ -479,7 +476,6 @@ export function build(
       target.dispose();
       scene.background = background;
       root.visible = visible;
-      ink.face(cam, illustrated);
       pair.cover();
       fades.forEach((update) => update(visibility));
     }
@@ -831,7 +827,7 @@ export function build(
     const phase = (ms - touchAt) / (kiss ? 1800 : 2800);
     const embrace =
       phase >= 0 && phase < 1 && p.distanceTo(other) < 2.6 && !session.seeking
-        ? Math.min(1, phase * 5, (1 - phase) * 5)
+        ? T.MathUtils.smoothstep(Math.min(phase, 1 - phase), 0, 0.28)
         : 0;
     if (!embrace && phase > 0) touchAt = -10000;
     heart.visible = embrace > 0;
@@ -948,16 +944,13 @@ export function build(
     } else if (cottageDistance(cam.position.x, cam.position.z) < 0.5) {
       house.visible = false;
     }
-    const activePair = pair.update(
-      !session.original,
+    pair.update(
       dt,
       idx ? [travel, distance] : [distance, travel],
       !!session.holding,
       embrace,
       kiss,
     );
-    illustrated = !activePair && session.storybook !== false && !session.holding && !embrace;
-    ink.face(cam, illustrated);
     pair.cover();
     renderer.render(scene, cam);
     house.visible = true;
@@ -986,7 +979,6 @@ export function build(
         if (object instanceof T.InstancedMesh) object.dispose();
       }
     });
-    ink.dispose();
     renderer.dispose();
   };
 }

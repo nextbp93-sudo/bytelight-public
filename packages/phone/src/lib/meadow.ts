@@ -47,8 +47,6 @@ export function occludes(player: Point, eye: Point, tree: Obstacle) {
 export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type Touch = 'hug' | 'kiss' | 'hand';
 export type WalkSession = {
-  original?: boolean;
-  storybook?: boolean;
   cover?: () => ReturnType<typeof hidingSpots>;
   conceal?: (p: Point) => void;
   tag?: () => boolean;
