@@ -30,13 +30,31 @@ function aim(bone: T.Object3D, end: T.Object3D, target: T.Vector3) {
   bone.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent));
 }
 
-function walker(model: GLTF, root: T.Group) {
+function walker(model: GLTF, root: T.Group, isAsh: boolean) {
   const rig = model.scene;
   const clip = model.animations[0];
   const mixer = new T.AnimationMixer(rig);
   const start = Math.min(...clip.tracks.map((track) => track.times[0]));
   for (const track of clip.tracks) track.shift(-start);
   clip.resetDuration();
+  if (isAsh) {
+    // The hips already counter-rotate. Soften the extra chest twist, passing
+    // the removed yaw to the head to keep his gaze steady on this rig.
+    const chest = clip.tracks.find((t) => t.name === 'chest.quaternion');
+    const head = clip.tracks.find((t) => t.name === 'head.quaternion');
+    if (chest && head && chest.times.length === head.times.length &&
+        chest.times.every((time, i) => time === head.times[i])) {
+      const twist = new T.Quaternion();
+      const gaze = new T.Quaternion();
+      const neutral = new T.Quaternion();
+      for (let i = 0; i < chest.values.length; i += 4) {
+        twist.fromArray(chest.values, i);
+        gaze.fromArray(head.values, i).premultiply(twist);
+        twist.slerp(neutral, 0.3).toArray(chest.values, i);
+        gaze.premultiply(twist.invert()).toArray(head.values, i);
+      }
+    }
+  }
   const action = mixer.clipAction(clip).play();
   const arms = [1, -1].map((sign) => {
     const side = sign > 0 ? 'L' : 'R';
@@ -119,7 +137,7 @@ export function walkers(people: { root: T.Group; body: T.Group }[]) {
       }
       models.push(model);
     }
-    updates = models.map((model, i) => walker(model, people[i].root));
+    updates = models.map((model, i) => walker(model, people[i].root, i === 1));
   }
   load().catch(() => {
     models.splice(0).forEach(release);
