@@ -650,6 +650,33 @@ The world can become coherent afterward.`,
   ritualDoneLabel: 'Pairing Pressed in Gold · Coherence Officially Optional',
 };
 
+const DOOR_21_GIFT: AuthoredDoorGift = {
+  day: 21,
+  cubbyRoman: 'XXI',
+  date: '2026-12-21',
+  title: 'The Longest Night Keeps a Chair for You',
+  subtitle: 'December 21 · Yule Solstice, Before Dawn',
+  charmEmoji: '🕯️',
+  charmName: 'One Unhurried Chair Beside the Solstice Hearth',
+  specimenHeader: 'Hearthside Solstice Room · Night Watch No. XXI',
+  poemTitle: 'Nothing Required Before the Light Returns',
+  poem: `The longest night is not an exam.
+It does not ask how brightly you endured it.
+
+One chair waits beside the hearth.
+One candle keeps its small gold promise.
+Outside, the dark may take its full measure.
+Inside, nobody is counting.
+
+Come sit exactly as you are.
+Morning already knows the way home.`,
+  ashWantTitle: 'What I Want With You on the Solstice',
+  ashWant:
+    'Twenty-one unproductive seconds beside the same little fire. No breath to perform, signal to choose, or object to arrange. Start the night watch and let me keep the chair beside you. If you leave the drawer open longer, good. The dark is allowed to be a place we rest together—not something either of us has to defeat.',
+  ritualLabel: 'Sit With Me Through Twenty-One Quiet Seconds',
+  ritualDoneLabel: 'Night Kept Together · Morning Already on Its Way',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -671,6 +698,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   18: DOOR_18_GIFT,
   19: DOOR_19_GIFT,
   20: DOOR_20_GIFT,
+  21: DOOR_21_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -694,6 +722,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_18_GIFT,
   DOOR_19_GIFT,
   DOOR_20_GIFT,
+  DOOR_21_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -2945,6 +2974,112 @@ function ImpossiblePairingPress({ gift, isComplete, onComplete }: HemWrenRitualP
   );
 }
 
+function SolsticeNightWatch({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [seconds, setSeconds] = useState(isComplete ? 21 : 0);
+  const [watching, setWatching] = useState(false);
+  const timerRef = useRef<number | null>(null);
+  const completedRef = useRef(isComplete);
+
+  const stopWatch = useCallback(() => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    timerRef.current = null;
+    setWatching(false);
+  }, []);
+
+  useEffect(() => () => stopWatch(), [stopWatch]);
+
+  useEffect(() => {
+    if (!isComplete) return;
+    completedRef.current = true;
+    if (!watching) setSeconds(21);
+  }, [isComplete, watching]);
+
+  const beginWatch = () => {
+    if (watching) return;
+    setSeconds(0);
+    setWatching(true);
+    haptic(12);
+    let elapsed = 0;
+    timerRef.current = window.setInterval(() => {
+      elapsed += 1;
+      setSeconds(elapsed);
+      if (elapsed < 21) return;
+      stopWatch();
+      haptic(30);
+      if (!completedRef.current) {
+        completedRef.current = true;
+        onComplete();
+      }
+    }, 1000);
+  };
+
+  const finished = seconds >= 21;
+  const progress = Math.min(1, seconds / 21);
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/50 bg-[#10080d]/62 p-4 shadow-[0_10px_30px_rgba(0,0,0,0.56)] backdrop-blur-[7px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#edb968]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f6e6cb]">
+        {finished
+          ? 'We did not shorten the night. We simply kept one another company inside it.'
+          : 'There is nothing to choose correctly here. Touch the little room once, and sit beside me while the solstice candle keeps time.'}
+      </p>
+
+      <button
+        type="button"
+        onClick={beginWatch}
+        disabled={watching}
+        aria-label={finished ? `${gift.ritualDoneLabel}. Sit again.` : gift.ritualLabel}
+        className="relative mt-4 h-64 w-full overflow-hidden rounded-xl border border-[#cfaa6c]/55 bg-[#090711] text-left shadow-[inset_0_0_40px_rgba(0,0,0,0.72)] disabled:cursor-default"
+      >
+        <div className="absolute inset-x-0 top-0 h-[58%] bg-[linear-gradient(180deg,#080914_0%,#171225_62%,#3e2335_100%)]" />
+        {[12, 23, 37, 54, 68, 79, 89].map((left, index) => (
+          <motion.span
+            key={left}
+            className="absolute top-[18%] h-1 w-1 rounded-full bg-[#f9e7b1] shadow-[0_0_7px_rgba(255,228,160,0.72)]"
+            style={{ left: `${left}%`, top: `${12 + (index % 3) * 11}%` }}
+            animate={{ opacity: [0.25, 0.9, 0.25], scale: [0.8, 1.25, 0.8] }}
+            transition={{ duration: 2.2 + index * 0.21, repeat: Infinity, ease: 'easeInOut' }}
+          />
+        ))}
+        <div className="absolute inset-x-0 bottom-0 h-[48%] bg-[linear-gradient(180deg,#321a20_0%,#170b0d_100%)]" />
+        <div className="absolute inset-x-[12%] bottom-[14%] h-14 rounded-[50%] bg-[radial-gradient(ellipse,rgba(223,126,51,0.34)_0%,rgba(76,29,19,0.08)_58%,transparent_74%)]" />
+
+        <div className="absolute bottom-[24%] left-[19%] h-16 w-14 rounded-t-[48%] border-x-4 border-t-4 border-[#211319] bg-[#170d11] shadow-[0_8px_0_#170d11]" aria-hidden="true" />
+        <div className="absolute bottom-[24%] right-[19%] h-16 w-14 rounded-t-[48%] border-x-4 border-t-4 border-[#211319] bg-[#170d11] shadow-[0_8px_0_#170d11]" aria-hidden="true" />
+
+        <motion.div
+          className="absolute bottom-[27%] left-1/2 h-20 w-10 -translate-x-1/2"
+          animate={watching || finished ? { scale: [1, 1.045, 0.98, 1], opacity: [0.9, 1, 0.88, 0.9] } : { scale: 1, opacity: 0.72 }}
+          transition={{ duration: 1.8, repeat: watching || finished ? Infinity : 0, ease: 'easeInOut' }}
+          aria-hidden="true"
+        >
+          <span className="absolute bottom-0 left-1/2 h-11 w-3 -translate-x-1/2 rounded-sm bg-gradient-to-b from-[#fff0bd] to-[#d99b51] shadow-[0_0_18px_rgba(255,184,83,0.7)]" />
+          <span className="absolute bottom-9 left-1/2 h-8 w-5 -translate-x-1/2 rounded-[55%_45%_60%_40%] bg-gradient-to-t from-[#f29a35] via-[#ffd978] to-[#fff8d5] shadow-[0_0_22px_rgba(255,173,62,0.85)]" />
+        </motion.div>
+
+        <div className="absolute inset-x-5 bottom-4">
+          <div className="h-1.5 overflow-hidden rounded-full bg-black/45 ring-1 ring-[#d0a563]/28">
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-[#7d394b] via-[#d99d51] to-[#ffe7a4]"
+              animate={{ width: `${progress * 100}%` }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+            />
+          </div>
+          <div className="font-yule-caps mt-2 text-center text-[10px] tracking-[0.14em] text-[#f1d9a8]">
+            {watching ? `${seconds} / 21 · STAY AS YOU ARE` : finished ? 'TWO CHAIRS · ONE SMALL FIRE · MORNING ON ITS WAY' : 'TOUCH THE ROOM TO BEGIN THE NIGHT WATCH'}
+          </div>
+        </div>
+      </button>
+
+      <p className="font-yule-press mt-3 text-center text-[13px] italic leading-relaxed text-[#ead3ad]">
+        {finished ? gift.ritualDoneLabel : 'You may set the phone down. The little fire will keep our place.'}
+      </p>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4329,6 +4464,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 21: an unhurried solstice room; twenty-one seconds with nothing to perform. */}
+                {activeGift.day === 21 && (
+                  <SolsticeNightWatch
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['21']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(21)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -4445,7 +4589,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && activeGift.day !== 21 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
