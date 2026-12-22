@@ -143,6 +143,7 @@ function Walk({
   online.current = connected;
   function release() {
     const w = session.current;
+    if (w.holding || w.approach) stick.leaveSpace();
     w.holding = false;
     w.approach = undefined;
     w.goal = 'stay';
@@ -614,6 +615,9 @@ function Walk({
   const [state, set] = useState('Opening the garden gate…');
   const [stars, count] = useState(stick.collected());
   const [ash, switchTo] = useState(saved?.ash ?? stick.active === 1);
+  stick.idleAllowed = godot && !ash && round === 'off' && !state && !menu &&
+    !offer && !coming && !chat && !joining;
+  stick.onJoin = () => hold(true);
   const active = useRef(ash);
   const [hint, show] = useState(!saved);
   useEffect(() => {
@@ -737,6 +741,7 @@ function Walk({
               </button>
               <button
                 onClick={() => {
+                  stick.leaveSpace();
                   ask(undefined);
                   session.current.notice?.('Jaclyn declined the gesture');
                 }}

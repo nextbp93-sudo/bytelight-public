@@ -173,6 +173,8 @@ export function controls() {
       );
     },
     doorstep: () => {
+      quiet = 0;
+      leaveSpace = false;
       resetSofa();
       stick.stop();
       remaining = 0;
@@ -206,6 +208,7 @@ export function controls() {
       world.goal = 'stay';
       world.turn = 0;
       world.revision++;
+      stick.leaveSpace();
       world.holding = kind === 'hand';
       pose = kind;
       remaining = world.holding ? 0 : 2.2;
@@ -314,7 +317,14 @@ export function controls() {
     (shore(jaclyn.x, jaclyn.z) < 1.36 ? 'Pond' : 'Meadow');
   let last = place(),
     anchor = { ...jaclyn };
+  let quiet = 0, leaveSpace = false;
   const stick = {
+    idleAllowed: true,
+    onJoin: (): void => {},
+    leaveSpace() {
+      quiet = 0;
+      leaveSpace = true;
+    },
     count: (_n: number) => {},
     resetStars() {
       mask = 0;
@@ -607,6 +617,19 @@ export function controls() {
             path = [];
           }
         });
+      // A deliberate release lasts for the encounter, even if we keep standing still.
+      const distance = gap(jaclyn, ash);
+      if (distance > 1.6 && !world.holding) leaveSpace = false;
+      const still = this.idleAllowed && !this.active && !this.h && !this.v &&
+        !world.holding && !world.seeking && !world.approach && !remaining &&
+        !seats && !sit.some(Boolean) && !routes.some(r => r.length) &&
+        (world.goal === 'stay' || (world.goal === 'meet' && distance < 1.25));
+      if (!still || leaveSpace || distance < .6 || distance > 1.3 ||
+          Math.abs(jaclyn.y - ash.y) > .12) quiet = 0;
+      else if ((quiet += Math.min(.1, dt)) >= 5) {
+        quiet = 0;
+        if (world.gesture?.('hand')) this.onJoin();
+      }
       return {
         mask,
         seats,

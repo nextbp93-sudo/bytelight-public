@@ -349,3 +349,38 @@ test('sofa approach is continuous, cancellable and releases each walker after ri
 function settle(s: ReturnType<typeof controls>) {
   for(let n=0;n<480;n++) s.step(1/60);
 }
+
+test('stillness joins hands once; release waits for separation, not another timer', () => {
+  const s = controls();
+  s.world.doorstep!();
+  let joined = 0;
+  s.onJoin = () => { joined++; };
+  for (let i=0;i<180;i++) s.step(1/60);
+  assert.equal(s.step(0).pose, '');
+  settle(s);
+  assert.equal(s.step(0).pose, 'hand');
+  assert.equal(joined, 1);
+  s.world.holding = false;
+  settle(s);
+  assert.equal(s.step(0).pose, '');
+  s.world.doorstep!();
+  settle(s);
+  assert.equal(joined, 2);
+});
+
+test('no idle gesture while occupied or after a decline', () => {
+  const s = controls();
+  s.world.doorstep!();
+  s.idleAllowed = false;
+  settle(s);
+  assert.equal(s.step(0).pose, '');
+  s.idleAllowed = true;
+  s.world.seeking = true;
+  settle(s);
+  assert.equal(s.step(0).pose, '');
+  s.world.seeking = false;
+  s.leaveSpace();
+  settle(s);
+  assert.equal(s.step(0).pose, '');
+  assert(s.world.gesture?.('hand'));
+});
