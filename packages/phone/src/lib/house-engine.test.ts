@@ -4,6 +4,7 @@ import test from 'node:test';
 import { MODEL_VARIANTS } from '@bytelight/shared';
 import {
   CODEX_CLI_FALLBACK,
+  claudePickerOptions,
   DEFAULT_BRAIN,
   LEGACY_CLAUDE_OPTIONS,
   PROVIDER_ROWS,
@@ -137,4 +138,14 @@ test('save is blocked on an empty model', () => {
   assert.ok(saveBlocker({ ...opus, model: '' }, codex, false));
   assert.equal(saveBlocker(opus, { ...codex, model: '' }, false), null);
   assert.ok(saveBlocker(opus, { ...codex, model: '' }, true));
+});
+
+test('Opus 5.6 trial stays in the thread subscription picker only', () => {
+  const id = 'claude-opus-5-6';
+  const options = claudePickerOptions('claude-cli', true);
+  assert.deepEqual(options.filter(m => m.id === id), [{ id, name: 'Opus 5.6' }]);
+  for (const provider of ['claude', 'claude-cli'] as const) {
+    assert(!claudePickerOptions(provider, false).some(m => m.id === id));
+  }
+  assert(!claudePickerOptions('claude', true).some(m => m.id === id));
 });

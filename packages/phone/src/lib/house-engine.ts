@@ -267,3 +267,12 @@ export function effortConfig(chat: TierEngine, auto: TierEngine, split: boolean)
     ],
   };
 }
+
+// Subscription trial: keep the API and default-engine catalogs unchanged.
+const threadClaudeOptions = CLAUDE_VARIANT_OPTIONS.some(m => m.id === 'claude-opus-5-6')
+  ? CLAUDE_VARIANT_OPTIONS
+  : [...CLAUDE_VARIANT_OPTIONS, { id: 'claude-opus-5-6', name: 'Opus 5.6' }];
+
+export function claudePickerOptions(provider: 'claude' | 'claude-cli', thread: boolean): ModelOption[] {
+  return thread && provider === 'claude-cli' ? threadClaudeOptions : CLAUDE_VARIANT_OPTIONS;
+}

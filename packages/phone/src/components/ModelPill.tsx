@@ -25,7 +25,7 @@ import { apiFetch, useActiveThreadId } from '../bytelight';
 import { clearProviderScopedState } from '../bytelight/socket';
 import { isDormantCompanionSlot } from '../lib/companion-row';
 import {
-  CLAUDE_VARIANT_OPTIONS,
+  claudePickerOptions,
   DEFAULT_BRAIN,
   houseBrain,
   PROVIDER_ROWS,
@@ -279,7 +279,7 @@ export function ModelPill({ themeConfig, themeMode, defaultFor }: ModelPillProps
   }
 
   const options: ModelOption[] | 'error' | undefined = activeProvider === 'claude' || activeProvider === 'claude-cli'
-    ? CLAUDE_VARIANT_OPTIONS
+    ? claudePickerOptions(activeProvider, !defaultFor)
     : catalog[activeProvider];
 
   const sorted = useMemo(() => {
@@ -292,7 +292,9 @@ export function ModelPill({ themeConfig, themeMode, defaultFor }: ModelPillProps
   }, [options, favs, activeProvider]);
 
   const modelName = (provider: string, id: string) => {
-    if (provider === 'claude' || provider === 'claude-cli') return getVariant(id).label;
+    if (provider === 'claude' || provider === 'claude-cli') {
+      return claudePickerOptions(provider, true).find(m => m.id === id)?.name ?? getVariant(id).label;
+    }
     const list = catalog[provider as SelectableProvider];
     return (Array.isArray(list) && list.find((m) => m.id === id)?.name) || id;
   };
