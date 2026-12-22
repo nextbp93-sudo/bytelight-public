@@ -35,6 +35,14 @@ export function controls() {
   const inBloom = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Sunroom';
   const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
+  const routes: Point[][] = [[], []];
+  const sit = [0, 0];
+  const rest = 2.55;
+  function resetSofa() {
+    seats = 0;
+    sit.fill(0);
+    routes.forEach(route => route.length = 0);
+  }
   const wickerSpot = { x: -9.82, z: -19.94 };
   const atChair = (p: typeof ash) => p.x === wickerSpot.x && p.z === wickerSpot.z;
   const chair = () => seats & ((atChair(jaclyn) ? 1 : 0) | (atChair(ash) ? 2 : 0));
@@ -60,6 +68,68 @@ export function controls() {
     ];
   const placeAt = (p: typeof ash, x: number, z: number, high = false) =>
     Object.assign(p, { x, z, y: elevation(x, z, high, height(x, z)) });
+  // The narrow aisle beside each table is smaller than the meadow planner grid.
+  // Search from the cushion, then skip corners only across clear sight lines.
+  function sofaRoute(from: typeof ash, end: Point, bloom: boolean) {
+    function clear(a: Point, b: Point) {
+      const count = Math.max(1, Math.ceil(gap(a,b)/.025));
+      for (let j=1; j<=count; j++) {
+        if (!canMove(from, a.x+(b.x-a.x)*j/count, a.z+(b.z-a.z)*j/count, trees)) return false;
+      }
+      return true;
+    }
+    if (!clear(end,end)) return null;
+    if (clear(from,end)) return [end];
+    const room = bloom ? inBloom : atHome;
+    const nodes = [{ ...end, parent: -1 }];
+    const seen = new Set<string>();
+    for (let k=0; k<nodes.length && k<4000; k++) {
+      const here = nodes[k];
+      if (gap(from,here)<.16 && clear(from,here)) {
+        const result: Point[] = [];
+        let last: Point = from;
+        for (let n=k; n>=0;) {
+          let next=n;
+          while (nodes[next].parent>=0 && clear(last,nodes[nodes[next].parent])) next=nodes[next].parent;
+          last=nodes[next];
+          result.push(last);
+          n=nodes[next].parent;
+        }
+        return result;
+      }
+      for (const [dx,dz] of [[.1,0],[-.1,0],[0,.1],[0,-.1]]) {
+        const x=here.x+dx, z=here.z+dz;
+        const key=Math.round(x*10)+':'+Math.round(z*10);
+        if (seen.has(key) || !room({x,z,y:floorY}) || !clear(here,{x,z})) continue;
+        seen.add(key);
+        nodes.push({x,z,parent:k});
+      }
+    }
+    return null;
+  }
+  function advanceSofa(i: number, dt: number) {
+    const p=people[i], route=routes[i], bit=1<<i;
+    if (route.length) {
+      const dest=route[0], d=gap(p,dest);
+      const t=d ? Math.min(1,1.22*dt/d) : 1;
+      if (i && d) heading=Math.atan2(dest.x-p.x,dest.z-p.z);
+      if (t<1) placeAt(p,p.x+(dest.x-p.x)*t,p.z+(dest.z-p.z)*t);
+      else {
+        placeAt(p,dest.x,dest.z);
+        route.shift();
+        if (!route.length) {
+          seats |= bit;
+          if (i) heading=inBloom(p) ? 0 : -Math.PI/2;
+        }
+      }
+    }
+    if ((seats & bit) && !(chair() & bit)) sit[i]=Math.min(rest,sit[i]+dt);
+    else if (sit[i]>0) {
+      // Reverse a partial descent; resume the authored rise from the held pose.
+      sit[i]=sit[i]<rest ? Math.max(0,sit[i]-dt) : sit[i]+dt;
+      if (sit[i]>=4.95) sit[i]=0;
+    }
+  }
   let mask = 0,
     pose = '',
     remaining = 0,
@@ -71,7 +141,7 @@ export function controls() {
     snapshot: 'ready',
     cover: () => hidingSpots(jaclyn, trees, (plan ??= planner(trees))),
     conceal: ({ x, z }) => {
-      seats = 0;
+      resetSofa();
       stick.stop();
       remaining = 0;
       placeAt(ash, x, z);
@@ -103,7 +173,7 @@ export function controls() {
       );
     },
     doorstep: () => {
-      seats = 0;
+      resetSofa();
       stick.stop();
       remaining = 0;
       stick.pitch = 0.24;
@@ -111,6 +181,7 @@ export function controls() {
       people.forEach((p, i) => placeAt(p, -3.39 + i * 1.04, -14.4));
     },
     gesture: (kind) => {
+      if (sit.some(Boolean) || routes.some(r => r.length)) return false;
       if (
         world.seeking ||
         !canTag(jaclyn, ash, trees) ||
@@ -130,7 +201,7 @@ export function controls() {
         stairs(target.x, target.z)
       )
         return false;
-      seats = 0;
+      resetSofa();
       placeAt(ash, target.x, target.z, upper(jaclyn));
       world.goal = 'stay';
       world.turn = 0;
@@ -260,6 +331,7 @@ export function controls() {
     },
     bothSeated: () => seats === 3 && !chair(),
     wicker() {
+      if (sit[this.active] || routes[this.active].length) return false;
       const bit = 1 << this.active;
       if (!inBloom(people[this.active]) || world.holding || world.seeking ||
           world.approach || remaining > 0 || (chair() & ~bit)) return false;
@@ -278,7 +350,7 @@ export function controls() {
       return true;
     },
     moveTable() {
-      if (!atHome(jaclyn) || world.seeking) return false;
+      if (routes.some(r => r.length) || !atHome(jaclyn) || world.seeking) return false;
       const z = table.z < -20 ? -18.95 : -21.07;
       if (
         people.some(
@@ -307,19 +379,20 @@ export function controls() {
         seats &= ~bits;
         return true;
       }
-      if (bits & 2) {
-        this.stop();
-        heading = bloom ? 0 : -Math.PI / 2;
-      }
       if (seats & ~bits & ~chair() && inBloom(people[1 - this.active]) !== bloom) return false;
-      seats |= bits;
-      people.forEach((p, i) => {
-        if (!(bits & (1 << i))) return;
-        if (bloom) placeAt(p, bloomX(i), -21.82);
-        else placeAt(p, -5.68, i ? -20.72 : -21.48);
-      });
-      this.yaw = bloom ? 0 : -Math.PI / 2;
-      this.pitch = 0.14;
+      const planned: Point[][] = [[], []];
+      for (let i=0; i<2; i++) {
+        const bit=1<<i;
+        if (!(bits & bit) || (seats & ~chair() & bit)) continue;
+        if (sit[i] || routes[i].length) return false;
+        const end=bloom ? {x:bloomX(i),z:-21.82} : {x:-5.68,z:i ? -20.72 : -21.48};
+        const route=sofaRoute(people[i],end,bloom);
+        if (!route) return false;
+        planned[i]=route;
+      }
+      if (bits & 2) this.stop();
+      seats &= ~(chair() & bits);
+      planned.forEach((route,i) => { if (route.length) routes[i]=route; });
       return true;
     },
     save() {
@@ -355,7 +428,7 @@ export function controls() {
           return;
         table.z = s.parked === true ? -18.95 : -21.07;
         plan = undefined;
-        seats = 0;
+        resetSofa();
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
           // Relocate old bookmarks out of newly placed furniture.
@@ -379,6 +452,7 @@ export function controls() {
           )
             seats |= 1 << i;
         });
+        people.forEach((_,i) => { if (seats & ~chair() & (1<<i)) sit[i]=rest; });
         if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
           mask = s.mask;
         this.active = s.active;
@@ -425,11 +499,27 @@ export function controls() {
         z = p.z;
       const speed =
         cottageDistance(x, z) < 1.6 ? (stairs(x, z) ? 0.26 : 0.4) : 1;
-      const [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
+      let [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
       remaining = Math.max(0, remaining - dt);
       if (dx || dz || world.seeking || this.active) remaining = 0;
-      if (world.seeking) seats = 0;
-      if (dx || dz) seats &= ~(1 << this.active);
+      if (world.seeking) resetSofa();
+      if (dx || dz) {
+        seats &= ~(1 << this.active);
+        routes[this.active].length=0;
+      }
+      if (!this.active && world.goal !== 'stay') {
+        seats &= ~2;
+        routes[1].length=0;
+      }
+      for (let i=0; i<2; i++) advanceSofa(i,dt);
+      if (sit[this.active]) {
+        dx=dz=0;
+        if (sit[this.active]<.65 && (seats & (1<<this.active))) {
+          const angle=(inBloom(p) ? 0 : -Math.PI/2)-this.yaw;
+          this.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*8);
+          this.pitch+=(.14-this.pitch)*Math.min(1,dt*8);
+        }
+      }
       // Rotate the pair around their midpoint, keeping the same inside hands.
       // Short arcs avoid snapping the follower through the leader on reversal.
       if (world.holding && (dx || dz)) {
@@ -471,7 +561,7 @@ export function controls() {
         } else placeAt(o, tx, tz, upper(o));
       }
       if (this.active === 0) {
-        if (!world.holding && !remaining) {
+        if (!world.holding && !remaining && !sit[1] && !routes[1].length) {
           const before = { ...ash };
           moveAsh(dt);
           if (gap(before, ash) > 0) seats &= ~2;
@@ -522,6 +612,7 @@ export function controls() {
         seats,
         parked: table.z > -20,
         chair: chair(),
+        sitJ: sit[0], sitA: sit[1],
         pose: world.holding ? 'hand' : remaining ? pose : '',
         facing,
         x: p.x + 3,

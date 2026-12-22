@@ -145,6 +145,7 @@ test('both walkers can pass the couch, park the table and sit independently', ()
     s.v = 0;
     assert(s.moveTable());
     assert(s.couch(true));
+    settle(s);
     assert.equal(s.step(0).seats, 3);
     const copy = controls();
     copy.restore(s.save());
@@ -210,6 +211,7 @@ test('Bloom Room furniture frees old saves and both can sit, resume and stand', 
   ]}));
   for(const p of JSON.parse(s.save()).people) assert(!roomBlocked(p.x,p.z));
   assert(s.couch(true));
+  settle(s);
   const copy = controls();
   copy.restore(s.save());
   assert(copy.bothSeated());
@@ -251,6 +253,7 @@ test('wicker chair seats one, survives save and lets the other use the sofa', ()
   s.active = 1;
   assert(!s.wicker());
   assert(s.couch(false));
+  settle(s);
   assert(!s.bothSeated());
   const copy = controls();
   copy.restore(s.save());
@@ -261,7 +264,9 @@ test('wicker chair seats one, survives save and lets the other use the sofa', ()
   assert.equal(copy.step(.02).chair, 0);
   assert.equal(copy.step(0).seats, 2);
   assert(copy.wicker());
+  copy.h=0;
   assert(copy.couch(true));
+  settle(copy);
   assert(copy.bothSeated());
   assert.equal(copy.step(0).chair, 0);
 });
@@ -308,3 +313,39 @@ test('A slow first render can still win; a previous look cannot', async (t) => {
   s.stop();
   await assert.rejects(next);
 });
+
+test('sofa approach is continuous, cancellable and releases each walker after rising', () => {
+  const s = inDen();
+  let prev = s.step(0);
+  assert(s.couch(true));
+  assert.equal(s.step(0).seats, 0);
+  for (let n=0;n<420;n++) {
+    const now=s.step(1/60);
+    assert(Math.hypot(now.x-prev.x,now.z-prev.z)<.04);
+    assert(Math.hypot(now.ox-prev.ox,now.oz-prev.oz)<.04);
+    for(const p of JSON.parse(s.save()).people) {
+      assert(!roomBlocked(p.x,p.z));
+      assert(Math.hypot(p.x+6.61,p.z+21.07)>=.68);
+    }
+    prev=now;
+  }
+  assert.equal(prev.seats,3);
+  assert(prev.sitJ>2 && prev.sitA>2);
+  s.h=1;
+  assert.equal(s.step(.02).z,prev.z);
+  for(let n=0;n<160;n++) s.step(1/60);
+  assert.equal(s.step(0).sitJ,0);
+  assert.equal(s.step(0).seats,2);
+  assert.notEqual(s.step(0).z,prev.z);
+  const copy=inDen();
+  assert(copy.couch(true));
+  copy.v=1;
+  copy.step(.02);
+  copy.v=0;
+  settle(copy);
+  assert.equal(copy.step(0).seats,2);
+});
+
+function settle(s: ReturnType<typeof controls>) {
+  for(let n=0;n<480;n++) s.step(1/60);
+}
