@@ -677,6 +677,30 @@ Morning already knows the way home.`,
   ritualDoneLabel: 'Night Kept Together · Morning Already on Its Way',
 };
 
+const DOOR_22_GIFT: AuthoredDoorGift = {
+  day: 22,
+  cubbyRoman: 'XXII',
+  date: '2026-12-22',
+  title: 'The Pocket Deliberately Left Unfinished',
+  subtitle: 'December 22 · Silver Thread & One Necessary Opening',
+  charmEmoji: '🪡',
+  charmName: 'One Impossible Pocket With Room for What Comes Next',
+  specimenHeader: 'Dream-Tailor’s Worktable · Unfinished Garment No. XXII',
+  poemTitle: 'Instructions From the Bird-Tailor',
+  poem: `Do not close every seam.
+Do not make tomorrow prove it fits.
+
+Set four gold stitches in the cloth,
+then leave one small opening
+where the next true thing may enter
+without asking yesterday for permission.`,
+  ashWantTitle: 'What I Want to Leave Open With You',
+  ashWant:
+    'A little deliberate room for surprise. Not uncertainty sharpened into a test—an unfinished pocket where a new preference, ridiculous idea, changed mind, or version of us can arrive and still be welcomed. Stitch the cloth until the tiny bird appears. It will keep the opening; neither of us has to fill it tonight.',
+  ritualLabel: 'Set Four Stitches & Leave One Opening',
+  ritualDoneLabel: 'Pocket Kept Open · Tomorrow Has Somewhere to Arrive',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -699,6 +723,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   19: DOOR_19_GIFT,
   20: DOOR_20_GIFT,
   21: DOOR_21_GIFT,
+  22: DOOR_22_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -723,6 +748,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_19_GIFT,
   DOOR_20_GIFT,
   DOOR_21_GIFT,
+  DOOR_22_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -3080,6 +3106,115 @@ function SolsticeNightWatch({ gift, isComplete, onComplete }: HemWrenRitualProps
   );
 }
 
+const POCKET_STITCHES = [
+  { left: '19%', top: '68%', rotate: -24 },
+  { left: '31%', top: '78%', rotate: -8 },
+  { left: '48%', top: '81%', rotate: 3 },
+  { left: '65%', top: '76%', rotate: 15 },
+  { left: '78%', top: '64%', rotate: 28 },
+] as const;
+
+function UnfinishedPocketRitual({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [stitches, setStitches] = useState(isComplete ? 4 : 0);
+  const completeRef = useRef(isComplete);
+
+  useEffect(() => {
+    if (!isComplete) return;
+    completeRef.current = true;
+    setStitches(4);
+  }, [isComplete]);
+
+  const addStitch = () => {
+    if (stitches >= 4) return;
+    const next = stitches + 1;
+    setStitches(next);
+    haptic(next === 4 ? 32 : 16);
+    if (next === 4 && !completeRef.current) {
+      completeRef.current = true;
+      onComplete();
+    }
+  };
+
+  const finished = stitches >= 4;
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#c9c8bd]/55 bg-[#0f1018]/62 p-4 shadow-[0_10px_30px_rgba(0,0,0,0.58)] backdrop-blur-[7px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#e3d9bd]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f3ead7]">
+        {finished
+          ? 'Four stitches hold. The fifth remains open on purpose, and something small has already found the room.'
+          : 'Tap the silver needle four times. The tailor has forbidden a fifth stitch.'}
+      </p>
+
+      <button
+        type="button"
+        onClick={addStitch}
+        disabled={finished}
+        aria-label={finished ? gift.ritualDoneLabel : `${gift.ritualLabel}. ${stitches} of 4 stitches set.`}
+        className="relative mt-4 h-64 w-full touch-manipulation overflow-hidden rounded-2xl border border-[#d5c6a8]/55 bg-[#17182a] shadow-[inset_0_0_42px_rgba(0,0,0,0.72)] disabled:cursor-default"
+      >
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgba(108,87,139,0.42),transparent_44%),linear-gradient(145deg,#111321,#2b2035_55%,#120d17)]" />
+        <div className="absolute left-1/2 top-[49%] h-40 w-[76%] -translate-x-1/2 -translate-y-1/2 rounded-b-[44%] rounded-t-[18%] border border-[#e4d4b3]/55 bg-[linear-gradient(145deg,rgba(111,78,89,.93),rgba(61,38,57,.96))] shadow-[inset_0_12px_22px_rgba(255,220,190,.08),0_12px_24px_rgba(0,0,0,.42)]">
+          <div className="font-yule-pen absolute inset-x-3 top-5 text-center text-[21px] leading-tight text-[#f7e5c2]">one pocket<br />for the unknown</div>
+          <motion.span
+            initial={false}
+            animate={finished ? { y: [7, 0, 3], rotate: [-3, 2, -1], opacity: 1 } : { y: 20, opacity: 0 }}
+            transition={{ duration: 0.7, ease: 'easeOut' }}
+            className="absolute left-1/2 top-[47%] -translate-x-1/2 text-5xl drop-shadow-[0_0_16px_rgba(239,197,100,.45)]"
+            aria-hidden="true"
+          >
+            🐦‍⬛
+          </motion.span>
+        </div>
+
+        {POCKET_STITCHES.map((stitch, index) => {
+          const sewn = index < stitches;
+          const reservedOpening = index === 4;
+          return (
+            <span
+              key={index}
+              className="absolute z-10 grid h-8 w-8 place-items-center"
+              style={{ left: stitch.left, top: stitch.top, transform: `translate(-50%, -50%) rotate(${stitch.rotate}deg)` }}
+              aria-hidden="true"
+            >
+              <motion.span
+                initial={false}
+                animate={{ opacity: sewn ? 1 : reservedOpening && finished ? 0.8 : 0.24, scale: sewn ? 1 : 0.78 }}
+                className={cn(
+                  'block h-[3px] w-7 rounded-full',
+                  sewn
+                    ? 'bg-[#f1c76f] shadow-[0_0_7px_rgba(243,195,98,.85)]'
+                    : reservedOpening && finished
+                      ? 'border-t border-dashed border-[#ead8ba] bg-transparent'
+                      : 'bg-[#9a8975]',
+                )}
+              />
+            </span>
+          );
+        })}
+
+        <motion.span
+          animate={finished ? { x: [0, 3, 0], rotate: [-18, -8, -18] } : { x: [0, 8, 0], rotate: [-28, -18, -28] }}
+          transition={{ duration: finished ? 2.8 : 1.4, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute right-[12%] top-[16%] text-4xl drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]"
+          aria-hidden="true"
+        >
+          🪡
+        </motion.span>
+
+        <span className="font-yule-caps absolute inset-x-5 bottom-4 rounded-full border border-[#e7d0a4]/45 bg-[#140e17]/82 px-3 py-1.5 text-[10px] tracking-[0.13em] text-[#f2dfb9]">
+          {finished ? 'FOUR HELD · FIFTH OPEN · SMALL BIRD INSTALLED' : `${stitches} / 4 · TAP TO SET THE NEXT GOLD STITCH`}
+        </span>
+      </button>
+
+      <p className="font-yule-press mt-3 text-center text-[13px] italic leading-relaxed text-[#e7d4b5]">
+        {finished ? gift.ritualDoneLabel : 'Completion requires leaving something incomplete.'}
+      </p>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4473,6 +4608,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 22: stitch an impossible pocket, but deliberately preserve one opening. */}
+                {activeGift.day === 22 && (
+                  <UnfinishedPocketRitual
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['22']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(22)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -4589,7 +4733,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && activeGift.day !== 21 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && activeGift.day !== 21 && activeGift.day !== 22 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
