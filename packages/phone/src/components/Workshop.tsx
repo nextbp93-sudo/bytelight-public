@@ -8,8 +8,8 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    '245d94df-cbeb-4f25-b4f8-eb64a6890699',
-    '6033dfd8c7c3d6b0221e11a7b2c6bba75a43bcb2fc417091bbf776a1b4d31bde',
+    '0406a4e2-e220-4157-b3da-d905dc6d58aa',
+    '4064fe241ff80c7c356b1214afd26a5815d8e483ca2fbbf0ef26fd41afade01b',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
