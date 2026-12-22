@@ -265,3 +265,46 @@ test('wicker chair seats one, survives save and lets the other use the sofa', ()
   assert(copy.bothSeated());
   assert.equal(copy.step(0).chair, 0);
 });
+
+test('Ash turns through a manual reversal rather than snapping 180 degrees', () => {
+  const s = controls();
+  s.active = 1;
+  s.h = 1;
+  const start = s.step(0).heading;
+  const first = s.step(1 / 60).heading;
+  assert.ok(Math.abs(first - start) > 0 && Math.abs(first - start) < .25);
+  for (let i = 0; i < 35; i++) s.step(1 / 60);
+  assert.ok(Math.sin(s.step(0).heading) > .999);
+});
+
+test('A failed or dropped eye frame gets one fresh capture in the same look', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = controls();
+  for (const bad of [undefined, '', 'AAAA', '/9j/' + 'A'.repeat(240000)]) {
+    const frame = s.world.look!();
+    const id = s.request;
+    if (bad === undefined) t.mock.timers.tick(3000);
+    else s.receive(id, bad);
+    assert.equal(s.request, id + 1);
+    s.receive(s.request, '/9j/AA==');
+    assert.equal((await frame).type, 'image/jpeg');
+  }
+  const failed = s.world.look!();
+  t.mock.timers.tick(6001);
+  await assert.rejects(failed);
+});
+
+test('A slow first render can still win; a previous look cannot', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const s = controls();
+  const frame = s.world.look!();
+  const first = s.request;
+  t.mock.timers.tick(3200);
+  s.receive(first, '/9j/AA==');
+  t.mock.timers.tick(3000);
+  assert.equal((await frame).size, 4);
+  const next = s.world.look!();
+  s.receive(first + 1, '/9j/AA==');
+  s.stop();
+  await assert.rejects(next);
+});

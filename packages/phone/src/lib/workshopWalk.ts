@@ -44,7 +44,7 @@ export function controls() {
     plan: ReturnType<typeof planner> | undefined;
   let path: Point[] = [],
     cooldown = 0;
-  let pending: ((data: string) => void) | undefined;
+  let pending: ((data?: string, id?: number) => void) | undefined;
   const stars = [
     [-1.1, 3],
     [11, -6],
@@ -156,23 +156,34 @@ export function controls() {
     }),
     look: () =>
       new Promise<Blob>((resolve, reject) => {
-        const id = ++stick.request;
-        const timer = setTimeout(() => {
-          if (stick.request === id) pending = undefined;
-          reject(Error('Eye view timed out'));
-        }, 6000);
-        pending = (data) => {
-          clearTimeout(timer);
-          pending = undefined;
-          if (!data || data.length >= 240000) {
-            reject(Error('No frame'));
+        // Retry a missed render within the same authorized look. Never reuse a
+        // frame from an earlier look or extend the phone's six-second budget.
+        pending?.();
+        const first = ++stick.request;
+        const retry = () => {
+          if (stick.request === first) stick.request++;
+        };
+        const halfway = setTimeout(retry, 3000);
+        const deadline = setTimeout(() => pending?.(), 6000);
+        pending = (data, id) => {
+          if (id !== undefined && id !== first && id !== stick.request) return;
+          let bytes: Uint8Array<ArrayBuffer> | undefined;
+          if (data && data.length < 240000 && data.startsWith('/9j/')) {
+            try {
+              bytes = Uint8Array.from(atob(data), (v) => v.charCodeAt(0));
+            } catch { /* malformed frame */ }
+          }
+          // A slow first render is still valid until this look ends.
+          if (!bytes && id === first && stick.request !== first) return;
+          if (!bytes && data !== undefined && stick.request === first) {
+            retry();
             return;
           }
-          resolve(
-            new Blob([Uint8Array.from(atob(data), (v) => v.charCodeAt(0))], {
-              type: 'image/jpeg',
-            }),
-          );
+          clearTimeout(halfway);
+          clearTimeout(deadline);
+          pending = undefined;
+          if (bytes) resolve(new Blob([bytes], { type: 'image/jpeg' }));
+          else reject(Error('No frame'));
         };
       }),
   };
@@ -395,10 +406,10 @@ export function controls() {
       world.turn = 0;
       world.point = undefined;
       world.revision++;
-      pending?.('');
+      pending?.();
     },
     receive(id: number, data: string) {
-      if (id === this.request) pending?.(data);
+      pending?.(data, id);
     },
     spawnHeight(index: number) {
       return people[index].y - floorY;
@@ -437,7 +448,15 @@ export function controls() {
         }
       }
       const startX = p.x, startZ = p.z;
-      if (dx || dz) walk(p, dx, dz, trees);
+      if (this.active === 1 && !world.holding && (dx || dz)) {
+        // Turn into a new stride before accelerating, not a full-speed sidestep.
+        const error = Math.atan2(dx, dz) - heading;
+        const arc = Math.atan2(Math.sin(error), Math.cos(error));
+        const limit = 10 * Math.min(dt, 0.05);
+        heading += Math.max(-limit, Math.min(limit, arc));
+        const drive = Math.min(1, 1 + Math.cos(arc));
+        walk(p, dx * drive, dz * drive, trees);
+      } else if (dx || dz) walk(p, dx, dz, trees);
       if (world.holding && (p.x !== startX || p.z !== startZ)) {
         const tx = o.x + p.x - startX,
           tz = o.z + p.z - startZ;
@@ -477,7 +496,7 @@ export function controls() {
             anchor = { ...jaclyn };
           }
         }
-      } else if (!world.holding && (x !== p.x || z !== p.z)) heading = Math.atan2(p.x - x, p.z - z);
+      }
       const next = roomName(x, z, upper(p)) || arrow(x + 3, z + 17, this.yaw);
       if (next !== guide) {
         guide = next;
