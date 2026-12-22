@@ -199,3 +199,24 @@ test('bookcase opens from the den, not outdoors or in a hunt', () => {
   s.bookshelf();
   assert.equal(opens, 1);
 });
+
+test('Bloom Room furniture frees old saves and both can sit, resume and stand', () => {
+  for (const [u,v] of [[-6.45,-1.56],[-7.25,1.69],[-6.56,0],[-8.39,0],[-5.62,1.96]]) {
+    assert(roomBlocked(u-3,v-21));
+  }
+  const s = controls();
+  s.restore(JSON.stringify({...JSON.parse(s.save()),people:[
+    {x:-9.56,y:1.92,z:-21},{x:-9.45,y:1.92,z:-22.56}
+  ]}));
+  for(const p of JSON.parse(s.save()).people) assert(!roomBlocked(p.x,p.z));
+  assert(s.couch(true));
+  const copy = controls();
+  copy.restore(s.save());
+  assert(copy.bothSeated());
+  for(const p of JSON.parse(copy.save()).people) {
+    assert(p.x < -8 && !roomBlocked(p.x,p.z));
+  }
+  assert(copy.couch(true));
+  assert(!copy.bothSeated());
+  assert(!copy.moveTable());
+});

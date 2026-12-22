@@ -21,7 +21,7 @@ test('walk the route to either floor and back, including the wings', () => {
     [-3, 2, 1],
     [3, 2, 1],
     [3, -2, 1],
-    [-7, 0, 0],
+    [-7.51, 0, 0], // beyond the Bloom Room tea table
     [9, 0, 0],
     [-3, -2, 0], // hearth aisle (the old centre point is now the table)
   ]) {

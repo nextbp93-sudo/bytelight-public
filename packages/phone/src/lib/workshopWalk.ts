@@ -1,4 +1,5 @@
 import {
+  bloomFurniture,
   denFurniture,
   elevation,
   floorY,
@@ -31,6 +32,8 @@ export function controls() {
   // Coordinates in the phone world; Godot offsets these by (+3,+21).
   const table = { x: -6.61, z: -21.07, r: 0.68, downstairs: true };
   const atHome = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Den';
+  const inBloom = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Sunroom';
+  const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
   let trees: Obstacle[] = [table],
     heading = -Math.PI / 2,
@@ -258,13 +261,14 @@ export function controls() {
       return true;
     },
     couch(both: boolean) {
+      const bloom = inBloom(people[this.active]);
       const bits = both ? 3 : 1 << this.active;
       if (
         world.holding ||
         world.seeking ||
         world.approach ||
         remaining > 0 ||
-        people.some((p, i) => bits & (1 << i) && !atHome(p))
+        people.some((p, i) => bits & (1 << i) && !(bloom ? inBloom(p) : atHome(p)))
       )
         return false;
       if ((seats & bits) === bits) {
@@ -273,13 +277,16 @@ export function controls() {
       }
       if (bits & 2) {
         this.stop();
-        heading = -Math.PI / 2;
+        heading = bloom ? 0 : -Math.PI / 2;
       }
+      if (seats && inBloom(people[seats & 1 ? 0 : 1]) !== bloom) return false;
       seats |= bits;
       people.forEach((p, i) => {
-        if (bits & (1 << i)) placeAt(p, -5.68, i ? -20.72 : -21.48);
+        if (!(bits & (1 << i))) return;
+        if (bloom) placeAt(p, bloomX(i), -21.82);
+        else placeAt(p, -5.68, i ? -20.72 : -21.48);
       });
-      this.yaw = -Math.PI / 2;
+      this.yaw = bloom ? 0 : -Math.PI / 2;
       this.pitch = 0.14;
       return true;
     },
@@ -319,8 +326,10 @@ export function controls() {
         seats = 0;
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
-          // Older saves may now be inside furniture. Keep both people in the den.
-          if (
+          // Relocate old bookmarks out of newly placed furniture.
+          if (Math.abs(y - floorY) < 0.24 && bloomFurniture(x + 3, z + 21)) {
+            placeAt(person, -8.58, i ? -20.55 : -21.45);
+          } else if (
             Math.abs(y - floorY) < 0.24 &&
             (denFurniture(x + 3, z + 21) || gap(table, { x, z }) < table.r)
           ) {
@@ -332,8 +341,8 @@ export function controls() {
           } else Object.assign(person, { x, y, z });
           if (
             s.seats & (1 << i) &&
-            person.x === -5.68 &&
-            person.z === (i ? -20.72 : -21.48) &&
+            ((person.x === -5.68 && person.z === (i ? -20.72 : -21.48)) ||
+              (person.x === bloomX(i) && person.z === -21.82)) &&
             y === floorY
           )
             seats |= 1 << i;

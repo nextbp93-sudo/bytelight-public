@@ -17,6 +17,16 @@ export function denFurniture(u: number, v: number) {
     (v < -2.94 && v > -3.9) // bookcases
   );
 }
+export function bloomFurniture(u: number, v: number) {
+  return u < -5.4 && u > -8.95 && Math.abs(v) < 2.47 && (
+    (u > -7.72 && v < -0.91) || // cream sofa
+    Math.hypot(u + 6.56, v + 0.02) < 0.75 || // tea table
+    Math.hypot(u + 7.25, v - 1.69) < 0.63 || // wicker chair
+    Math.hypot(u + 8.39, v + 0.12) < 0.55 || // lemon tree
+    Math.hypot(u + 7.99, v + 1.22) < 0.48 ||
+    Math.hypot(u + 5.62, v - 1.96) < 0.5
+  );
+}
 export function roomBlocked(x: number, z: number, high = false) {
   const u = x + 3,
     v = z + 21,
@@ -41,7 +51,7 @@ export function roomBlocked(x: number, z: number, high = false) {
   }
   if (u < -4.55 && u > -9.52 && b < 2.96) {
     const d = Math.hypot(Math.min(0, u + 6.55), v);
-    return d > 2.05 && d < 2.96;
+    return bloomFurniture(u, v) || (d > 2.05 && d < 2.96);
   }
   if (u > 5.39 && u < 7.6) {
     return Math.abs(b - 1.24) < 0.46 || (u < 5.8 && b > 0.8 && b < 1.72);

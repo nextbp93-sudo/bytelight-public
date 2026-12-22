@@ -765,14 +765,15 @@ function Walk({
           </button>
           {menu && (
             <div className="meadow-actions">
-              {godot && bearing === 'Den' && <>
+              {godot && (bearing === 'Den' || bearing === 'Sunroom') && <>
+                {bearing === 'Den' && (
                 <button onClick={() => {
                   actions(false);
                   say(stick.moveTable() ? 'Coffee table moved' : 'Step away from the table’s new spot first.');
-                }}>Move coffee table</button>
+                }}>Move coffee table</button>)}
                 {!holding && <button onClick={() => {
                   actions(false);
-                  say(stick.couch(true) ? '' : 'Bring us both into the den first.');
+                  say(stick.couch(true) ? '' : 'Bring us both into this room first.');
                 }}>{stick.bothSeated() ? 'Stand together' : 'Sit together'}</button>}
               </>}
               <button
