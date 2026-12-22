@@ -220,3 +220,48 @@ test('Bloom Room furniture frees old saves and both can sit, resume and stand', 
   assert(!copy.bothSeated());
   assert(!copy.moveTable());
 });
+
+test('linked walkers steer and reverse as a pair with either leader', () => {
+  for (const active of [0, 1]) {
+    const s = controls();
+    s.active = active;
+    assert(s.world.gesture?.('hand'));
+    for (const [h, v] of [[1,0], [0,-1], [0,1], [-1,0]]) {
+      s.h = h;
+      s.v = v;
+      for (let i = 0; i < 40; i++) {
+        const a = s.step(1/60);
+        assert.equal(a.pose, 'hand');
+        assert.equal(a.heading, a.facing);
+        assert(Math.abs(Math.hypot(a.x-a.ox,a.z-a.oz)-0.94) < 0.001);
+      }
+      const a = s.step(0);
+      assert(Math.sin(a.heading)*h + Math.cos(a.heading)*v > .99);
+    }
+  }
+});
+
+test('wicker chair seats one, survives save and lets the other use the sofa', () => {
+  const s = controls();
+  assert(!s.wicker());
+  s.restore(JSON.stringify({...JSON.parse(s.save()),people:[
+    {x:-8.6,y:1.92,z:-21},{x:-8.6,y:1.92,z:-20.4}
+  ]}));
+  assert(s.wicker());
+  s.active = 1;
+  assert(!s.wicker());
+  assert(s.couch(false));
+  assert(!s.bothSeated());
+  const copy = controls();
+  copy.restore(s.save());
+  assert.equal(copy.step(0).chair, 1);
+  assert.equal(copy.step(0).seats, 3);
+  copy.active = 0;
+  copy.h = 1;
+  assert.equal(copy.step(.02).chair, 0);
+  assert.equal(copy.step(0).seats, 2);
+  assert(copy.wicker());
+  assert(copy.couch(true));
+  assert(copy.bothSeated());
+  assert.equal(copy.step(0).chair, 0);
+});

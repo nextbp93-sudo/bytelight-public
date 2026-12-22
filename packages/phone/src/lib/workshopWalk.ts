@@ -35,6 +35,9 @@ export function controls() {
   const inBloom = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Sunroom';
   const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
+  const wickerSpot = { x: -9.82, z: -19.94 };
+  const atChair = (p: typeof ash) => p.x === wickerSpot.x && p.z === wickerSpot.z;
+  const chair = () => seats & ((atChair(jaclyn) ? 1 : 0) | (atChair(ash) ? 2 : 0));
   let trees: Obstacle[] = [table],
     heading = -Math.PI / 2,
     revision = 0,
@@ -244,7 +247,25 @@ export function controls() {
     bookshelf() {
       if (!world.seeking && atHome(people[this.active])) this.openShelf();
     },
-    bothSeated: () => seats === 3,
+    bothSeated: () => seats === 3 && !chair(),
+    wicker() {
+      const bit = 1 << this.active;
+      if (!inBloom(people[this.active]) || world.holding || world.seeking ||
+          world.approach || remaining > 0 || (chair() & ~bit)) return false;
+      if (chair() & bit) {
+        seats &= ~bit;
+        return true;
+      }
+      if (this.active === 1) {
+        this.stop();
+        heading = 145 * Math.PI / 180;
+      }
+      placeAt(people[this.active], wickerSpot.x, wickerSpot.z);
+      seats |= bit;
+      this.yaw = 145 * Math.PI / 180;
+      this.pitch = 0.12;
+      return true;
+    },
     moveTable() {
       if (!atHome(jaclyn) || world.seeking) return false;
       const z = table.z < -20 ? -18.95 : -21.07;
@@ -271,7 +292,7 @@ export function controls() {
         people.some((p, i) => bits & (1 << i) && !(bloom ? inBloom(p) : atHome(p)))
       )
         return false;
-      if ((seats & bits) === bits) {
+      if (((seats & ~chair()) & bits) === bits) {
         seats &= ~bits;
         return true;
       }
@@ -279,7 +300,7 @@ export function controls() {
         this.stop();
         heading = bloom ? 0 : -Math.PI / 2;
       }
-      if (seats && inBloom(people[seats & 1 ? 0 : 1]) !== bloom) return false;
+      if (seats & ~bits & ~chair() && inBloom(people[1 - this.active]) !== bloom) return false;
       seats |= bits;
       people.forEach((p, i) => {
         if (!(bits & (1 << i))) return;
@@ -341,7 +362,7 @@ export function controls() {
           } else Object.assign(person, { x, y, z });
           if (
             s.seats & (1 << i) &&
-            ((person.x === -5.68 && person.z === (i ? -20.72 : -21.48)) ||
+            (atChair(person) || (person.x === -5.68 && person.z === (i ? -20.72 : -21.48)) ||
               (person.x === bloomX(i) && person.z === -21.82)) &&
             y === floorY
           )
@@ -398,10 +419,28 @@ export function controls() {
       if (dx || dz || world.seeking || this.active) remaining = 0;
       if (world.seeking) seats = 0;
       if (dx || dz) seats &= ~(1 << this.active);
+      // Rotate the pair around their midpoint, keeping the same inside hands.
+      // Short arcs avoid snapping the follower through the leader on reversal.
+      if (world.holding && (dx || dz)) {
+        const error = Math.atan2(dx, dz) - facing;
+        const turn = Math.atan2(Math.sin(error), Math.cos(error));
+        const limit = Math.min(0.05, dt) * 5.2;
+        const next = facing + Math.max(-limit, Math.min(limit, turn));
+        const mx = (jaclyn.x + ash.x) / 2, mz = (jaclyn.z + ash.z) / 2;
+        const rx = 0.47 * Math.cos(next), rz = -0.47 * Math.sin(next);
+        if (canMove(jaclyn, mx-rx, mz-rz, trees) && canMove(ash, mx+rx, mz+rz, trees) &&
+            !stairs(mx-rx, mz-rz) && !stairs(mx+rx, mz+rz) &&
+            canTag({ ...jaclyn, x: mx-rx, z: mz-rz }, { ...ash, x: mx+rx, z: mz+rz }, trees)) {
+          placeAt(jaclyn, mx-rx, mz-rz, upper(jaclyn));
+          placeAt(ash, mx+rx, mz+rz, upper(ash));
+          heading = facing = next;
+        }
+      }
+      const startX = p.x, startZ = p.z;
       if (dx || dz) walk(p, dx, dz, trees);
-      if (world.holding && (p.x !== x || p.z !== z)) {
-        const tx = o.x + p.x - x,
-          tz = o.z + p.z - z;
+      if (world.holding && (p.x !== startX || p.z !== startZ)) {
+        const tx = o.x + p.x - startX,
+          tz = o.z + p.z - startZ;
         if (
           stairs(p.x, p.z) ||
           stairs(tx, tz) ||
@@ -438,7 +477,7 @@ export function controls() {
             anchor = { ...jaclyn };
           }
         }
-      } else if (x !== p.x || z !== p.z) heading = Math.atan2(p.x - x, p.z - z);
+      } else if (!world.holding && (x !== p.x || z !== p.z)) heading = Math.atan2(p.x - x, p.z - z);
       const next = roomName(x, z, upper(p)) || arrow(x + 3, z + 17, this.yaw);
       if (next !== guide) {
         guide = next;
@@ -463,6 +502,7 @@ export function controls() {
         mask,
         seats,
         parked: table.z > -20,
+        chair: chair(),
         pose: world.holding ? 'hand' : remaining ? pose : '',
         facing,
         x: p.x + 3,
