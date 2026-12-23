@@ -28,3 +28,11 @@ roundtrip.ts to check both lanes and the pillar blockers. This is a movement
 test, not mesh collision or a phone performance test. Keep assets out of Git.
 The first planting replaces the placeholder lighthouse and arch; it retains
 the lightweight background trees. Check the resulting zip size before splitting.
+
+## Grove
+The final pass converts the old trunk rows to private tree instances and
+discards the trunk and canopy card batches. Grass and small distant meadow
+flowers stay batched. Run grove-check.ts on the new world.json as well as
+gate.ts and roundtrip.ts. Check the measured local offsets in west.gd if
+replacing the source trees, especially the willow. Preview the front approach
+and the fork in Godot before shipping. Check actual frame pacing on the phone.

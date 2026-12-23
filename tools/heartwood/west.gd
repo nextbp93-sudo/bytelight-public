@@ -100,6 +100,9 @@ func build(w):
         obj.position.x=minf(obj.position.x,-115.-size*.5)
     var light=Vector3(-118,0,-24)
     tower(light,1.4,4.,6.,"504958")
+    # Horizontal trunk centres measured near the roots, before rotation and scale.
+    var roots={"OldOak":Vector3(-.035,0,.012),"Birch":Vector3(-.05,0,-.014),
+        "Fir":Vector3(.015,0,.009),"Willow":Vector3(-.236,0,.141)}
     var models={}
     for row in w.grove:
         var key=row[0]
@@ -109,7 +112,16 @@ func build(w):
         item.position=Vector3(row[1],row[2],row[3])
         item.rotation.y=row[5]
         item.scale=Vector3.ONE*row[4]
+        if roots.has(key):
+            item.position-=item.basis*roots[key]
         add_child(item)
         for part in item.find_children("*","MeshInstance3D",true,false):
             part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            part.visibility_range_end=24. if row[4]<2. else (0. if key=="Light" or key=="Rock" else 65.)
+            if roots.has(key):
+                part.lod_bias=.24
+                part.visibility_range_end=53.
+            elif row[4]<2.:
+                part.lod_bias=.45
+                part.visibility_range_end=17.
+            elif key=="Arch":
+                part.visibility_range_end=65.
