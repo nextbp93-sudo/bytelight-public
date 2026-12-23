@@ -35,6 +35,16 @@ export function kitchenFurniture(u: number, v: number) {
     (Math.abs(Math.abs(v - 2.29) - 1.05) < .5 && Math.abs(u - 3.92) < .54)
   );
 }
+// Upstairs only. Keep the east-west lane from the landing clear.
+export function bathFurniture(u: number, v: number) {
+  return u > 1.95 && u < 4.95 && v < -.08 && v > -3.92 && (
+    (v < -2.68 && u < 4.12) || // clawfoot tub and fern
+    (v < -2.83 && u > 3.96) || // high tank
+    Math.hypot(u - 3.87, v + 2.64) < .39 || // tea stool
+    (v > -1.06 && u < 3.68) || // dresser
+    (v > -1.32 && u > 3.71) // shower
+  );
+}
 export function bedroomFurniture(u: number, v: number) {
   return u > -4.95 && u < -2.52 && v > .08 && v < 3.9 &&
     (Math.abs(v - 2) < 1.04 || (u < -4.13 && Math.abs(v - 2) < 1.56));
@@ -45,7 +55,7 @@ export function roomBlocked(x: number, z: number, high = false) {
     a = Math.abs(u),
     b = Math.abs(v);
   if (high) {
-    if (bedroomFurniture(u, v)) return true;
+    if (bedroomFurniture(u, v) || bathFurniture(u, v)) return true;
     if (a > 4.49 || b > 3.56) return true;
     if (a <= 0.46 && v <= 1.65) return false;
     if (a < 1.14 && v > -2.85 && v < 2.27) return true;

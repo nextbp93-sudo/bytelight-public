@@ -1,5 +1,6 @@
 import { onMap, region } from './west';
 import {
+  bathFurniture,
   bedroomFurniture,
   bloomFurniture,
   kitchenFurniture,
@@ -545,7 +546,9 @@ export function controls() {
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
           // Relocate old bookmarks out of newly placed furniture.
-          if (upper({x,y,z}) && bedroomFurniture(x+3,z+21)) {
+          if (upper({x,y,z}) && bathFurniture(x+3,z+21)) {
+            placeAt(person, i ? .61 : -.28, -22.925, true);
+          } else if (upper({x,y,z}) && bedroomFurniture(x+3,z+21)) {
             placeAt(person, -5.39, i ? -18.15 : -19.075, true);
           } else if (Math.abs(y - floorY) < 0.24 && kitchenFurniture(x + 3, z + 21)) {
             placeAt(person, i ? -.04 : -.85, z < -21 ? -22.35 : -19.73);

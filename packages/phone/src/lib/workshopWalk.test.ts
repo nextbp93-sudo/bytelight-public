@@ -549,3 +549,27 @@ test('missed eyes rebuild on a fresh request, reject stale chunks and recover re
     assert.equal(await frame,'/9j/AQ==');
   }
 });
+
+test('Bath: clear approach from landing, solid fixtures upstairs only', () => {
+  for (const [u, v] of [[3, -3.35], [4.45, -3.3], [2.8, -.55], [4.34, -.68], [3.87, -2.64]])
+    assert.ok(roomBlocked(u - 3, v - 21, true), 'fixture at ' + [u, v]);
+  for (let x = 1.26; x <= 4.1; x += .04)
+    assert.ok(!roomBlocked(x - 3, -22.925, true));
+  for (let z = -2.54; z <= -1.22; z += .04)
+    assert.ok(!roomBlocked(.15, z - 21, true));
+  assert.ok(!roomBlocked(-.2, -21.55));
+});
+
+test('Bath: restore older saves safely without leaving the upper floor', () => {
+  const s = controls();
+  s.restore(JSON.stringify({...JSON.parse(s.save()), people: [
+    { x: 0, z: -24.4, y: 4.92 }, { x: 1.35, z: -21.68, y: 4.92 },
+  ]}));
+  const [a,b] = JSON.parse(s.save()).people;
+  for (const p of [a,b]) {
+    assert.ok(!roomBlocked(p.x, p.z, true));
+    assert.equal(p.y, 4.92);
+    assert.ok(p.x > -.75 && p.z > -23.7 && p.z < -22.12);
+  }
+  assert.ok(Math.hypot(a.x-b.x, a.z-b.z) > .6);
+});
