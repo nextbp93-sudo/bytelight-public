@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { modelArchive } from '../lib/model-archive';
 import { clipType, splitClips } from '../lib/chat-clips';
 import { PerchFox } from './PerchFox';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
@@ -243,6 +244,8 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
   // because their text rides inline in the message body.
   const [attachment, setAttachment] = useState<{ type: 'gif', data: string, name?: string } | null>(null);
   const [images, setImages] = useState<ImageAttachment[]>([]);
+  const [pendingFile, setPendingFile] = useState('');
+  const [fileError, setFileError] = useState('');
   const [documents, setDocuments] = useState<DocumentAttachment[]>([]);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -692,6 +695,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
   };
 
   const readDocument = async (file: File): Promise<string> => {
+    file = await modelArchive(file);
     const lowerName = file.name.toLowerCase();
     const isAudioFile =
       file.type.startsWith('audio/') ||
@@ -741,6 +745,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
       file.type === 'application/zip' ||
       file.type === 'application/x-zip-compressed'
     ) {
+      if (file.size > 32 * 1024 * 1024) throw new Error('ZIP limit is 32 MB per file.');
       const safeName = file.name.toLowerCase().endsWith('.zip') ? file.name : `${file.name}.zip`;
       const form = new FormData();
       form.append('file', new File([file], safeName, { type: 'application/zip' }));
@@ -770,10 +775,13 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
     const selected = Array.from(e.target.files || []);
     const audioPicker = e.target === audioInputRef.current;
     e.target.value = '';
-    const {media, docs: files} = audioPicker
+    setFileError('');
+    const {media, docs} = audioPicker
       ? {media: [], docs: selected}
       : splitClips(selected);
-    if (media.length) await addImageFiles(media);
+    const files = docs.filter(f => !looksLikeAnImage(f));
+    const visuals = [...media, ...docs.filter(looksLikeAnImage)];
+    if (visuals.length) await addImageFiles(visuals);
     if (files.length === 0) return;
 
     const room = MAX_DOCS - documents.length;
@@ -787,11 +795,16 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
 
     for (const file of files.slice(0, room)) {
       try {
+        setPendingFile(file.name || 'file');
         const text = await readDocument(file);
         setDocuments((prev) => [...prev, { id: newId(), name: file.name, data: text }]);
       } catch (err) {
         console.error('[Bytelight] Failed to read file:', err);
-        onError?.(`Failed to read ${file.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
+        const message = `Couldn’t attach ${file.name}: ${err instanceof Error ? err.message : 'Unknown error'}`;
+        setFileError(message);
+        onError?.(message);
+      } finally {
+        setPendingFile('');
       }
     }
   };
@@ -1005,7 +1018,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
     }
   }, [content]);
 
-  const canSend = (!!content.trim() || !!attachment || images.length > 0 || documents.length > 0 || canvasRefs.length > 0) && !disabled;
+  const canSend = !pendingFile && (!!content.trim() || !!attachment || images.length > 0 || documents.length > 0 || canvasRefs.length > 0) && !disabled;
 
   return (
     <div
@@ -1148,6 +1161,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
         id="file-text-input"
         name="file-text-input"
         multiple
+        disabled={!!pendingFile}
         ref={fileInputRef}
         onChange={handleFileTextChange}
         className="hidden"
@@ -1159,6 +1173,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
         name="audio-file-input"
         accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm,.aac,audio/x-m4a,audio/mp4"
         multiple
+        disabled={!!pendingFile}
         ref={audioInputRef}
         onChange={handleFileTextChange}
         className="hidden"
@@ -1388,6 +1403,13 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
           </button>
         </div>
 
+        {pendingFile && <div role="status" className={cn("px-2 text-sm truncate", colors.textMain)}>Attaching {pendingFile}…</div>}
+        {fileError && (
+          <div role="alert" className={cn("flex items-center gap-2 px-2 text-sm", colors.textMain)}>
+            <span className="break-all">{fileError}</span>
+            <button type="button" aria-label="Dismiss file error" onClick={() => setFileError('')}><X size={16} /></button>
+          </div>
+        )}
         {(images.length > 0 || documents.length > 0) && (
           <div className="flex flex-wrap gap-2 px-1 pb-1">
             {images.map((img) => (
