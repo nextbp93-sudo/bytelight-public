@@ -26,6 +26,8 @@ import {
   type WalkSession,
 } from './meadow';
 
+// Three 26 cm treads a second, for either walker.
+const stairPace = .78;
 export function controls() {
   const [jaclyn, ash] = [-3, -1.55].map((x) => ({
     x,
@@ -332,7 +334,7 @@ export function controls() {
       b = path[0].z - z;
     const scale = Math.min(
       1,
-      (dt * (stairs(x, z) ? 1.65 : 4.8)) / Math.max(0.001, Math.hypot(a, b)),
+      (dt * (stairs(x, z) ? stairPace : 4.8)) / Math.max(0.001, Math.hypot(a, b)),
     );
     walk(ash, a * scale, b * scale, trees);
     if (scale === 1) path.shift();
@@ -638,8 +640,14 @@ export function controls() {
         x = p.x,
         z = p.z;
       const speed =
-        cottageDistance(x, z) < 1.6 ? (stairs(x, z) ? 0.26 : 0.4) : 1;
+        cottageDistance(x, z) < 1.6 ? (stairs(x, z) ? stairPace / 5.9 : 0.4) : 1;
       let [dx, dz] = stride(this.h, this.v, this.yaw, dt * speed);
+      // On the narrow flight absorb small diagonal thumb drift. Keep deliberate
+      // lateral steering and the free turns on either landing.
+      if (stairs(x, z) && Math.abs(dx) < Math.abs(dz)) {
+        const ratio = Math.abs(dx / dz);
+        dx *= Math.max(0, (ratio - .4) / .6);
+      }
       remaining = Math.max(0, remaining - dt);
       if (dx || dz || world.seeking || this.active) remaining = 0;
       if (world.seeking) resetSofa();

@@ -59,3 +59,8 @@ This measures the skinned soles, not just ankle markers, against the 17 tread
 tops in house.glb. Test both directions, both outfits and both characters.
 The old ramp-only pack should fail. Manually check turning, stopping and
 the blend back to level walking on the phone.
+
+Test posture as well as sole clearance: run stair-bend.gd the same way on the
+exported pack. It samples one descending gait cycle, checking that the support
+leg straightens and the walker does not spend the entire cycle in a squat.
+The previous Treads pack passes the contact checks but fails this test.

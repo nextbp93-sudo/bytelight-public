@@ -44,12 +44,12 @@ test('Eye request requires matching frame and rejects on stop', async () => {
 test('Workshop can ascend and descend the cottage stairs', () => {
   const s = controls();
   s.v = -1;
-  for (let i = 0; i < 360; i++) s.step(1 / 60);
+  for (let i = 0; i < 570; i++) s.step(1 / 60);
   const top = s.step(0);
   assert.equal(top.y, 3);
   assert.ok(top.z >= -3.56);
   s.v = 1;
-  for (let i = 0; i < 360; i++) s.step(1 / 60);
+  for (let i = 0; i < 570; i++) s.step(1 / 60);
   assert.ok(s.step(0).z > 6);
 });
 
@@ -572,4 +572,20 @@ test('Bath: restore older saves safely without leaving the upper floor', () => {
     assert.ok(p.x > -.75 && p.z > -23.7 && p.z < -22.12);
   }
   assert.ok(Math.hypot(a.x-b.x, a.z-b.z) > .6);
+});
+
+test('stair cadence stays under 3.5 treads/sec and small steering errors do not turn us sideways', () => {
+  for (const direction of [-1, 1]) {
+    const s = controls();
+    s.restore(JSON.stringify({ ...JSON.parse(s.save()), yaw: .32, people: [
+      { x: -3, y: 3.42, z: -21.31 }, { x: -5, y: 1.92, z: -21 },
+    ] }));
+    s.v = direction;
+    const start = s.step(0);
+    for (let n = 0; n < 60; n++) s.step(1/60);
+    const end = s.step(0);
+    const steps = direction * (end.z - start.z) / .26;
+    assert.ok(steps > 2.4 && steps < 3.5, 'steps/sec: ' + steps);
+    assert.ok(Math.abs(end.x - start.x) < .06);
+  }
 });

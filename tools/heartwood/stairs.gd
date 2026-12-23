@@ -10,6 +10,13 @@ func treads(sk:Skeleton3D,person,i,silk):
     var w=smoothstep(-2.6,-1.07,s)*(1.-smoothstep(17.35,19.65,s))
     if w<=0.:return
     var forward=person.basis.z.normalized()
+    # The long, level walking clip lowers the pelvis for a much longer stride.
+    # Replace that drop with a small, tread-synchronised weight transfer.
+    var root=sk.find_bone("hips")
+    var stand=sk.get_bone_rest(root).origin
+    var wave=sin((s-.08)*PI)
+    var shift=Vector3(.012*wave,-.004-.011*wave*wave,0.)/sk.global_basis.y.length()
+    sk.set_bone_pose_position(root,sk.get_bone_pose_position(root).lerp(stand+shift,w))
     for side in 2:
         var suffix=("L" if side==0 else "R")
         if not silk:suffix="."+suffix
@@ -23,16 +30,16 @@ func treads(sk:Skeleton3D,person,i,silk):
         var b=knee.distance_to(ankle)
         var rest=sk.get_bone_global_rest(foot)
         var base=sk.to_global(rest.origin)-pos
-        var phase_on_step=fposmod(s+.27-side,2.)
-        var n=roundf(s+.27-phase_on_step)+1.
+        var phase_on_step=fposmod(s-.05-side,2.)
+        var n=roundf(s-.05-phase_on_step)+1.
         var t=maxf(phase_on_step-1.,0.)
-        var stride_z=smoothstep(.17,.84,t)
+        var stride_z=smoothstep(.28,.92,t)
         var h0=clampf(n,0.,17.)
         var h1=clampf(n+1.,0.,17.)
         var h2=clampf(n+2.,0.,17.)
-        var level=h0+(h1-h0)*smoothstep(0.,.20,t)+(h2-h1)*smoothstep(.25,.50,t)
+        var level=h0+(h1-h0)*smoothstep(0.,.30,t)+(h2-h1)*smoothstep(.30,.59,t)
         var dest=pos+base
-        dest.y=base.y+level*3./17.+.009+.053*sin(t*PI)
+        dest.y=base.y+level*3./17.+.009+.022*sin(t*PI)
         # Offset from the higher riser by the toe (up) or heel (down).
         var mid=.026 if i else .011
         dest.z=1.90-.26*(n+2.*stride_z)+.163+forward.z*(base.dot(forward)-mid)+clampf(base.z-forward.z*base.dot(forward),-.005,.065)
@@ -46,7 +53,7 @@ func treads(sk:Skeleton3D,person,i,silk):
             dest=ankle.lerp(dest,w)
             dest.y=maxf(dest.y,pos.y+base.y+.055*sin(PI*w)+.016*smoothstep(0.,.1,w)*(1.-w))
         var reach=dest-hip
-        var d=clampf(reach.length(),absf(a-b)+.001,a+b-.0005)
+        var d=clampf(reach.length(),absf(a-b)+.001,a+b-.009)
         var along=(a*a+d*d-b*b)/(2.*d)
         var unit=reach.normalized()
         var pole=forward.slide(unit).normalized()

@@ -35,7 +35,7 @@ test('Workshop events come from actual travel, not camera movement or standing s
   assert.equal(events.length, 0);
   s.yaw = 0;
   s.v = -1;
-  for (let i = 0; i < 340; i++) s.step(1 / 60);
+  for (let i = 0; i < 570; i++) s.step(1 / 60);
   assert.ok(events.some((e) => e.includes('Landing')));
 });
 test('Together coalesces events, respects cooldown, stop, limit and expiry', () => {

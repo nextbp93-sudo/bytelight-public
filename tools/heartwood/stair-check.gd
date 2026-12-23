@@ -28,7 +28,7 @@ func run():
                     var s=(j if up else 170-j)*.1
                     p.position=Vector3(0,clampf(s,0,17)*3./17.,1.9-.26*s)
                     p.rotation=Vector3(0,PI if up else 0.,0)
-                    g.stride(i,.026,.017)
+                    g.stride(i,.026,1./30.)
                     if silk:g.bedroom.wear(i,p,g.hand_rigs[i])
                     if g.has_method("treads"):g.treads(sk,p,i,silk)
                     var transforms=[]
