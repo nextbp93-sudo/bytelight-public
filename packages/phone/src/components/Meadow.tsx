@@ -50,6 +50,8 @@ function Walk({
     mode.current = value;
     setRound(value);
   }
+  const [sky, setSky] = useState(0);
+  const skies = ['Local time', 'Day', 'Sunset', 'Night'];
   const [menu, actions] = useState(false);
   stick.openShelf = () => {
     if (mode.current === 'off') openShelf?.();
@@ -799,6 +801,12 @@ function Walk({
               <button disabled={!connected} onClick={myTurn}>
                 Ash hides
               </button>
+              {godot && <button onClick={() => {
+                const next = (sky + 1) % skies.length;
+                stick.skyPreview = [-1, 12, 18, 0][next];
+                setSky(next);
+                say('Sky: ' + skies[next]);
+              }}>Sky: {skies[sky]}</button>}
               {godot && stars === 6 && <button onClick={() => stick.resetStars()}>Play stars again</button>}
               <button onClick={openWorkshop}>{godot ? 'Classic meadow' : 'Elsewhere'}</button>
               {godot && (

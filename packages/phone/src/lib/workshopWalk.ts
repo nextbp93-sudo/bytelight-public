@@ -521,6 +521,10 @@ export function controls() {
       }
     },
     world,
+    skyPreview: -1,
+    skyHour(now = new Date()) {
+      return this.skyPreview >= 0 ? this.skyPreview : now.getHours() + now.getMinutes() / 60;
+    },
     tapX: -1,
     tapY: 0,
     request: 0,

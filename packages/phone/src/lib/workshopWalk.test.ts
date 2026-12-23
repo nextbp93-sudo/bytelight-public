@@ -440,3 +440,16 @@ test('walk through front door, turn right past breakfast and reach sink without 
     assert.ok(Math.abs(p.z+18.1)<.01);
   }
 });
+
+test('Elsewhere follows local time, previews light without changing the saved walk', () => {
+  const s=controls(), now=new Date(2026,11,22,23,30);
+  assert.equal(s.skyHour(now),23.5);
+  const saved=s.save();
+  for(const hour of [12,18,0]){
+    s.skyPreview=hour;
+    assert.equal(s.skyHour(now),hour);
+  }
+  const fresh=controls();
+  fresh.restore(saved);
+  assert.equal(fresh.skyHour(new Date(2026,11,23,0,15)),.25);
+});
