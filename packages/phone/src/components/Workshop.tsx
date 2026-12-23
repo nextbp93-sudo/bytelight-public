@@ -25,6 +25,14 @@ export default function GodotView({
   move: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; travel: number }>(
+    null,
+  );
+  const fingers = useRef(new Map<number, [number, number]>());
+  const release = (e: React.PointerEvent<HTMLDivElement>) => {
+    fingers.current.delete(e.pointerId);
+    if (drag.current?.id === e.pointerId) drag.current = null;
+  };
   useEffect(() => {
     const host = frame.current!,
       abort = new AbortController();
@@ -128,20 +136,20 @@ export default function GodotView({
       }
     });
     const reset = () => {
+      fingers.current.clear();
+      drag.current = null;
       stick.h = stick.v = 0;
     };
     window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', reset);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', reset);
       abort.abort();
       stop();
     };
   }, [stick]);
-  const drag = useRef<{ id: number; x: number; y: number; travel: number }>(
-    null,
-  );
-  const fingers = useRef(new Map<number, [number, number]>());
   const span = () => {
     const [a,b] = fingers.current.values();
     return Math.hypot(a[0]-b[0], a[1]-b[1]);
@@ -175,6 +183,9 @@ export default function GodotView({
         onPointerDown={(e) => {
           move();
           e.currentTarget.setPointerCapture(e.pointerId);
+          // Capture loss can arrive late or not at all after an interruption.
+          // Only the bed supports pinch. The joystick owns separate pointers.
+          if (e.isPrimary || !stick.inBed()) fingers.current.clear();
           fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
           if (fingers.current.size > 1) {
             drag.current = null;
@@ -201,20 +212,20 @@ export default function GodotView({
         }}
         onPointerUp={(e) => {
           const d = drag.current;
-          if (
-            !d ||
-            d.id !== e.pointerId ||
-            d.travel + Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8
-          )
+          release(e);
+          if (!d || d.id !== e.pointerId) return;
+          const dx = e.clientX - d.x, dy = e.clientY - d.y;
+          if (d.travel + Math.hypot(dx, dy) > 8) {
+            // A quick swipe can finish between two rendered frames.
+            if (dx || dy) stick.orbit(dx, dy);
             return;
+          }
           const r = e.currentTarget.getBoundingClientRect();
           stick.tapX = (e.clientX - r.left) / r.width;
           stick.tapY = (e.clientY - r.top) / r.height;
         }}
-        onLostPointerCapture={(e) => {
-          fingers.current.delete(e.pointerId);
-          if (drag.current?.id === e.pointerId) drag.current = null;
-        }}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
         onWheel={(e) => stick.zoomBed(e.deltaY)}
       />
       <div
