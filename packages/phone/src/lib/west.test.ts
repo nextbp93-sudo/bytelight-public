@@ -31,3 +31,19 @@ test('a path segment cannot graze the pond-side trunk between open grid endpoint
   assert(path.some((p) => p.z !== -1.5));
   assert.equal(path.at(-1)?.x, -6);
 });
+test('Crown pass and Wildlands open only in the expanded world; the outer cliffs stay closed', () => {
+  const trees = [{ x: 10, z: 5, r: 1, west: true }];
+  for (const [x, z] of [
+    [0, -103],
+    [93, 8],
+  ]) {
+    assert(blocked(x, z, []));
+    assert(!blocked(x, z, trees));
+    const route = planner(trees);
+    const last = route({ x: 20, z: 0 }, { x, z }).at(-1)!;
+    assert(Math.hypot(last.x - x, last.z - z) < 0.5);
+  }
+  assert(height(0, -103) > 14);
+  assert(blocked(0, -116, trees));
+  assert(blocked(111, 8, trees));
+});

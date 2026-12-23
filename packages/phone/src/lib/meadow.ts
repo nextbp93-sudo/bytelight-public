@@ -1,4 +1,4 @@
-import { onMap, woods } from './west';
+import { onMap, woods, highland, prairie } from './west';
 import { footprint, roomBlocked, upper, stairs, elevation } from './cottage';
 export type Point = { x: number; z: number };
 export type Obstacle = Point & { r: number; west?: boolean; downstairs?: boolean };
@@ -15,6 +15,8 @@ export function height(x: number, z: number) {
     0.55 * Math.sin(0.29 * x + 0.08 * z) +
     0.46 * Math.cos(0.33 * z) +
     0.24 * Math.sin(0.48 * x - 0.18 * z);
+  if (z < -49 && x>=-55 && x<=55) return highland(x,z,hills);
+  if (x>49) return prairie(x,z,hills);
   if (x < -49) return hills + (woods(x,z,hills)-hills)*Math.min(1,(-49-x)/6);
   const blend = Math.min(1, Math.max(0, (cottageDistance(x, z) - 1) / 3));
   if (blend < 1) return 1.5 + (hills - 1.5) * blend;
@@ -118,22 +120,29 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
 // A half-unit grid with four-way movement. Build the static map once per visit.
 export function planner(objects: Obstacle[]) {
   const left = objects[0]?.west ? 115 : radius,
-    side = (left+radius)*2+1,
-    size = side * (radius*4+1);
+    north = objects[0]?.west ? 111 : radius,
+    right = objects[0]?.west ? 105 : radius,
+    side = (left+right)*2+1,
+    size = side * ((north+radius)*2+1);
   const point = (i: number) => ({
     x: (i % side) * 0.5 - left,
-    z: Math.floor(i / side) * 0.5 - radius,
+    z: Math.floor(i / side) * 0.5 - north,
   });
-  const index = (p: Point) => Math.round((p.z + radius) * 2) * side + Math.round((p.x + left) * 2);
+  const index = (p: Point) => Math.round((p.z + north) * 2) * side + Math.round((p.x + left) * 2);
   const open = new Uint8Array(size);
   // Leave clearance for the chord between adjacent half-metre grid points.
   const clearance = objects[0]?.west ? objects.map(o=> o.downstairs ? o : {...o,r:Math.hypot(o.r,.25)+.01}) : objects;
+  // Check only obstacles intersecting this half-metre row.
+  let row=clearance;
   for (let i = 0; i < size; i++) {
     const p = point(i);
-    open[i] = Number(!blocked(p.x, p.z, clearance));
+    if (i%side===0) row=clearance.filter(o=>Math.abs(o.z-p.z)<o.r);
+    open[i] = Number(!roomBlocked(p.x,p.z) &&
+      (objects[0]?.west ? onMap(p.x,p.z) : Math.hypot(p.x,p.z)<=radius) &&
+      shore(p.x,p.z)>=1.09 && !row.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<o.r));
   }
   const groundRoute = (from: Point, to: Point) => {
-    if (from.x < -left || from.x > radius || Math.abs(from.z)>radius) return [];
+    if (from.x < -left || from.x > right || from.z < -north || from.z>radius) return [];
     const start = index(from),
       prev = new Int32Array(size).fill(-1),
       queue = [start];

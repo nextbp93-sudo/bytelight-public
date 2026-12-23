@@ -30,6 +30,12 @@ test('one cottage: migrate, protect Jaclyn, block stale visits and out of order 
   });
   assert.throws(() => call(false, west(-155), 0));
   assert.ok(cottageKey(dir + '/west')(false, west(-104), 0));
+  const summit = west(0);
+  summit.save.people[1] = { x: 0, y: 17, z: -103 };
+  assert.ok(cottageKey(dir + '/peak')(false, summit, 0));
+  summit.save.people[1].z = -121;
+  assert.throws(() => call(false, summit, 0));
+  assert.ok(cottageKey(dir + '/east')(false, west(93), 0));
   assert.ok(call(false, visit, 0));
   const open = {
     ...visit,

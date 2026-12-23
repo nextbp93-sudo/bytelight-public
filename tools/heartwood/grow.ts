@@ -76,6 +76,41 @@ for (let i = 0; i < 4200; i++) {
     rand() * Math.PI,
   );
 }
+// Both bands share the exact 113 vertices along the old meadow seam.
+w.north = [];
+w.east = [];
+for (let j = 0; j <= 112; j++) {
+  const t = (j * 110) / 112 - 55;
+  for (let i = 0; i <= 76; i++) {
+    w.north.push(height(t, -131 + i));
+    w.east.push(height(55 + i, t));
+  }
+  for (let i = 0; i < 7; i++) {
+    const edge = 55 - (i * 110) / 112;
+    w.heights[j * 113 + 112 - i] = height(edge, t);
+    w.heights[i * 113 + j] = height(t, -edge);
+  }
+}
+// Drifts of flowers on the prairie; avoid the winding footpath.
+for (let i = 0; i < 300; i++) {
+  const x = 56 + rand() * 56,
+    z = -35 + rand() * 70,
+    k = 5 + Math.floor(rand() * 4);
+  for (let j = 0; j < 10; j++) {
+    const u = x + rand() * 4,
+      v = z + rand() * 3;
+    if (Math.abs(v - 6 * Math.sin(u * 0.12)) < 1.3) continue;
+    plant(
+      k,
+      u,
+      height(u, v) - 0.075,
+      v,
+      0.64,
+      0.43 + 0.54 * rand(),
+      rand() * Math.PI,
+    );
+  }
+}
 const route = planner(w.obstacles);
 for (const [from, to] of [
   [

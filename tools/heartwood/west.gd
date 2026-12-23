@@ -26,7 +26,36 @@ func tower(at,h,r,b,code):
     obj.position=at+Vector3.UP*h*.5
     return obj
 
+func ridge(values, north):
+    var plane=PlaneMesh.new()
+    plane.size=Vector2(110,76) if north else Vector2(76,110)
+    plane.subdivide_width=111 if north else 75
+    plane.subdivide_depth=75 if north else 111
+    var arr=plane.get_mesh_arrays()
+    var verts=arr[Mesh.ARRAY_VERTEX]
+    for i in verts.size():
+        var p=verts[i]
+        var line=roundi(((p.x if north else p.z)+55.)*112./110.)
+        var column=roundi((p.z if north else p.x)+38.)
+        p.y=values[line*77+column]
+        if north:p.z-=93.
+        else:p.x+=93.
+        verts[i]=p
+    arr[Mesh.ARRAY_VERTEX]=verts
+    var obj=MeshInstance3D.new()
+    obj.mesh=ArrayMesh.new()
+    obj.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+    add_child(obj)
+    obj.create_trimesh_collision()
+    var material=ShaderMaterial.new()
+    material.shader=load("res://west.gdshader")
+    material.set_shader_parameter("region",1 if north else 2)
+    obj.material_override=material
+    paints.append(material)
+
 func build(w):
+    ridge(w.north,true)
+    ridge(w.east,false)
     var plane=PlaneMesh.new()
     plane.size=Vector2(72,110)
     plane.subdivide_width=71

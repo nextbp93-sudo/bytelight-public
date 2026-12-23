@@ -1,4 +1,4 @@
-import { onMap } from './west';
+import { onMap, region } from './west';
 import {
   bedroomFurniture,
   bloomFurniture,
@@ -341,7 +341,7 @@ export function controls() {
   }
   const place = () =>
     roomName(jaclyn.x, jaclyn.z, upper(jaclyn)) ||
-    (jaclyn.x < -92 ? 'Glass Coast' : jaclyn.x < -42 ? 'Heartwood' : shore(jaclyn.x, jaclyn.z) < 1.36 ? 'Pond' : 'Meadow');
+    (region(jaclyn.x,jaclyn.z) || (shore(jaclyn.x, jaclyn.z) < 1.36 ? 'Pond' : 'Meadow'));
   let last = place(),
     anchor = { ...jaclyn };
   let quiet = 0, leaveSpace = false;
@@ -535,7 +535,7 @@ export function controls() {
               [p.x, p.y, p.z].every(Number.isFinite) &&
               onMap(p.x,p.z) &&
               p.y >= -2 &&
-              p.y <= 5,
+              p.y <= (p.z < -42 ? 36 : 5),
           )
         )
           return;

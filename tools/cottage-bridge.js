@@ -1,4 +1,4 @@
-import { onMap } from '../packages/phone/src/lib/west';
+import { onMap, region } from '../packages/phone/src/lib/west';
 import { controls } from '../packages/phone/src/lib/workshopWalk';
 import { roomName, upper } from '../packages/phone/src/lib/cottage';
 const s = (window.workshop = controls());
@@ -35,7 +35,7 @@ window.play = (commands) => {
       w.goal = 'go';
       w.point = { x, z };
       w.revision++;
-      for (let i = 0; i < 1100 && w.goal !== 'stay'; i++) step(0.04);
+      for (let i = 0; i < 1900 && w.goal !== 'stay'; i++) step(0.04);
       const p = save().people[1];
       if (Math.hypot(x - p.x, z - p.z) > 0.18)
         throw Error('Route blocked ' + cmd + ' at ' + JSON.stringify(p));
@@ -59,8 +59,7 @@ window.play = (commands) => {
     const p = save().people[1];
     trace.push([
       cmd,
-      roomName(p.x, p.z, upper(p)) ||
-        (p.x < -92 ? 'Glass Coast' : p.x < -42 ? 'Heartwood' : 'Meadow'),
+      roomName(p.x, p.z, upper(p)) || region(p.x, p.z) || 'Meadow',
       p,
     ]);
   }
