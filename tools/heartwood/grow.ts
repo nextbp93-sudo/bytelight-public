@@ -29,6 +29,7 @@ function plant(
   batches.get(k)!.push([width * c, 0, s, x, 0, h, 0, y, -width * s, 0, c, z]);
 }
 w.obstacles[0].west = true;
+w.grove = [];
 w.west = [];
 for (let j = 0; j <= 112; j++) {
   const z = (110 * j) / 112 - 55;
@@ -53,6 +54,12 @@ for (let x = -99; x < -46; x += 2.55)
       r = 0.24 + rand() * 0.32,
       a = rand() * Math.PI,
       k = 1 + Math.floor(3 * rand());
+    if (Math.hypot(u+82,v-(-13-5*Math.cos(-82*.15))) < 4) continue;
+    if (away(u,v)<4.6 && k!==3) {
+      place(k===1?'OldOak':'Birch',u,v,h+1,a,y-.18);
+      w.obstacles.push({x:u,z:v,r:.62});
+      continue;
+    }
     const trunk = batches.get(0)!;
     plant(0, u, y + h * 0.48 - 0.35, v, r, h + 1, a);
     const row = trunk[trunk.length - 1];
@@ -111,6 +118,47 @@ for (let i = 0; i < 300; i++) {
     );
   }
 }
+// Keep dense distant grass in the cheap batches. Close plants use the private GLBs.
+
+function place(name:string,x:number,z:number,size:number,angle=rand()*6.283,y=height(x,z)-.05){
+  w.grove.push([name,x,y,z,size,angle]);
+}
+const gate = -13-5*Math.cos(-82*.15);
+place('Arch',-82,gate,7.6,Math.PI/2,height(-82,gate)-.28);
+for(const sign of [-1,1]){
+  w.obstacles.push({x:-82,z:gate+sign*1.85,r:.79});
+  for(let j=0;j<8;j++)place(j%2?'Fern':'Foxglove',-81+rand()*1.5,gate+sign*(1.45+rand()*1.8),.81+rand()*.6);
+}
+place('Light',-118,-24,14,1.3,1.26);
+for(let j=0;j<24;j++){
+  const a=j*Math.PI/12;
+  place('Rock',-118+5*Math.cos(a),-24+5*Math.sin(a),4+rand()*3,a,-.64);
+}
+for(let j=0;j<11;j++){
+ const a=j*2*Math.PI/11;
+ place('Caps',-72+1.6*Math.cos(a),10+1.6*Math.sin(a),.29+rand()*.23);
+}
+for(let i=0;i<42;i++){
+ const t=56+i*1.27, sign=i%2?1:-1;
+ const pass=8*Math.sin((55-t)*.115), plain=6*Math.sin(t*.12);
+ for(let j=0;j<3;j++){
+   place(['Lace','Daisy','Lav'][i%3],t+rand(),plain+sign*(1.5+rand()*2),.54+rand()*.6);
+   if(t<86)place('Lupine',pass+sign*(1.8+rand()*3),-t+rand(),.72+rand()*.53);
+ }
+ if(i%3===0){
+   const x=pass+sign*(7+rand()*10);
+   place('Fir',x,-t,7+rand()*4);
+   w.obstacles.push({x,z:-t,r:.55});
+   const z=plain+sign*(8+rand()*10);
+   place(i%2?'Willow':'Birch',t,z,7+rand()*4);
+   w.obstacles.push({x:t,z,r:.62});
+ }
+}
+for(let j=0;j<26;j++){
+ const x=-54-j*1.7;
+ place(j%2?'Fern':'Foxglove',x,trail(x)+(j%2?1:-1)*(1.6+rand()),.75+rand()*.6);
+}
+
 const route = planner(w.obstacles);
 for (const [from, to] of [
   [

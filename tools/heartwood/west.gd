@@ -2,7 +2,6 @@ extends Node3D
 
 var paints=[]
 var stones={}
-var beacon
 var sea
 
 func paint(mesh,code):
@@ -101,24 +100,16 @@ func build(w):
         obj.position.x=minf(obj.position.x,-115.-size*.5)
     var light=Vector3(-118,0,-24)
     tower(light,1.4,4.,6.,"504958")
-    for j in 5:
-        tower(light+Vector3.UP*(1.4+j*2.),2.,1.75-.15*j,1.9-.15*j,"fff1cc" if j%2==0 else "be4c41")
-    tower(light+Vector3.UP*11.4,.43,1.65,1.65,"3b3447")
-    beacon=tower(light+Vector3.UP*11.83,1.55,.94,.94,"ffdf86")
-    beacon.material_override.emission_enabled=true
-    beacon.material_override.emission=Color("ffb241")
-    tower(light+Vector3.UP*13.38,1.35,.06,1.4,"a23433")
-    # An old doorway across the northern fork.
-    var x=-82.
-    var z=-13.-5.*cos(x*.15)
-    var base=w.west[roundi((z+55)*112/110)*73+45]
-    for j in 19:
-        var block=BoxMesh.new()
-        block.size=Vector3(.84,.64,.74)
-        var obj=paint(block,["908577","ad9c88","877c70"][j%3])
-        if j<10:
-            obj.position=Vector3(x,base-1.+floori(j/2.)*.65,z+(-1.95 if j%2 else 1.95))
-        else:
-            var a=(j-10)*PI/8.
-            obj.position=Vector3(x,base+2.25+1.95*sin(a),z+1.95*cos(a))
-            obj.rotation.x=-a
+    var models={}
+    for row in w.grove:
+        var key=row[0]
+        if not models.has(key):
+            models[key]=load("res://"+key+".glb")
+        var item=models[key].instantiate()
+        item.position=Vector3(row[1],row[2],row[3])
+        item.rotation.y=row[5]
+        item.scale=Vector3.ONE*row[4]
+        add_child(item)
+        for part in item.find_children("*","MeshInstance3D",true,false):
+            part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            part.visibility_range_end=24. if row[4]<2. else (0. if key=="Light" or key=="Rock" else 65.)

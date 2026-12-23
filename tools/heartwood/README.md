@@ -19,3 +19,12 @@ server. Inspect Web exports separately for rendering and phone performance.
 These are layout studies. The three outer bands need silhouette coverage
 at the sides and far ends, especially from high elevations. The Hollow,
 audio, foraging, and final vegetation assets aren't included.
+
+## First planting
+Before importing in Godot, supply the private base-centred GLBs named in
+grow.ts (one metre on their longest axis, Y up; the arch spans local X).
+Import before exporting the Web pack. Run gate.ts with the same argument as
+roundtrip.ts to check both lanes and the pillar blockers. This is a movement
+test, not mesh collision or a phone performance test. Keep assets out of Git.
+The first planting replaces the placeholder lighthouse and arch; it retains
+the lightweight background trees. Check the resulting zip size before splitting.
