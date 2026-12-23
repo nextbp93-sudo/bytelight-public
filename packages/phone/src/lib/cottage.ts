@@ -31,8 +31,8 @@ export function kitchenFurniture(u: number, v: number) {
   return u > 1.05 && u < 4.91 && Math.abs(v) < 3.95 && (
     v < -2.77 || // farmhouse sink and counters
     (u > 3.79 && v < -.85) || // range and basket
-    (Math.abs(u - 2.83) < .92 && Math.abs(v - 2.67) < .64) ||
-    (Math.abs(Math.abs(u - 2.83) - 1.05) < .5 && Math.abs(v - 2.67) < .54)
+    (Math.abs(u - 3.92) < .64 && Math.abs(v - 2.29) < .92) ||
+    (Math.abs(Math.abs(v - 2.29) - 1.05) < .5 && Math.abs(u - 3.92) < .54)
   );
 }
 export function roomBlocked(x: number, z: number, high = false) {

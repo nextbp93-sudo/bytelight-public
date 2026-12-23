@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { controls } from './workshopWalk';
-import { stride } from './meadow';
+import { stride, walk } from './meadow';
 import { roomBlocked } from './cottage';
 
 test('Workshop uses meadow speed outside and allows simultaneous independent movement', () => {
@@ -386,7 +386,7 @@ test('no idle gesture while occupied or after a decline', () => {
 });
 
 test('Kitchen keeps stove and breakfast furniture solid, with an open crossing to the forge', () => {
-  for (const [x,z] of [[0,-24.4],[1.4,-23.5],[1.4,-22.5],[-.17,-18.33],[-1.22,-18.33],[.88,-18.33]])
+  for (const [x,z] of [[0,-24.4],[1.4,-23.5],[1.4,-22.5],[.92,-18.71],[.92,-19.76],[.92,-17.66]])
     assert.ok(roomBlocked(x,z), [x,z].join(','));
   for (let x=-1.7; x<4; x+=.1) assert.ok(!roomBlocked(x,-21));
   for (let z=-23.65; z<-19; z+=.1) assert.ok(!roomBlocked(0,z));
@@ -394,20 +394,20 @@ test('Kitchen keeps stove and breakfast furniture solid, with an open crossing t
 });
 test('Kitchen chairs support two independent diners and restore to safe exits', () => {
   const s=controls();
-  assert(!s.dine('west'));
+  assert(!s.dine('north'));
   s.restore(JSON.stringify({...JSON.parse(s.save()),people:[
     {x:0,y:1.92,z:-24.4},{x:.88,y:1.92,z:-18.33}
   ]}));
   for (const p of JSON.parse(s.save()).people) assert(!roomBlocked(p.x,p.z));
-  assert(s.dine('west'));
+  assert(s.dine('north'));
   s.active=1;
-  assert(!s.dine('west'));
-  assert(s.dine('east'));
+  assert(!s.dine('north'));
+  assert(s.dine('south'));
   assert(s.bothSeated());
   const b=controls();
   b.restore(s.save());
   assert.equal(b.step(.02).chair,3);
-  assert(b.dine('east'));
+  assert(b.dine('south'));
   assert.equal(b.step(.02).chair,1);
   b.active=0;
   b.v=1;
@@ -419,12 +419,24 @@ test('Sit together in the kitchen keeps an existing diner on their side', () => 
   s.restore(JSON.stringify({...JSON.parse(s.save()), people:[
     {x:0,y:1.92,z:-21},{x:.88,y:1.92,z:-21}
   ]}));
-  assert(s.dine('east'));
+  assert(s.dine('south'));
   assert(s.couch(true));
   const pair = s.step(.02);
   assert.equal(pair.chair, 3);
-  assert(pair.x > pair.ox);
+  assert(pair.z > pair.oz);
   assert(s.bothSeated());
   assert(s.couch(true));
   assert.equal(s.step(.02).seats, 0);
+});
+
+test('walk through front door, turn right past breakfast and reach sink without squeezing', () => {
+  for (const lane of [1.65,2.1,2.55,3.05]) {
+    const p = {x:-3,z:-16.5,y:1.92};
+    for(let i=0;i<32;i++) walk(p,0,-.05,[]);
+    for(let i=0;i<Math.round(lane*20);i++) walk(p,.05,0,[]);
+    for(let i=0;i<104;i++) walk(p,0,-.05,[]);
+    assert.ok(Math.abs(p.z+23.3)<.01 && Math.abs(p.x+3-lane)<.01, JSON.stringify(p));
+    for(let i=0;i<104;i++) walk(p,0,.05,[]);
+    assert.ok(Math.abs(p.z+18.1)<.01);
+  }
 });

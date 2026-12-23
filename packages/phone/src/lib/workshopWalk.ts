@@ -47,9 +47,9 @@ export function controls() {
   }
   const wickerSpot = { x: -9.82, z: -19.94 };
   // Stand just in front of the chair when released; Godot offsets the seated pose.
-  const dining = { west: -1.22, east: .88 };
-  const diningZ = -19.1;
-  const atDining = (p: typeof ash) => p.z === diningZ && (p.x === dining.west || p.x === dining.east);
+  const dining = { north: -19.76, south: -17.66 };
+  const diningX = .08;
+  const atDining = (p: typeof ash) => p.x === diningX && (p.z === dining.north || p.z === dining.south);
   const atChair = (p: typeof ash) => atDining(p) || (p.x === wickerSpot.x && p.z === wickerSpot.z);
   const chair = () => seats & ((atChair(jaclyn) ? 1 : 0) | (atChair(ash) ? 2 : 0));
   let trees: Obstacle[] = [table],
@@ -350,18 +350,18 @@ export function controls() {
       const i = this.active, bit = 1 << i, p = people[i], other = people[1-i];
       if (!inKitchen(p) || sit[i] || routes[i].length ||
           world.holding || world.seeking || world.approach || remaining > 0) return false;
-      if ((chair() & ~bit) && other.x === dining[side] && atDining(other)) return false;
-      if ((chair() & bit) && p.x === dining[side]) {
+      if ((chair() & ~bit) && other.z === dining[side] && atDining(other)) return false;
+      if ((chair() & bit) && p.z === dining[side]) {
         seats &= ~bit;
         return true;
       }
       if (i) {
         this.stop();
-        heading = side === 'west' ? Math.PI/2 : -Math.PI/2;
+        heading = side === 'north' ? 0 : Math.PI;
       }
-      placeAt(p, dining[side], diningZ);
+      placeAt(p, diningX, dining[side]);
       seats |= bit;
-      this.yaw = Math.PI;
+      this.yaw = -Math.PI/2;
       this.pitch = .19;
       return true;
     },
@@ -408,13 +408,13 @@ export function controls() {
           return true;
         }
         this.stop();
-        const jaclynWest = seats & 1 ? jaclyn.x === dining.west :
-          seats & 2 ? ash.x === dining.east : jaclyn.x <= ash.x;
-        placeAt(jaclyn, jaclynWest ? dining.west : dining.east, diningZ);
-        placeAt(ash, jaclynWest ? dining.east : dining.west, diningZ);
-        heading = jaclynWest ? -Math.PI/2 : Math.PI/2;
+        const jaclynNorth = seats & 1 ? jaclyn.z === dining.north :
+          seats & 2 ? ash.z === dining.south : jaclyn.z <= ash.z;
+        placeAt(jaclyn, diningX, jaclynNorth ? dining.north : dining.south);
+        placeAt(ash, diningX, jaclynNorth ? dining.south : dining.north);
+        heading = jaclynNorth ? Math.PI : 0;
         seats = 3;
-        this.yaw = Math.PI;
+        this.yaw = -Math.PI/2;
         this.pitch = .19;
         return true;
       }
@@ -486,7 +486,7 @@ export function controls() {
           const { x, y, z } = s.people[i];
           // Relocate old bookmarks out of newly placed furniture.
           if (Math.abs(y - floorY) < 0.24 && kitchenFurniture(x + 3, z + 21)) {
-            placeAt(person, i ? .41 : -.57, z < -21 ? -22.35 : -19.73);
+            placeAt(person, i ? -.04 : -.85, z < -21 ? -22.35 : -19.73);
           } else if (Math.abs(y - floorY) < 0.24 && bloomFurniture(x + 3, z + 21)) {
             placeAt(person, -8.58, i ? -20.55 : -21.45);
           } else if (
