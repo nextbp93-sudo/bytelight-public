@@ -64,6 +64,9 @@ export function controls() {
     plan: ReturnType<typeof planner> | undefined;
   let path: Point[] = [],
     cooldown = 0;
+  let repairEyes = false;
+  let pieces: string[] = [];
+  let expected = 0;
   let refreshView: (() => void) | undefined;
   let pending: ((data?: string, id?: number) => void) | undefined;
   const stars = [
@@ -250,11 +253,17 @@ export function controls() {
         // Retry a missed render within the same authorized look. Never reuse a
         // frame from an earlier look or extend the phone's six-second budget.
         pending?.();
+        repairEyes = false;
+        pieces = [];
         let first = ++stick.request;
         // A change of viewpoint invalidates even a late successful old render.
-        refreshView = () => { first = ++stick.request; };
+        refreshView = () => { pieces = []; first = ++stick.request; };
         const retry = () => {
-          if (stick.request === first) stick.request++;
+          if (stick.request === first) {
+            repairEyes = true;
+            pieces = [];
+            stick.request++;
+          }
         };
         const halfway = setTimeout(retry, 3000);
         const deadline = setTimeout(() => pending?.(), 6000);
@@ -270,6 +279,7 @@ export function controls() {
           }
           clearTimeout(halfway);
           clearTimeout(deadline);
+          pieces = [];
           pending = undefined;
           refreshView = undefined;
           if (valid) resolve(data);
@@ -597,6 +607,17 @@ export function controls() {
       world.revision++;
       if (cancelView) pending?.();
     },
+    eyePart(id: number, index: number, count: number, part: string) {
+      if (!pending || !repairEyes || id !== this.request || !Number.isInteger(count) ||
+          count < 1 || count > 59 || !part || part.length > 4096) return;
+      if (index === 0) {
+        pieces = [];
+        expected = count;
+      }
+      if (count !== expected || index !== pieces.length) return;
+      pieces.push(part);
+      if (pieces.length === count) this.receive(id, pieces.join(''));
+    },
     receive(id: number, data: string) {
       pending?.(data, id);
     },
@@ -756,7 +777,7 @@ export function controls() {
         oy: o.y - floorY,
         oz: o.z + 21,
         heading,
-        request: this.request,
+        request: this.request, repairEyes,
         active: this.active,
         pitch: this.pitch,
         yaw: this.yaw,

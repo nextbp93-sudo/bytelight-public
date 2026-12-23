@@ -9,16 +9,16 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    'a7cc2954-f29a-42f7-b169-c2d108c0fe69',
-    '3cd8340c97b4c3adbb8b64c0b1dcd437961f3033b754dccb8dfaf11ee8b1b817',
+    '3fbbd9a3-50c0-4341-9548-98681c44e529',
+    '195c83fa7c4d4a2b85b76ed3a2f09ef209a5e97207190db89b3cf7f5f9bf35f9',
   ],
   [
-    '65c95a76-2e3a-43ea-901b-485f0de7c077',
-    '92fb02e4408582ae29001ff76f5e02749fa01bf22d003b8d774aa588f5545595',
+    '0b2132e1-c7ca-4cf2-89ad-a6fffe5ba69e',
+    '3318127b2f931f7b5dfd0a6f055914b7e9c0818297f2b169a55edc3b5f6bbb12',
   ],
   [
-    'd9148d7e-953b-4553-8bb1-cb4fae0f734c',
-    'cf7d4b829992970dfe99e279d3903cf22098d42d46a3a1a50c81adca9983a8a9',
+    '1348721d-4ec4-4ee6-a2d2-5679f4362f75',
+    'fc28e3835e3dd0f065e80b55be105ab3956d7494b679b0cce9af1b9f196d8564',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {

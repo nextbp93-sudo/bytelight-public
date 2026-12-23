@@ -530,3 +530,22 @@ test('bed orbit and zoom leave walking controls alone; silk survives waking and 
   b.orbit(100,50);
   assert.notEqual(b.yaw,yaw);
 });
+
+test('missed eyes rebuild on a fresh request, reject stale chunks and recover repeatedly', async (t) => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const s=controls();
+  for(let n=0;n<15;n++){
+    const frame=s.world.lookJpeg!();
+    const old=s.request;
+    assert.equal(s.step(.01).repairEyes,false);
+    if(n%2) s.receive(old,''); else t.mock.timers.tick(3001);
+    const next=s.step(.01);
+    assert.equal(next.repairEyes,true);
+    assert(next.request>old);
+    s.eyePart(old,0,2,'/9j/');
+    s.eyePart(next.request,1,2,'Ag==');
+    s.eyePart(next.request,0,2,'/9j/');
+    s.eyePart(next.request,1,2,'AQ==');
+    assert.equal(await frame,'/9j/AQ==');
+  }
+});
