@@ -500,3 +500,33 @@ test('entering bed during a look requests a new angle, then waking still gives f
     assert.equal(await jpg, '/9j/Ag==');
   }
 });
+
+test('bed orbit and zoom leave walking controls alone; silk survives waking and reload', () => {
+  const s=controls();
+  s.restore(JSON.stringify({...JSON.parse(s.save()),people:[
+    {x:-6.8,y:4.92,z:-19},{x:-6.45,y:4.92,z:-19}
+  ]}));
+  const {yaw,pitch}=s;
+  assert(s.bed(true));
+  s.orbit(100,-70);
+  s.zoomBed(400);
+  const view=s.step(.02);
+  assert.equal(view.sleepers,3);
+  assert.equal(view.bedZoom,1);
+  assert(view.bedYaw<0 && view.bedTilt<0);
+  assert.equal(s.pitch,pitch);
+  assert.equal(s.yaw,yaw);
+  s.roomView();
+  assert.equal(s.step(.02).bedZoom,0);
+  assert(s.bed(true));
+  assert.equal(s.step(.02).silk,3);
+  const b=controls();
+  b.restore(s.save());
+  assert.equal(b.step(.02).silk,3);
+  b.changeClothes();
+  assert.equal(b.step(.02).silk,0);
+  b.changeClothes();
+  assert.equal(b.step(.02).silk,3);
+  b.orbit(100,50);
+  assert.notEqual(b.yaw,yaw);
+});

@@ -39,7 +39,9 @@ export function controls() {
   const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
   const routes: Point[][] = [[], []];
-  let sleepers = 0, lamps = 3;
+  let sleepers = 0, lamps = 3, silk = 0;
+  let bedYaw = 0, bedTilt = 0, bedZoom = 0;
+  function resetView() { bedYaw = bedTilt = bedZoom = 0; }
   const inBedroom = (p: typeof ash) => upper(p) && roomName(p.x,p.z,true) === 'Bedroom';
   const sit = [0, 0];
   const rest = 2.55;
@@ -459,6 +461,27 @@ export function controls() {
     lamp(side: number) {
       if (inBedroom(people[this.active]) && (side === 0 || side === 1)) lamps ^= 1 << side;
     },
+    inBed() { return !!(sleepers & (1 << this.active)); },
+    wearingSilk() { return silk === 3; },
+    changeClothes() { silk = silk === 3 ? 0 : 3; },
+    roomView() {
+      const wide = bedZoom > .5;
+      resetView();
+      if (!wide) bedZoom = 1;
+    },
+    wideView() { return bedZoom > .5; },
+    zoomBed(amount: number) {
+      if (this.inBed()) bedZoom = Math.max(0, Math.min(1, bedZoom + amount / 145));
+    },
+    orbit(dx: number, dy: number) {
+      if (this.inBed()) {
+        bedYaw -= dx * .009;
+        bedTilt = Math.max(-1.5, Math.min(1.5, bedTilt + dy * .006));
+      } else {
+        this.yaw -= dx * .009;
+        this.pitch = Math.max(-.48, Math.min(1.12, this.pitch + dy * .006));
+      }
+    },
     bed(pair: boolean) {
       const bits = pair ? 3 : 1 << this.active;
       if (world.seeking || world.holding || world.approach || remaining ||
@@ -467,6 +490,8 @@ export function controls() {
       else {
         if (bits & 2) this.stop(false);
         sleepers |= bits;
+        silk |= bits;
+        resetView();
       }
       refreshView?.();
       return true;
@@ -474,7 +499,7 @@ export function controls() {
     save() {
       return JSON.stringify({
         people,
-        sleepers, lamps,
+        sleepers, lamps, silk,
         seats,
         parked: table.z > -20,
         mask,
@@ -536,6 +561,8 @@ export function controls() {
         people.forEach((_,i) => { if (seats & ~chair() & (1<<i)) sit[i]=rest; });
         if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
           mask = s.mask;
+        resetView();
+        silk = [1,2,3].includes(s.silk) ? s.silk : 0;
         lamps = [0,1,2,3].includes(s.lamps) ? s.lamps : 3;
         if ([1,2,3].includes(s.sleepers))
           people.forEach((p,i) => { if (inBedroom(p)) sleepers |= s.sleepers & (1<<i); });
@@ -714,7 +741,8 @@ export function controls() {
       }
       return {
         mask,
-        sleepers, lamps,
+        bedYaw, bedTilt, bedZoom,
+        sleepers, lamps, silk,
         seats,
         parked: table.z > -20,
         chair: chair(),

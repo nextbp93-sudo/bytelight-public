@@ -9,16 +9,16 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    '172ac272-725c-40c7-9a56-771540848a6f',
-    'f6a70d69fc75a956eab9435046f63e800282b9a1193c3a17b0e687da5b1a556f',
+    'a7cc2954-f29a-42f7-b169-c2d108c0fe69',
+    '3cd8340c97b4c3adbb8b64c0b1dcd437961f3033b754dccb8dfaf11ee8b1b817',
   ],
   [
-    '29f7c7bd-c02e-4762-8fc2-ea3c7ca03c96',
-    'c40636e51d07424ebd0e517249823cd79690b40340159fdbc86231bf2de1c55c',
+    '65c95a76-2e3a-43ea-901b-485f0de7c077',
+    '92fb02e4408582ae29001ff76f5e02749fa01bf22d003b8d774aa588f5545595',
   ],
   [
-    'b89efe09-db05-4812-8c09-0f8495c6fd85',
-    '733f2f5f28637696829a2df3c7c96119eaa9c0eb9c1467f1c081626a6c3253cf',
+    'd9148d7e-953b-4553-8bb1-cb4fae0f734c',
+    'cf7d4b829992970dfe99e279d3903cf22098d42d46a3a1a50c81adca9983a8a9',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
@@ -176,6 +176,11 @@ export default function GodotView({
   const drag = useRef<{ id: number; x: number; y: number; travel: number }>(
     null,
   );
+  const fingers = useRef(new Map<number, [number, number]>());
+  const span = () => {
+    const [a,b] = fingers.current.values();
+    return Math.hypot(a[0]-b[0], a[1]-b[1]);
+  };
   const pad = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     if (!el.hasPointerCapture(e.pointerId)) return;
@@ -205,6 +210,11 @@ export default function GodotView({
         onPointerDown={(e) => {
           move();
           e.currentTarget.setPointerCapture(e.pointerId);
+          fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+          if (fingers.current.size > 1) {
+            drag.current = null;
+            return;
+          }
           drag.current = {
             id: e.pointerId,
             x: e.clientX,
@@ -214,13 +224,13 @@ export default function GodotView({
         }}
         onPointerMove={(e) => {
           const d = drag.current;
+          if (!fingers.current.has(e.pointerId)) return;
+          const before = fingers.current.size === 2 ? span() : 0;
+          fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+          if (before) stick.zoomBed(before - span());
           if (!d || d.id !== e.pointerId) return;
           d.travel += Math.hypot(e.clientX - d.x, e.clientY - d.y);
-          stick.yaw -= (e.clientX - d.x) * 0.009;
-          stick.pitch = Math.max(
-            -0.48,
-            Math.min(1.12, stick.pitch + (e.clientY - d.y) * 0.006),
-          );
+          stick.orbit(e.clientX - d.x, e.clientY - d.y);
           d.x = e.clientX;
           d.y = e.clientY;
         }}
@@ -236,7 +246,11 @@ export default function GodotView({
           stick.tapX = (e.clientX - r.left) / r.width;
           stick.tapY = (e.clientY - r.top) / r.height;
         }}
-        onLostPointerCapture={() => (drag.current = null)}
+        onLostPointerCapture={(e) => {
+          fingers.current.delete(e.pointerId);
+          if (drag.current?.id === e.pointerId) drag.current = null;
+        }}
+        onWheel={(e) => stick.zoomBed(e.deltaY)}
       />
       <div
         className="meadow-pad"

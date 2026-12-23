@@ -781,7 +781,15 @@ function Walk({
                   actions(false);
                   if (!stick.bed(true)) say('Bring us both into the bedroom first.');
                 }}>Bedtime together</button>
+                {stick.inBed() && <button onClick={() => {
+                  stick.roomView();
+                  actions(false);
+                }}>{stick.wideView() ? 'Pillow view' : 'Room view'}</button>}
               </>}
+              {godot && !stick.inBed() && <button onClick={() => {
+                stick.changeClothes();
+                actions(false);
+              }}>{stick.wearingSilk() ? 'Day clothes for both' : 'Pajamas for both'}</button>}
               {godot && (bearing === 'Den' || bearing === 'Sunroom' || bearing === 'Kitchen') && <>
                 {bearing === 'Den' && (
                 <button onClick={() => {
