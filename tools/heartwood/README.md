@@ -45,3 +45,17 @@ Match the rounded original batch coordinates within 1 mm when thinning,
 and keep the west flag on the first remaining obstacle. Run grove-check,
 gate and roundtrip on the actual export input. Preview the cottage, arch
 and coastal approach before pinning the pack.
+
+## Cottage stairs
+Append stairs.gd to the private main.gd after installing the world. At the end of the
+per-person pose loop, immediately after bedroom.wear, call
+`treads(bedroom.rigs[i],person,i,true)` inside that branch and
+`treads(hand_rigs[i],person,i,false)` in its else. Never apply the solve before
+transferring the animation to the sleepwear rig. Navigation, the camera and
+saved height still use the original ramp.
+
+Run Godot headless with --main-pack game.pck --script /absolute/path/to/stair-check.gd.
+This measures the skinned soles, not just ankle markers, against the 17 tread
+tops in house.glb. Test both directions, both outfits and both characters.
+The old ramp-only pack should fail. Manually check turning, stopping and
+the blend back to level walking on the phone.
