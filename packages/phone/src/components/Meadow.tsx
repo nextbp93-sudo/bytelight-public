@@ -8,13 +8,18 @@ import type { Message } from '../bytelight/protocol';
 
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
 import { controls } from '../lib/workshopWalk';
+import CottageDoor from './CottageDoor';
 import GodotView from './Workshop';
-export type MeadowProps = Omit<React.ComponentProps<typeof Walk>, 'openWorkshop' | 'godot'>;
+export type MeadowProps = Omit<React.ComponentProps<typeof Walk>, 'openWorkshop' | 'godot' | 'sharedStick'>;
 export default function Meadow(props: MeadowProps) {
   const [godot, change] = useState(true);
+  if (godot) return <CottageDoor back={props.back} classic={() => change(false)}>
+    {stick => <Walk {...props} godot sharedStick={stick} openWorkshop={() => change(false)} />}
+  </CottageDoor>;
   return <Walk key={String(godot)} {...props} godot={godot} openWorkshop={() => change(!godot)} />;
 }
 function Walk({
+  sharedStick,
   godot,
   openWorkshop,
   openShelf,
@@ -25,6 +30,7 @@ function Walk({
   send,
   read,
 }: {
+  sharedStick?: ReturnType<typeof controls>;
   godot: boolean;
   openWorkshop: () => void;
   openShelf?: () => void;
@@ -36,14 +42,7 @@ function Walk({
   read: (id: string) => Promise<Message[]>;
 }) {
   const [saved] = useState(() => (godot ? undefined : loadBookmark()));
-  const [stick] = useState(() => {
-    const s = controls();
-    if (godot)
-      try {
-        s.restore(localStorage.getItem('elsewhere.workshop.v1') || '');
-      } catch {}
-    return s;
-  });
+  const [stick] = useState(() => sharedStick ?? controls());
   const [round, setRound] = useState<Round>(saved && saved.mode !== 'together' ? saved.mode : 'off');
   const mode = useRef(round);
   function stage(value: Round) {
