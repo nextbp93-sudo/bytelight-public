@@ -1,5 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
-import { modelArchive } from '../lib/model-archive';
+import { archiveLimit, modelArchive } from '../lib/model-archive';
 import { clipType, splitClips } from '../lib/chat-clips';
 import { PerchFox } from './PerchFox';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
@@ -745,7 +745,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
       file.type === 'application/zip' ||
       file.type === 'application/x-zip-compressed'
     ) {
-      if (file.size > 32 * 1024 * 1024) throw new Error('ZIP limit is 32 MB per file.');
+      if (file.size > archiveLimit) throw new Error('ZIP limit is 96 MB per file.');
       const safeName = file.name.toLowerCase().endsWith('.zip') ? file.name : `${file.name}.zip`;
       const form = new FormData();
       form.append('file', new File([file], safeName, { type: 'application/zip' }));
