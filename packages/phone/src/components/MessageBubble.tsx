@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MessageSegments } from './MessageSegments';
 import { SpeakerBubbles, SpeakerSegmentStack } from './SpeakerBubbles';
 import { splitBySpeaker, splitInterleaved, wholeSpeakerFor, interleavedAs } from '../lib/speakers';
+import { isAppleTouch } from '../lib/picture-save';
 import { ImageLightbox } from './ImageLightbox';
 import { resolveStickerRef, apiFetch } from '../bytelight';
 import { copyToClipboard } from '../lib/clipboard';
@@ -110,7 +111,8 @@ const LongPressImage = ({ src, fullSrc, alt, className, onLoad, onShortTap, ...p
         // Ask the server for the file rather than the view. The blob round
         // trip was one thing in the way; the other is that Android's WebView
         // ignores a link's download attribute, so the header is what decides.
-        saveToDevice(original);
+        if (isAppleTouch()) onShortTap?.(original);
+        else saveToDevice(original);
       }
     }, 500);
   };
@@ -145,6 +147,7 @@ const LongPressImage = ({ src, fullSrc, alt, className, onLoad, onShortTap, ...p
       className={cn('select-none [-webkit-touch-callout:none]', className)}
       onTouchStart={startPress}
       onTouchEnd={cancelPress}
+      onTouchCancel={cancelPress}
       onTouchMove={cancelPress}
       onMouseDown={startPress}
       onMouseUp={cancelPress}

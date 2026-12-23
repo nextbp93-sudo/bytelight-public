@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ZoomIn, ZoomOut, RotateCcw, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { isAppleTouch, sharePicture } from '../lib/picture-save';
 import { saveToDevice } from '../lib/download';
 
 interface ImageLightboxProps {
@@ -20,6 +21,9 @@ export function ImageLightbox({ src, images, startIndex = 0, alt, onClose }: Ima
   // Build image array from either prop
   const allImages = images && images.length > 0 ? images : (src ? [src] : []);
   const [currentIndex, setCurrentIndex] = useState(Math.min(startIndex, allImages.length - 1));
+  const apple = isAppleTouch();
+  const [sharing, setSharing] = useState(false);
+  const [useHold, setUseHold] = useState(false);
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -172,7 +176,7 @@ export function ImageLightbox({ src, images, startIndex = 0, alt, onClose }: Ima
       aria-label="Image preview"
     >
       {/* Controls */}
-      <div className="absolute top-4 right-4 z-10 flex gap-2">
+      <div className="absolute right-4 z-10 flex gap-2" style={{ top: 'calc(1rem + env(safe-area-inset-top, 0px))' }}>
         {scale !== 1 && (
           <button
             onClick={(e) => { e.stopPropagation(); reset(); }}
@@ -201,7 +205,15 @@ export function ImageLightbox({ src, images, startIndex = 0, alt, onClose }: Ima
             one wired at all. The viewer is where the picture is already big
             and being looked at, so the save says so out loud, in a button. */}
         <button
-          onClick={(e) => { e.stopPropagation(); saveToDevice(allImages[currentIndex]); }}
+          disabled={sharing}
+          onClick={async (e) => {
+            e.stopPropagation();
+            const src = allImages[currentIndex];
+            if (!apple) return saveToDevice(src);
+            setSharing(true);
+            setUseHold(!(await sharePicture(src)));
+            setSharing(false);
+          }}
           className="flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur hover:bg-black/60"
           aria-label="Save image"
           title="Save image"
@@ -216,6 +228,12 @@ export function ImageLightbox({ src, images, startIndex = 0, alt, onClose }: Ima
           <X size={20} />
         </button>
       </div>
+
+      {apple && (
+        <div role="status" className="pointer-events-none absolute bottom-[15%] z-10 rounded-full bg-black/80 px-4 py-2 text-sm text-white">
+          {sharing ? 'Preparing picture…' : useHold ? 'Hold the full-size picture to save it' : 'Tap ↓ then choose Save Image'}
+        </div>
+      )}
 
       {/* Navigation arrows for multiple images */}
       {hasMultiple && currentIndex > 0 && (
@@ -250,6 +268,7 @@ export function ImageLightbox({ src, images, startIndex = 0, alt, onClose }: Ima
         ref={imgRef}
         className="max-h-full max-w-full object-contain select-none"
         style={{
+          WebkitTouchCallout: apple ? 'default' : undefined,
           transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
           transition: isDragging ? 'none' : 'transform 0.1s ease-out',
           cursor: scale > 1 ? 'grab' : 'default',
