@@ -478,3 +478,25 @@ test('bed and lamps work independently; bedtime saves, walking wakes only the mo
   b.world.doorstep?.();
   assert.equal(b.step(.02).sleepers,0);
 });
+
+test('entering bed during a look requests a new angle, then waking still gives fresh eyes', async () => {
+  const s = controls();
+  s.restore(JSON.stringify({...JSON.parse(s.save()), people:[
+    {x:-6.8,y:4.92,z:-19},{x:-6.45,y:4.92,z:-19}
+  ]}));
+  const frame = s.world.look!();
+  const before = s.request;
+  assert(s.bed(true));
+  s.receive(before, '/9j/AA==');
+  s.receive(s.request, '/9j/AQ==');
+  assert.equal(new Uint8Array(await (await frame).arrayBuffer())[3], 1);
+  assert(s.request > before);
+  for (const asleep of [true, false]) {
+    if (!asleep) assert(s.bed(true));
+    const jpg = s.world.lookJpeg!();
+    const id = s.step(.02).request;
+    s.receive(id - 1, '/9j/AA==');
+    s.receive(id, '/9j/Ag==');
+    assert.equal(await jpg, '/9j/Ag==');
+  }
+});

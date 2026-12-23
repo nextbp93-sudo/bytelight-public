@@ -46,7 +46,15 @@ export async function link(
           continue;
         }
         if (cmd.action === 'look') {
-          const blob = await world.look?.();
+          // Godot already supplies a JPEG. Keep Blob/FileReader only for Classic.
+          if (world.lookJpeg) {
+            try {
+              reply.image = await world.lookJpeg();
+            } catch {
+              if (active()) say("Ash’s camera missed the shot. Try Look again.");
+            }
+          }
+          const blob = world.lookJpeg ? undefined : await world.look?.();
           if (blob)
             reply.image = await new Promise<string>((resolve, reject) => {
               const reader = new FileReader();

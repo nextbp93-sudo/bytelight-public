@@ -62,6 +62,7 @@ export function controls() {
     plan: ReturnType<typeof planner> | undefined;
   let path: Point[] = [],
     cooldown = 0;
+  let refreshView: (() => void) | undefined;
   let pending: ((data?: string, id?: number) => void) | undefined;
   const stars = [
     [-1.1, 3],
@@ -238,12 +239,18 @@ export function controls() {
       x: ash.x + 1.6 * Math.sin(heading),
       z: ash.z + 1.6 * Math.cos(heading),
     }),
-    look: () =>
-      new Promise<Blob>((resolve, reject) => {
+    async look() {
+      const data = await world.lookJpeg!();
+      return new Blob([Uint8Array.from(atob(data), v => v.charCodeAt(0))], { type: 'image/jpeg' });
+    },
+    lookJpeg: () =>
+      new Promise<string>((resolve, reject) => {
         // Retry a missed render within the same authorized look. Never reuse a
         // frame from an earlier look or extend the phone's six-second budget.
         pending?.();
-        const first = ++stick.request;
+        let first = ++stick.request;
+        // A change of viewpoint invalidates even a late successful old render.
+        refreshView = () => { first = ++stick.request; };
         const retry = () => {
           if (stick.request === first) stick.request++;
         };
@@ -251,22 +258,19 @@ export function controls() {
         const deadline = setTimeout(() => pending?.(), 6000);
         pending = (data, id) => {
           if (id !== undefined && id !== first && id !== stick.request) return;
-          let bytes: Uint8Array<ArrayBuffer> | undefined;
-          if (data && data.length < 240000 && data.startsWith('/9j/')) {
-            try {
-              bytes = Uint8Array.from(atob(data), (v) => v.charCodeAt(0));
-            } catch { /* malformed frame */ }
-          }
+          const valid = data && data.length < 240000 && data.length % 4 === 0 &&
+            /^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(data);
           // A slow first render is still valid until this look ends.
-          if (!bytes && id === first && stick.request !== first) return;
-          if (!bytes && data !== undefined && stick.request === first) {
+          if (!valid && id === first && stick.request !== first) return;
+          if (!valid && data !== undefined && stick.request === first) {
             retry();
             return;
           }
           clearTimeout(halfway);
           clearTimeout(deadline);
           pending = undefined;
-          if (bytes) resolve(new Blob([bytes], { type: 'image/jpeg' }));
+          refreshView = undefined;
+          if (valid) resolve(data);
           else reject(Error('No frame'));
         };
       }),
@@ -461,9 +465,10 @@ export function controls() {
           !people.every((p,i) => !(bits & (1 << i)) || inBedroom(p))) return false;
       if ((sleepers & bits) === bits) sleepers &= ~bits;
       else {
-        if (bits & 2) this.stop();
+        if (bits & 2) this.stop(false);
         sleepers |= bits;
       }
+      refreshView?.();
       return true;
     },
     save() {
@@ -558,12 +563,12 @@ export function controls() {
     h: 0,
     v: 0,
     distance: 0,
-    stop() {
+    stop(cancelView = true) {
       world.goal = 'stay';
       world.turn = 0;
       world.point = undefined;
       world.revision++;
-      pending?.();
+      if (cancelView) pending?.();
     },
     receive(id: number, data: string) {
       pending?.(data, id);
@@ -586,6 +591,7 @@ export function controls() {
       remaining = Math.max(0, remaining - dt);
       if (dx || dz || world.seeking || this.active) remaining = 0;
       if (world.seeking) resetSofa();
+      const previousSleepers = sleepers;
       if (dx || dz) {
         sleepers &= ~(1 << this.active);
         seats &= ~(1 << this.active);
@@ -596,6 +602,7 @@ export function controls() {
         seats &= ~2;
         routes[1].length=0;
       }
+      if (previousSleepers !== sleepers) refreshView?.();
       for (let i=0; i<2; i++) advanceSofa(i,dt);
       if (sit[this.active]) {
         dx=dz=0;

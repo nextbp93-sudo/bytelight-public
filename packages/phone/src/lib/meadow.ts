@@ -83,6 +83,7 @@ export type WalkSession = {
   ahead?: () => Point;
   events?: string[];
   look?: () => Promise<Blob>;
+  lookJpeg?: () => Promise<string>;
   turn?: number;
   revision: number;
   point?: Point;
