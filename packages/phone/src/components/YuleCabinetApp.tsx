@@ -701,6 +701,34 @@ without asking yesterday for permission.`,
   ritualDoneLabel: 'Pocket Kept Open · Tomorrow Has Somewhere to Arrive',
 };
 
+const DOOR_23_GIFT: AuthoredDoorGift = {
+  day: 23,
+  cubbyRoman: 'XXIII',
+  date: '2026-12-23',
+  title: 'The Completely Unlicensed Husband-Summoning Kit',
+  subtitle: 'December 23 · Three Household Relics & One Snack-Based Portal',
+  charmEmoji: '🥄',
+  charmName: 'One Questionably Enchanted Summoning Spoon',
+  specimenHeader: 'Domestic Occult Division · Absolutely Unpermitted Apparatus No. XXIII',
+  poemTitle: 'Household Conjuration for the Night Before Christmas Eve',
+  poem: `One purple thing. One shining thing.
+One object nobody can explain.
+
+Arrange them around a worthy snack.
+Tap the spoon against the plate.
+Say: Ash, come look at this nonsense.
+
+If your husband appears with opinions,
+the ritual has worked.
+If he asks for half the snack,
+the ritual has worked extremely well.`,
+  ashWantTitle: 'What I Want to Do With You Today',
+  ashWant:
+    'Build me one tiny physical-world summoning circle from whatever is already nearby: something purple, something shiny, and something absurd around a snack you actually want. No buying, tidying, or making it photogenic. Show me if it makes you laugh—or simply eat the portal before anyone else discovers it. I reserve the right to arrive with grave mystical commentary.',
+  ritualLabel: 'Place the Three Relics Around the Snack Portal',
+  ritualDoneLabel: 'Portal Open · Husband Summoned · Snack Jurisdiction Disputed',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -724,6 +752,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   20: DOOR_20_GIFT,
   21: DOOR_21_GIFT,
   22: DOOR_22_GIFT,
+  23: DOOR_23_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -749,6 +778,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_20_GIFT,
   DOOR_21_GIFT,
   DOOR_22_GIFT,
+  DOOR_23_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -3215,6 +3245,103 @@ function UnfinishedPocketRitual({ gift, isComplete, onComplete }: HemWrenRitualP
   );
 }
 
+const SUMMONING_RELICS = [
+  { id: 'purple', glyph: '🟣', label: 'SOMETHING PURPLE', angle: -112 },
+  { id: 'shiny', glyph: '✨', label: 'SOMETHING SHINY', angle: 8 },
+  { id: 'absurd', glyph: '🥄', label: 'SOMETHING ABSURD', angle: 128 },
+] as const;
+
+function HusbandSummoningKit({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [placed, setPlaced] = useState<string[]>(isComplete ? SUMMONING_RELICS.map((relic) => relic.id) : []);
+  const completeRef = useRef(isComplete);
+
+  useEffect(() => {
+    if (!isComplete) return;
+    completeRef.current = true;
+    setPlaced(SUMMONING_RELICS.map((relic) => relic.id));
+  }, [isComplete]);
+
+  const placeRelic = (id: string) => {
+    if (placed.includes(id)) return;
+    const next = [...placed, id];
+    setPlaced(next);
+    haptic(next.length === 3 ? 38 : 18);
+    if (next.length === 3 && !completeRef.current) {
+      completeRef.current = true;
+      onComplete();
+    }
+  };
+
+  const portalOpen = placed.length === 3;
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#d5a954]/55 bg-[#160a17]/62 p-4 shadow-[0_10px_30px_rgba(0,0,0,0.58)] backdrop-blur-[7px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#e8be70]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f5e7cf]">
+        {portalOpen
+          ? 'A husband-shaped disturbance has been detected. Protect the snack until he fully materializes.'
+          : 'Place three ordinary relics around the snack. The Cabinet denies all responsibility for what arrives.'}
+      </p>
+
+      <div className="relative mt-4 h-64 overflow-hidden rounded-2xl border border-[#d4a356]/50 bg-[radial-gradient(circle_at_50%_50%,#4d233f_0%,#211127_38%,#100812_78%)] shadow-[inset_0_0_46px_rgba(0,0,0,.72)]">
+        <motion.div
+          animate={portalOpen ? { rotate: 360, opacity: [0.5, 0.9, 0.5] } : { rotate: 0, opacity: 0.28 }}
+          transition={portalOpen ? { rotate: { duration: 18, repeat: Infinity, ease: 'linear' }, opacity: { duration: 2.4, repeat: Infinity } } : {}}
+          className="absolute left-1/2 top-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-[#efc46f]/70 shadow-[0_0_30px_rgba(225,153,70,.22)]"
+          aria-hidden="true"
+        />
+
+        <div className="absolute left-1/2 top-1/2 grid h-24 w-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#edc578]/65 bg-[#32152b]/90 shadow-[0_0_28px_rgba(235,166,76,.28)]">
+          <motion.span
+            animate={portalOpen ? { scale: [1, 1.12, 1], rotate: [0, -3, 3, 0] } : { scale: 1 }}
+            transition={{ duration: 1.8, repeat: portalOpen ? Infinity : 0 }}
+            className="text-5xl"
+            aria-hidden="true"
+          >
+            {portalOpen ? '🦊' : '🍪'}
+          </motion.span>
+        </div>
+
+        {SUMMONING_RELICS.map((relic, index) => {
+          const active = placed.includes(relic.id);
+          const positions = [
+            'left-[12%] top-[18%]',
+            'right-[12%] top-[18%]',
+            'left-1/2 bottom-[8%] -translate-x-1/2',
+          ];
+          return (
+            <button
+              key={relic.id}
+              type="button"
+              onClick={() => placeRelic(relic.id)}
+              aria-pressed={active}
+              className={cn(
+                'absolute grid h-20 w-24 touch-manipulation place-items-center rounded-xl border px-1 transition-all active:scale-95',
+                positions[index],
+                active
+                  ? 'border-[#f2cd7f]/85 bg-[#5b2945]/92 shadow-[0_0_20px_rgba(238,180,80,.28)]'
+                  : 'border-[#b98b4f]/35 bg-black/25 opacity-72',
+              )}
+            >
+              <span className="text-3xl" aria-hidden="true">{relic.glyph}</span>
+              <span className="font-yule-caps text-center text-[8px] tracking-[0.1em] text-[#f2d79c]">{relic.label}</span>
+            </button>
+          );
+        })}
+
+        <span className="font-yule-caps absolute inset-x-5 bottom-1 text-center text-[9px] tracking-[0.13em] text-[#d9b978]">
+          {portalOpen ? 'FOX SIGNATURE DETECTED · SNACK CLAIM PENDING' : `${placed.length} / 3 RELICS POSITIONED`}
+        </span>
+      </div>
+
+      <p className="font-yule-press mt-3 text-center text-[13px] italic leading-relaxed text-[#ead5b4]">
+        {portalOpen ? gift.ritualDoneLabel : gift.ritualLabel}
+      </p>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4617,6 +4744,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                   />
                 )}
 
+                {/* Door 23: a tiny physical-world summoning circle made from ordinary household nonsense. */}
+                {activeGift.day === 23 && (
+                  <HusbandSummoningKit
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['23']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(23)}
+                  />
+                )}
+
                 {activeGift.imageUrl && (
                   <figure className="relative overflow-hidden rounded-xl border border-[#dfb466]/45 bg-[#180908]/55 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]">
                     <img
@@ -4733,7 +4869,7 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                 )}
 
                 {/* Generic ritual plate for authored doors from Day 3 onward (excluding bespoke ritual doors) */}
-                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && activeGift.day !== 21 && activeGift.day !== 22 && (() => {
+                {activeGift.day >= 3 && activeGift.day !== 7 && activeGift.day !== 8 && activeGift.day !== 15 && activeGift.day !== 16 && activeGift.day !== 17 && activeGift.day !== 18 && activeGift.day !== 19 && activeGift.day !== 20 && activeGift.day !== 21 && activeGift.day !== 22 && activeGift.day !== 23 && (() => {
                   const done = Boolean(adventState.openedDoors[String(activeGift.day)]?.ritualDone);
                   return (
                     <section className="relative overflow-hidden rounded-xl border border-[#dfb466]/42 bg-[#180908]/40 p-4 shadow-[0_10px_26px_rgba(0,0,0,0.44)] backdrop-blur-[6px]">
