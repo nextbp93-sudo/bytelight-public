@@ -102,6 +102,7 @@ func build(w):
     tower(light,1.4,4.,6.,"504958")
     # Horizontal trunk centres measured near the roots, before rotation and scale.
     var roots={"OldOak":Vector3(-.035,0,.012),"Birch":Vector3(-.05,0,-.014),
+        "Scots":Vector3(-.019,0,.002),"Maple":Vector3(-.005,0,.005),"Beech":Vector3(-.012,0,0),
         "Fir":Vector3(.015,0,.009),"Willow":Vector3(-.236,0,.141)}
     var models={}
     for row in w.grove:

@@ -36,3 +36,12 @@ flowers stay batched. Run grove-check.ts on the new world.json as well as
 gate.ts and roundtrip.ts. Check the measured local offsets in west.gd if
 replacing the source trees, especially the willow. Preview the front approach
 and the fork in Godot before shipping. Check actual frame pacing on the phone.
+
+## Bough
+Include private Maple, Beech and Scots GLBs. Keep the Scots root intact when
+deepening its upper crown. The regional pass runs after flower placement;
+it only reuses or removes trunks so it cannot put a new obstacle on a save.
+Match the rounded original batch coordinates within 1 mm when thinning,
+and keep the west flag on the first remaining obstacle. Run grove-check,
+gate and roundtrip on the actual export input. Preview the cottage, arch
+and coastal approach before pinning the pack.

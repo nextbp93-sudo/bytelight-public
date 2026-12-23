@@ -257,6 +257,82 @@ for (let i = 0; i < 44; i++) {
     );
 }
 
+// Keep existing roots or remove them together with their collision. Preserve
+// the flower seed and leave the gate, shore and main walking lanes untouched.
+type Plant = [string, number, number, number, number, number];
+const removed: [number, number][] = [];
+const veterans: [number, number][] = [];
+w.grove = w.grove.filter((row: Plant) => {
+  const [original, x, , z, size] = row;
+  if (!["OldOak", "Birch", "Fir", "Willow"].includes(original)) return true;
+  const home = Math.hypot(x + 3, z + 15),
+    pick = rand();
+  const patch = Math.sin(x * 0.24 + z * 0.12) + Math.cos(z * 0.32 - x * 0.07);
+  let kind: string;
+  const clear = () => {
+    removed.push([x, z]);
+    return false;
+  };
+  if (home < 6) kind = "Birch";
+  else if (Math.hypot(x - 4, z + 5) < 11 && x > 5) kind = "Willow";
+  else if (x < -46) {
+    if (x < -89) {
+      if (Math.abs(z - trail(x)) < 5 || patch < -0.6) return clear();
+      kind = pick < 0.75 ? "Scots" : "Fir";
+    } else if (
+      pick < 0.12 &&
+      veterans.every(([u, v]) => Math.hypot(u - x, v - z) > 10)
+    ) {
+      veterans.push([x, z]);
+      kind = "OldOak";
+    } else if (patch > 0.85) kind = pick < 0.6 ? "Fir" : "Birch";
+    else
+      kind =
+        pick < 0.52
+          ? "Beech"
+          : pick < 0.72
+            ? "Maple"
+            : pick < 0.87
+              ? "Birch"
+              : "Fir";
+  } else if (z < -32) {
+    if (z < -92 || (z < -72 && patch < 0)) return clear();
+    kind = pick < 0.68 ? "Fir" : pick < 0.92 ? "Scots" : "Birch";
+  } else if (x > 28) {
+    if (patch < -0.15) return clear();
+    kind = pick < 0.45 ? "Birch" : pick < 0.8 ? "Maple" : "Beech";
+  } else if (home < 20)
+    kind = pick < 0.52 ? "Maple" : pick < 0.75 ? "Fir" : "Beech";
+  else {
+    if (patch < -0.36 || (z > 0 && Math.abs(x) < 10)) return clear();
+    kind =
+      pick < 0.24
+        ? "Fir"
+        : pick < 0.55
+          ? "Maple"
+          : pick < 0.83
+            ? "Beech"
+            : "Birch";
+  }
+  row[0] = kind;
+  row[4] =
+    kind === "Willow" || home < 6
+      ? size
+      : kind === "OldOak"
+        ? 10 + rand() * 2
+        : (kind === "Fir" || kind === "Scots"
+            ? 7
+            : kind === "Beech"
+              ? 6.6
+              : 5.6) +
+          rand() * 3;
+  return true;
+});
+w.obstacles = w.obstacles.filter(
+  ({ x, z }: { x: number; z: number }) =>
+    !removed.some(([u, v]) => Math.hypot(x - u, z - v) < 0.001),
+);
+w.obstacles[0].west = true;
 const route = planner(w.obstacles);
 for (const [from, to] of [
   [
