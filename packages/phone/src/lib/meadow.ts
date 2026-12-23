@@ -1,6 +1,7 @@
+import { onMap, woods } from './west';
 import { footprint, roomBlocked, upper, stairs, elevation } from './cottage';
 export type Point = { x: number; z: number };
-export type Obstacle = Point & { r: number; downstairs?: boolean };
+export type Obstacle = Point & { r: number; west?: boolean; downstairs?: boolean };
 export const pond = { x: 4, z: -5 };
 export const shore = (x: number, z: number) => Math.hypot((x - pond.x) / 6, (z - pond.z) / 4.7);
 export const radius = 42;
@@ -14,6 +15,7 @@ export function height(x: number, z: number) {
     0.55 * Math.sin(0.29 * x + 0.08 * z) +
     0.46 * Math.cos(0.33 * z) +
     0.24 * Math.sin(0.48 * x - 0.18 * z);
+  if (x < -49) return hills + (woods(x,z,hills)-hills)*Math.min(1,(-49-x)/6);
   const blend = Math.min(1, Math.max(0, (cottageDistance(x, z) - 1) / 3));
   if (blend < 1) return 1.5 + (hills - 1.5) * blend;
   return d < 1 ? (d - 1) * 1.6 : Math.min(1, (d - 1) * 0.9) * hills;
@@ -21,7 +23,7 @@ export function height(x: number, z: number) {
 export function blocked(x: number, z: number, objects: Obstacle[]) {
   if (roomBlocked(x, z)) return true;
   return (
-    Math.hypot(x, z) > radius || shore(x, z) < 1.09 || objects.some((o) => Math.hypot(x - o.x, z - o.z) < o.r)
+    (objects[0]?.west ? !onMap(x,z) : Math.hypot(x,z)>radius) || shore(x, z) < 1.09 || objects.some((o) => Math.abs(x-o.x)<o.r && Math.hypot(x - o.x, z - o.z) < o.r)
   );
 }
 export function stride(x: number, z: number, yaw: number, elapsed: number) {
@@ -115,19 +117,23 @@ export function decision(row: { role: string; content: string; deleted_at?: stri
 
 // A half-unit grid with four-way movement. Build the static map once per visit.
 export function planner(objects: Obstacle[]) {
-  const side = radius * 4 + 1,
-    size = side * side;
+  const left = objects[0]?.west ? 115 : radius,
+    side = (left+radius)*2+1,
+    size = side * (radius*4+1);
   const point = (i: number) => ({
-    x: (i % side) * 0.5 - radius,
+    x: (i % side) * 0.5 - left,
     z: Math.floor(i / side) * 0.5 - radius,
   });
-  const index = (p: Point) => Math.round((p.z + radius) * 2) * side + Math.round((p.x + radius) * 2);
+  const index = (p: Point) => Math.round((p.z + radius) * 2) * side + Math.round((p.x + left) * 2);
   const open = new Uint8Array(size);
+  // Leave clearance for the chord between adjacent half-metre grid points.
+  const clearance = objects[0]?.west ? objects.map(o=> o.downstairs ? o : {...o,r:Math.hypot(o.r,.25)+.01}) : objects;
   for (let i = 0; i < size; i++) {
     const p = point(i);
-    open[i] = Number(!blocked(p.x, p.z, objects));
+    open[i] = Number(!blocked(p.x, p.z, clearance));
   }
   const groundRoute = (from: Point, to: Point) => {
+    if (from.x < -left || from.x > radius || Math.abs(from.z)>radius) return [];
     const start = index(from),
       prev = new Int32Array(size).fill(-1),
       queue = [start];

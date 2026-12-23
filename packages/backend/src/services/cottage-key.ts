@@ -26,7 +26,8 @@ function valid(s: Save) {
       (p) =>
         p &&
         [p.x, p.y, p.z].every(Number.isFinite) &&
-        Math.hypot(p.x, p.z) <= 42 &&
+        (Math.hypot(p.x, p.z) <= 42 ||
+          (p.x >= -114 && p.x < -30 && Math.abs(p.z) <= 28)) &&
         p.y >= -2 &&
         p.y <= 5,
     ) &&

@@ -1,3 +1,4 @@
+import { onMap } from '../packages/phone/src/lib/west';
 import { controls } from '../packages/phone/src/lib/workshopWalk';
 import { roomName, upper } from '../packages/phone/src/lib/cottage';
 const s = (window.workshop = controls());
@@ -30,7 +31,7 @@ window.play = (commands) => {
     if (cmd === 'pond' || /^go:-?[0-9.]+,-?[0-9.]+$/.test(cmd)) {
       const [x, z] =
         cmd === 'pond' ? [4, 1] : cmd.slice(3).split(',').map(Number);
-      if (!(Math.hypot(x, z) <= 42)) throw Error('Invalid goal');
+      if (!onMap(x, z)) throw Error('Invalid goal');
       w.goal = 'go';
       w.point = { x, z };
       w.revision++;
@@ -56,7 +57,12 @@ window.play = (commands) => {
     } else throw Error('Unknown action: ' + cmd);
     s.active = 0;
     const p = save().people[1];
-    trace.push([cmd, roomName(p.x, p.z, upper(p)) || 'Meadow', p]);
+    trace.push([
+      cmd,
+      roomName(p.x, p.z, upper(p)) ||
+        (p.x < -92 ? 'Glass Coast' : p.x < -42 ? 'Heartwood' : 'Meadow'),
+      p,
+    ]);
   }
   const end = save();
   const result = {
