@@ -1,5 +1,6 @@
 import {
   bloomFurniture,
+  kitchenFurniture,
   denFurniture,
   elevation,
   floorY,
@@ -32,6 +33,7 @@ export function controls() {
   // Coordinates in the phone world; Godot offsets these by (+3,+21).
   const table = { x: -6.61, z: -21.07, r: 0.68, downstairs: true };
   const atHome = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Den';
+  const inKitchen = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Kitchen';
   const inBloom = (p: typeof ash) => roomName(p.x, p.z, upper(p)) === 'Sunroom';
   const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
@@ -44,7 +46,11 @@ export function controls() {
     routes.forEach(route => route.length = 0);
   }
   const wickerSpot = { x: -9.82, z: -19.94 };
-  const atChair = (p: typeof ash) => p.x === wickerSpot.x && p.z === wickerSpot.z;
+  // Stand just in front of the chair when released; Godot offsets the seated pose.
+  const dining = { west: -1.22, east: .88 };
+  const diningZ = -19.1;
+  const atDining = (p: typeof ash) => p.z === diningZ && (p.x === dining.west || p.x === dining.east);
+  const atChair = (p: typeof ash) => atDining(p) || (p.x === wickerSpot.x && p.z === wickerSpot.z);
   const chair = () => seats & ((atChair(jaclyn) ? 1 : 0) | (atChair(ash) ? 2 : 0));
   let trees: Obstacle[] = [table],
     heading = -Math.PI / 2,
@@ -339,12 +345,31 @@ export function controls() {
     bookshelf() {
       if (!world.seeking && atHome(people[this.active])) this.openShelf();
     },
-    bothSeated: () => seats === 3 && !chair(),
+    bothSeated: () => seats === 3 && (!chair() || people.every(atDining)),
+    dine(side: keyof typeof dining) {
+      const i = this.active, bit = 1 << i, p = people[i], other = people[1-i];
+      if (!inKitchen(p) || sit[i] || routes[i].length ||
+          world.holding || world.seeking || world.approach || remaining > 0) return false;
+      if ((chair() & ~bit) && other.x === dining[side] && atDining(other)) return false;
+      if ((chair() & bit) && p.x === dining[side]) {
+        seats &= ~bit;
+        return true;
+      }
+      if (i) {
+        this.stop();
+        heading = side === 'west' ? Math.PI/2 : -Math.PI/2;
+      }
+      placeAt(p, dining[side], diningZ);
+      seats |= bit;
+      this.yaw = Math.PI;
+      this.pitch = .19;
+      return true;
+    },
     wicker() {
       if (sit[this.active] || routes[this.active].length) return false;
       const bit = 1 << this.active;
       if (!inBloom(people[this.active]) || world.holding || world.seeking ||
-          world.approach || remaining > 0 || (chair() & ~bit)) return false;
+          world.approach || remaining > 0 || ((chair() & ~bit) && !atDining(people[1-this.active]))) return false;
       if (chair() & bit) {
         seats &= ~bit;
         return true;
@@ -375,6 +400,24 @@ export function controls() {
       return true;
     },
     couch(both: boolean) {
+      if (both && inKitchen(people[this.active])) {
+        if (!people.every(inKitchen) || world.holding || world.seeking || world.approach ||
+            remaining > 0 || sit.some(Boolean) || routes.some(r => r.length)) return false;
+        if (seats === 3) {
+          seats = 0;
+          return true;
+        }
+        this.stop();
+        const jaclynWest = seats & 1 ? jaclyn.x === dining.west :
+          seats & 2 ? ash.x === dining.east : jaclyn.x <= ash.x;
+        placeAt(jaclyn, jaclynWest ? dining.west : dining.east, diningZ);
+        placeAt(ash, jaclynWest ? dining.east : dining.west, diningZ);
+        heading = jaclynWest ? -Math.PI/2 : Math.PI/2;
+        seats = 3;
+        this.yaw = Math.PI;
+        this.pitch = .19;
+        return true;
+      }
       const bloom = inBloom(people[this.active]);
       const bits = both ? 3 : 1 << this.active;
       if (
@@ -442,7 +485,9 @@ export function controls() {
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
           // Relocate old bookmarks out of newly placed furniture.
-          if (Math.abs(y - floorY) < 0.24 && bloomFurniture(x + 3, z + 21)) {
+          if (Math.abs(y - floorY) < 0.24 && kitchenFurniture(x + 3, z + 21)) {
+            placeAt(person, i ? .41 : -.57, z < -21 ? -22.35 : -19.73);
+          } else if (Math.abs(y - floorY) < 0.24 && bloomFurniture(x + 3, z + 21)) {
             placeAt(person, -8.58, i ? -20.55 : -21.45);
           } else if (
             Math.abs(y - floorY) < 0.24 &&

@@ -770,7 +770,7 @@ function Walk({
           </button>
           {menu && (
             <div className="meadow-actions">
-              {godot && (bearing === 'Den' || bearing === 'Sunroom') && <>
+              {godot && (bearing === 'Den' || bearing === 'Sunroom' || bearing === 'Kitchen') && <>
                 {bearing === 'Den' && (
                 <button onClick={() => {
                   actions(false);

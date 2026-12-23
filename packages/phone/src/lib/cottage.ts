@@ -27,6 +27,14 @@ export function bloomFurniture(u: number, v: number) {
     Math.hypot(u + 5.62, v - 1.96) < 0.5
   );
 }
+export function kitchenFurniture(u: number, v: number) {
+  return u > 1.05 && u < 4.91 && Math.abs(v) < 3.95 && (
+    v < -2.77 || // farmhouse sink and counters
+    (u > 3.79 && v < -.85) || // range and basket
+    (Math.abs(u - 2.83) < .92 && Math.abs(v - 2.67) < .64) ||
+    (Math.abs(Math.abs(u - 2.83) - 1.05) < .5 && Math.abs(v - 2.67) < .54)
+  );
+}
 export function roomBlocked(x: number, z: number, high = false) {
   const u = x + 3,
     v = z + 21,
@@ -45,7 +53,7 @@ export function roomBlocked(x: number, z: number, high = false) {
   if (a < 5.4 && b < 4.4) {
     if (b > 3.55) return v < 0 || a > 0.71;
     if (a > 4.55) return b > 0.59;
-    if (denFurniture(u, v)) return true;
+    if (denFurniture(u, v) || kitchenFurniture(u, v)) return true;
     if (u < -1.53 && u > -4.28 && v < -2.79) return true;
     return a > 0.65 && a < 1.45 && Math.abs(b - 1.54) < 0.77;
   }

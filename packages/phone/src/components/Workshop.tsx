@@ -1,15 +1,20 @@
 import React, { useEffect, useRef } from 'react';
 import { apiFetch } from '../bytelight/api';
 import { controls } from '../lib/workshopWalk';
-// Private, version-pinned Home attachments. Verify both before executing code.
+import { joinWorkshopPack } from '../lib/workshopPack';
+// Private, version-pinned Home attachments. Verify all before executing code.
 const packages = [
   [
     'a79c5524-d849-4c00-8d10-ab6dfa6601ba',
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    'c89c0671-ee97-46f6-96e3-cc310e4aeace',
-    '25cfe72b23549d4fe38f0f425476f7033a1defeea754c6fddde0ddd5949f998a',
+    '90ac246a-5f0b-4464-a28c-66ec3b485ec5',
+    'bbdde58fa275bad556943601aee120e9de49fb3d9b76b264050923041291b210',
+  ],
+  [
+    'a1d9f50b-4c2e-447b-8bdf-5e83250346e8',
+    '6c58fd942e8825f9fa49a979064ab2bda2c8775a60cea0ee3999ac21f8ceb12d',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
@@ -56,12 +61,13 @@ export default function GodotView({
       abort = new AbortController();
     let stop = () => {};
     const run = async () => {
-      const [runtime, game] = await Promise.all(
+      const [runtime, ...parts] = await Promise.all(
         packages.map((pair) => download(pair, abort.signal)),
       );
       const { unzipSync } = await import('three/addons/libs/fflate.module.js');
       if (abort.signal.aborted) return;
-      const files = { ...unzipSync(runtime), ...unzipSync(game) };
+      const files = unzipSync(runtime);
+      files['game.pck'] = joinWorkshopPack(parts.map(part => unzipSync(part)['game.part']));
       const win = host.contentWindow as Window &
         typeof globalThis & {
           workshop: typeof stick;
