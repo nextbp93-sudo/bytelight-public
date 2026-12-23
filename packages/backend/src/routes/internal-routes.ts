@@ -120,7 +120,8 @@ import {
   assertFleetCompanion,
   BattleshipError,
 } from '../services/db/battleship.js';
-import { getBytelightConfig } from '../config.js';
+import { getBytelightConfig, PROJECT_ROOT } from '../config.js';
+import { keyRoute } from '../services/cottage-key.js';
 import type { Orchestrator } from '../services/orchestrator.js';
 import type { VoiceService } from '../services/voice.js';
 import type { TelegramService } from '../services/telegram/index.js';
@@ -218,6 +219,7 @@ const SPELL_FILTERS = new Set(['all', 'mine', 'community', 'unmade']);
 
 export function createInternalRoutes(): Router {
   const router = Router();
+  router.post('/internal/elsewhere/key', requireLocalhost, keyRoute(PROJECT_ROOT + '/data/elsewhere-key.json', false));
 
   const discordRoute = (
     verb: string,
