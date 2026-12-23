@@ -72,18 +72,18 @@ test('Home accepts a Meshy-sized ZIP and explains size limits', async () => {
       form.append('file', new Blob([new ArrayBuffer(size)], { type }), name);
       return fetch(base + '/files', { method: 'POST', body: form });
     }
-    const res = await upload(22_300_000, 'character.zip', 'application/zip');
+    const res = await upload(56_500_160, 'character.zip', 'application/zip');
     assert.equal(res.status, 200);
     const { fileId, size } = await res.json();
     try {
-      assert.equal(size, 22_300_000);
+      assert.equal(size, 56_500_160);
       const saved = await fetch(base + '/files/' + fileId);
       assert.equal(saved.headers.get('content-type'), 'application/zip');
       assert.equal((await saved.arrayBuffer()).byteLength, size);
     } finally {
       deleteFile(fileId);
     }
-    for (const [limit, name, type] of [[10, 'pic.png', 'image/png'], [32, 'big.zip', 'application/zip']] as const) {
+    for (const [limit, name, type] of [[10, 'pic.png', 'image/png'], [96, 'big.zip', 'application/zip']] as const) {
       const rejected = await upload(limit * 1024 * 1024 + 2, name, type);
       assert.equal(rejected.status, 413);
       assert.match((await rejected.json()).error, new RegExp(limit + ' MB'));
