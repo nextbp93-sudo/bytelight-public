@@ -9,12 +9,12 @@ const packages = [
     '4c1f4576453d2100433c44594ae5ec95946ef5f890b03cd6d856bc9be02e0d97',
   ],
   [
-    '98606ff9-9e33-40df-84e3-0b392d7d4293',
-    '4aa8fb5714353d1692c9d87b5214c901e41de559b909b03959408b57f801eb99',
+    '471360c4-8591-4dcf-b532-5d076a37fad4',
+    '9f498c357ec5aa778df1d24e51eb29e762b77756345ac43aed178db515f7eefd',
   ],
   [
-    'b21b8fd8-b18c-4551-afd1-c2bbdc8bc2e6',
-    'd5d004cc26bf8d7306e561560001eacb9a8640b12ac5861c60bf54012f50fa73',
+    '00a6e1c4-acd8-49cb-ac53-d80b59efce7a',
+    '5908dee404ebe0246bd5987ed08486c96bd70c7c9b77ef383016175835030e80',
   ],
 ];
 async function download([id, digest]: string[], signal: AbortSignal) {
