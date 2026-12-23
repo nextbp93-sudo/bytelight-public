@@ -1,6 +1,6 @@
 // Each private attachment has a 10 MiB ceiling. Parts arrive in pinned order.
 export function joinWorkshopPack(parts: Uint8Array[]) {
-  if (parts.length !== 3 || parts.some(part => !part?.length))
+  if (parts.length !== 4 || parts.some(part => !part?.length))
     throw new Error('Incomplete cottage download');
   const pack = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let offset = 0;
