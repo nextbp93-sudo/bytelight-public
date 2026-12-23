@@ -10,7 +10,8 @@ import { meadowLink } from '../services/elsewhere.js';
 import { getThread, listSessionHistory } from '../services/db.js';
 
 // Config
-import { getBytelightConfig } from '../config.js';
+import { getBytelightConfig, PROJECT_ROOT } from '../config.js';
+import { keyRoute } from '../services/cottage-key.js';
 
 // Route modules
 import { createPublicRoutes } from './public-routes.js';
@@ -275,6 +276,7 @@ router.use('/games/battleship', battleshipRouter);
 // The Drawer is arranged by companions through the localhost-only lane; the
 // authenticated phone receives the things they chose to share here.
 router.use(drawerRouter);
+router.post('/elsewhere/key', keyRoute(PROJECT_ROOT + '/data/elsewhere-key.json', true));
 router.post('/elsewhere', (req,res)=>{
   const {thread,token,op,reply}=req.body??{};
   if(typeof thread!=='string'||typeof token!=='string'|| !/^[a-z0-9-]{5,40}$/.test(token) ||
