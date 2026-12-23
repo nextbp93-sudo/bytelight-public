@@ -1,4 +1,5 @@
 import {
+  bedroomFurniture,
   bloomFurniture,
   kitchenFurniture,
   denFurniture,
@@ -38,9 +39,12 @@ export function controls() {
   const bloomX = (i: number) => i ? -9.08 : -9.82;
   let seats = 0;
   const routes: Point[][] = [[], []];
+  let sleepers = 0, lamps = 3;
+  const inBedroom = (p: typeof ash) => upper(p) && roomName(p.x,p.z,true) === 'Bedroom';
   const sit = [0, 0];
   const rest = 2.55;
   function resetSofa() {
+    sleepers = 0;
     seats = 0;
     sit.fill(0);
     routes.forEach(route => route.length = 0);
@@ -189,7 +193,7 @@ export function controls() {
       people.forEach((p, i) => placeAt(p, -3.39 + i * 1.04, -14.4));
     },
     gesture: (kind) => {
-      if (sit.some(Boolean) || routes.some(r => r.length)) return false;
+      if (sleepers || sit.some(Boolean) || routes.some(r => r.length)) return false;
       if (
         world.seeking ||
         !canTag(jaclyn, ash, trees) ||
@@ -448,9 +452,24 @@ export function controls() {
       planned.forEach((route,i) => { if (route.length) routes[i]=route; });
       return true;
     },
+    lamp(side: number) {
+      if (inBedroom(people[this.active]) && (side === 0 || side === 1)) lamps ^= 1 << side;
+    },
+    bed(pair: boolean) {
+      const bits = pair ? 3 : 1 << this.active;
+      if (world.seeking || world.holding || world.approach || remaining ||
+          !people.every((p,i) => !(bits & (1 << i)) || inBedroom(p))) return false;
+      if ((sleepers & bits) === bits) sleepers &= ~bits;
+      else {
+        if (bits & 2) this.stop();
+        sleepers |= bits;
+      }
+      return true;
+    },
     save() {
       return JSON.stringify({
         people,
+        sleepers, lamps,
         seats,
         parked: table.z > -20,
         mask,
@@ -485,7 +504,9 @@ export function controls() {
         people.forEach((person, i) => {
           const { x, y, z } = s.people[i];
           // Relocate old bookmarks out of newly placed furniture.
-          if (Math.abs(y - floorY) < 0.24 && kitchenFurniture(x + 3, z + 21)) {
+          if (upper({x,y,z}) && bedroomFurniture(x+3,z+21)) {
+            placeAt(person, -5.39, i ? -18.15 : -19.075, true);
+          } else if (Math.abs(y - floorY) < 0.24 && kitchenFurniture(x + 3, z + 21)) {
             placeAt(person, i ? -.04 : -.85, z < -21 ? -22.35 : -19.73);
           } else if (Math.abs(y - floorY) < 0.24 && bloomFurniture(x + 3, z + 21)) {
             placeAt(person, -8.58, i ? -20.55 : -21.45);
@@ -510,6 +531,9 @@ export function controls() {
         people.forEach((_,i) => { if (seats & ~chair() & (1<<i)) sit[i]=rest; });
         if (Number.isInteger(s.mask) && s.mask >= 0 && s.mask <= 63)
           mask = s.mask;
+        lamps = [0,1,2,3].includes(s.lamps) ? s.lamps : 3;
+        if ([1,2,3].includes(s.sleepers))
+          people.forEach((p,i) => { if (inBedroom(p)) sleepers |= s.sleepers & (1<<i); });
         this.active = s.active;
         this.yaw = s.yaw;
         this.pitch = s.pitch;
@@ -563,10 +587,12 @@ export function controls() {
       if (dx || dz || world.seeking || this.active) remaining = 0;
       if (world.seeking) resetSofa();
       if (dx || dz) {
+        sleepers &= ~(1 << this.active);
         seats &= ~(1 << this.active);
         routes[this.active].length=0;
       }
       if (!this.active && world.goal !== 'stay') {
+        sleepers &= ~2;
         seats &= ~2;
         routes[1].length=0;
       }
@@ -671,7 +697,7 @@ export function controls() {
       if (distance > 1.6 && !world.holding) leaveSpace = false;
       const still = this.idleAllowed && !this.active && !this.h && !this.v &&
         !world.holding && !world.seeking && !world.approach && !remaining &&
-        !seats && !sit.some(Boolean) && !routes.some(r => r.length) &&
+        !sleepers && !seats && !sit.some(Boolean) && !routes.some(r => r.length) &&
         (world.goal === 'stay' || (world.goal === 'meet' && distance < 1.25));
       if (!still || leaveSpace || distance < .6 || distance > 1.3 ||
           Math.abs(jaclyn.y - ash.y) > .12) quiet = 0;
@@ -681,6 +707,7 @@ export function controls() {
       }
       return {
         mask,
+        sleepers, lamps,
         seats,
         parked: table.z > -20,
         chair: chair(),

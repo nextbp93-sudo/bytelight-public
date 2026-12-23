@@ -35,12 +35,17 @@ export function kitchenFurniture(u: number, v: number) {
     (Math.abs(Math.abs(v - 2.29) - 1.05) < .5 && Math.abs(u - 3.92) < .54)
   );
 }
+export function bedroomFurniture(u: number, v: number) {
+  return u > -4.95 && u < -2.52 && v > .08 && v < 3.9 &&
+    (Math.abs(v - 2) < 1.04 || (u < -4.13 && Math.abs(v - 2) < 1.56));
+}
 export function roomBlocked(x: number, z: number, high = false) {
   const u = x + 3,
     v = z + 21,
     a = Math.abs(u),
     b = Math.abs(v);
   if (high) {
+    if (bedroomFurniture(u, v)) return true;
     if (a > 4.49 || b > 3.56) return true;
     if (a <= 0.46 && v <= 1.65) return false;
     if (a < 1.14 && v > -2.85 && v < 2.27) return true;

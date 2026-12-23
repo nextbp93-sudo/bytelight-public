@@ -18,7 +18,8 @@ import { walk } from './meadow';
 test('walk the route to either floor and back, including the wings', () => {
   const plan = planner([]);
   for (const [u, v, high] of [
-    [-3, 2, 1],
+    [-3.62, .69, 1], // headboard replaces the old centre target
+    [-3.62, 3.31, 1],
     [3, 2, 1],
     [3, -2, 1],
     [-7.51, 0, 0], // beyond the Bloom Room tea table
@@ -45,6 +46,17 @@ test('walk the route to either floor and back, including the wings', () => {
         assert(Math.hypot(q.x - p.x, q.z - p.z) < 0.01, JSON.stringify({ p, q, dest }));
       }
       assert(Math.hypot(dest.x - p.x, dest.z - p.z, dest.y - p.y) < 0.45, JSON.stringify({ p, dest }));
+    }
+  }
+});
+
+test('bed solid upstairs with a turn from landing to both bedside aisles and back', () => {
+  assert(roomBlocked(-6.8,-19,true));
+  for(const lane of [.76,3.24]) {
+    const p={x:-4.29,z:-19.075,y:4.92};
+    for(const [u,v] of [[-2.39,1.925],[-2.39,lane],[-4,lane],[-2.39,lane],[-2.39,1.925],[-1.29,1.925]]){
+      for(let i=0;i<65;i++) walk(p,Math.max(-.04,Math.min(.04,u-3-p.x)),Math.max(-.04,Math.min(.04,v-21-p.z)),[]);
+      assert(Math.hypot(p.x+3-u,p.z+21-v)<.01);
     }
   }
 });

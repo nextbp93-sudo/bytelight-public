@@ -453,3 +453,28 @@ test('Elsewhere follows local time, previews light without changing the saved wa
   fresh.restore(saved);
   assert.equal(fresh.skyHour(new Date(2026,11,23,0,15)),.25);
 });
+
+test('bed and lamps work independently; bedtime saves, walking wakes only the mover', () => {
+  const s=controls();
+  assert(!s.bed(true));
+  s.restore(JSON.stringify({...JSON.parse(s.save()),people:[
+    {x:-6.8,y:4.92,z:-19},{x:-6.45,y:4.92,z:-19}
+  ]}));
+  const state=JSON.parse(s.save());
+  for(const p of state.people) assert(!roomBlocked(p.x,p.z,true));
+  assert(s.bed(false));
+  assert.equal(s.step(.02).sleepers,1);
+  s.lamp(0);
+  assert.equal(s.step(.02).lamps,2);
+  s.lamp(1);
+  assert(s.bed(true));
+  const b=controls();
+  b.restore(s.save());
+  assert.equal(b.step(.02).sleepers,3);
+  assert.equal(b.step(.02).lamps,0);
+  assert(!b.world.gesture?.('hand'));
+  b.h=1;
+  assert.equal(b.step(.02).sleepers,2);
+  b.world.doorstep?.();
+  assert.equal(b.step(.02).sleepers,0);
+});

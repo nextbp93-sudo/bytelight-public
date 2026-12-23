@@ -772,6 +772,16 @@ function Walk({
           </button>
           {menu && (
             <div className="meadow-actions">
+              {godot && bearing === 'Bedroom' && !holding && <>
+                <button onClick={() => {
+                  actions(false);
+                  if (!stick.bed(false)) say('Finish your current gesture first.');
+                }}>Lie down / get up</button>
+                <button onClick={() => {
+                  actions(false);
+                  if (!stick.bed(true)) say('Bring us both into the bedroom first.');
+                }}>Bedtime together</button>
+              </>}
               {godot && (bearing === 'Den' || bearing === 'Sunroom' || bearing === 'Kitchen') && <>
                 {bearing === 'Den' && (
                 <button onClick={() => {
