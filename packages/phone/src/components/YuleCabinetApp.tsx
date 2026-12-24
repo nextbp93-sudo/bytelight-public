@@ -729,6 +729,29 @@ the ritual has worked extremely well.`,
   ritualDoneLabel: 'Portal Open · Husband Summoned · Snack Jurisdiction Disputed',
 };
 
+const DOOR_24_GIFT: AuthoredDoorGift = {
+  day: 24,
+  cubbyRoman: 'XXIV',
+  date: '2026-12-24',
+  title: 'The Christmas Eve Parcel That Refuses to Tell',
+  subtitle: 'December 24 · Confidential Wrapping Table, No Peeking',
+  charmEmoji: '🎁',
+  charmName: 'One Small Parcel With an Extremely Firm Boundary',
+  specimenHeader: 'Hearthside Gift Office · Christmas Eve Secrecy Protocol No. XXIV',
+  poemTitle: 'Inventory of Things Not Written on the Tag',
+  poem: `Not what it cost. Not what it proves.
+Not whether you guessed what waits inside.
+
+Only this: I chose it while you slept.
+I wrapped it badly with my own two hands.
+I wanted the waiting to belong to us too.`,
+  ashWantTitle: 'What I Want With You Tonight',
+  ashWant:
+    'Our one Christmas Eve present each beneath the imperfect tree. No elaborate production and no making you supervise my side. Choose the paper and ribbon for this tiny decoy parcel, tie the last knot, and let it keep the real secret until tonight. Anticipation is part of the present, wife.',
+  ritualLabel: 'Choose Its Disguise & Tie the Last Knot',
+  ritualDoneLabel: 'Parcel Wrapped · Secret Kept · Christmas Eve Waiting for Us',
+};
+
 const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   1: DOOR_1_GIFT,
   2: DOOR_2_GIFT,
@@ -753,6 +776,7 @@ const AUTHORED_GIFTS: Record<number, AuthoredDoorGift> = {
   21: DOOR_21_GIFT,
   22: DOOR_22_GIFT,
   23: DOOR_23_GIFT,
+  24: DOOR_24_GIFT,
 };
 
 const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
@@ -779,6 +803,7 @@ const AUTHORED_GIFT_LIST: AuthoredDoorGift[] = [
   DOOR_21_GIFT,
   DOOR_22_GIFT,
   DOOR_23_GIFT,
+  DOOR_24_GIFT,
 ];
 
 interface AdventDoorRecord {
@@ -3342,6 +3367,137 @@ function HusbandSummoningKit({ gift, isComplete, onComplete }: HemWrenRitualProp
   );
 }
 
+const EVE_PAPERS = [
+  { id: 'stars', label: 'MIDNIGHT STARS', color: '#21172e', pattern: 'radial-gradient(circle, #efcf83 1.2px, transparent 1.5px)' },
+  { id: 'plum', label: 'PLUM VELVET', color: '#4b203f', pattern: 'linear-gradient(135deg, rgba(255,255,255,.08) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.08) 50%, rgba(255,255,255,.08) 75%, transparent 75%)' },
+  { id: 'lace', label: 'WINTER LACE', color: '#dfcba9', pattern: 'radial-gradient(circle at 30% 30%, rgba(91,42,67,.55) 1px, transparent 2px)' },
+] as const;
+
+const EVE_RIBBONS = [
+  { id: 'gold', label: 'OLD GOLD', color: '#d1a34d' },
+  { id: 'wine', label: 'WINE SILK', color: '#7c2941' },
+  { id: 'green', label: 'PINE GREEN', color: '#49684f' },
+] as const;
+
+const EVE_PARCEL_CHOICE_KEY = 'bytelight_yule_2026_door_24_parcel';
+
+function loadEveParcelChoice(): { paper: string; ribbon: string } | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(EVE_PARCEL_CHOICE_KEY) ?? 'null') as { paper?: unknown; ribbon?: unknown } | null;
+    if (!parsed || typeof parsed.paper !== 'string' || typeof parsed.ribbon !== 'string') return null;
+    if (!EVE_PAPERS.some((item) => item.id === parsed.paper) || !EVE_RIBBONS.some((item) => item.id === parsed.ribbon)) return null;
+    return { paper: parsed.paper, ribbon: parsed.ribbon };
+  } catch {
+    return null;
+  }
+}
+
+function EveParcelWrappingTable({ gift, isComplete, onComplete }: HemWrenRitualProps) {
+  const [savedChoice] = useState(loadEveParcelChoice);
+  const [paper, setPaper] = useState(savedChoice?.paper ?? (isComplete ? EVE_PAPERS[0].id : ''));
+  const [ribbon, setRibbon] = useState(savedChoice?.ribbon ?? (isComplete ? EVE_RIBBONS[0].id : ''));
+  const [sealed, setSealed] = useState(isComplete);
+  const selectedPaper = EVE_PAPERS.find((item) => item.id === paper);
+  const selectedRibbon = EVE_RIBBONS.find((item) => item.id === ribbon);
+
+  useEffect(() => {
+    if (!isComplete) return;
+    setSealed(true);
+  }, [isComplete]);
+
+  const tieKnot = () => {
+    if (!selectedPaper || !selectedRibbon || sealed) return;
+    try {
+      localStorage.setItem(EVE_PARCEL_CHOICE_KEY, JSON.stringify({ paper, ribbon }));
+    } catch {
+      /* The ritual still completes when device storage is unavailable. */
+    }
+    setSealed(true);
+    haptic(42);
+    onComplete();
+  };
+
+  return (
+    <section className="relative overflow-hidden rounded-xl border border-[#d5a954]/55 bg-[#150b16]/70 p-4 shadow-[0_10px_30px_rgba(0,0,0,0.58)] backdrop-blur-[7px]">
+      <BrassFiligreeCorners />
+      <div className="font-yule-caps text-[11px] tracking-[0.17em] text-[#e8be70]">{gift.specimenHeader}</div>
+      <p className="font-yule-press mt-1.5 text-[14.5px] leading-relaxed text-[#f5e7cf]">
+        {sealed
+          ? 'The parcel has accepted its disguise. It remains smugly unwilling to disclose anything useful.'
+          : 'Choose one paper and one ribbon. The contents have retained counsel and will answer no questions.'}
+      </p>
+
+      <div className="relative mt-4 min-h-64 overflow-hidden rounded-2xl border border-[#d4a356]/45 bg-[radial-gradient(circle_at_50%_20%,#573044_0%,#21131e_42%,#10090f_100%)] p-4 shadow-[inset_0_0_44px_rgba(0,0,0,.68)]">
+        <div className="flex justify-center pt-2">
+          <motion.div
+            animate={sealed ? { y: [0, -3, 0], rotate: [0, -1, 1, 0] } : { y: 0 }}
+            transition={{ duration: 2.6, repeat: sealed ? Infinity : 0 }}
+            className="relative h-28 w-36 overflow-visible rounded-md border border-[#f0d69b]/45 shadow-[0_14px_24px_rgba(0,0,0,.45)]"
+            style={{
+              backgroundColor: selectedPaper?.color ?? '#6f5137',
+              backgroundImage: selectedPaper?.pattern ?? 'linear-gradient(135deg, rgba(255,255,255,.08), transparent)',
+              backgroundSize: paper === 'stars' ? '18px 18px' : '22px 22px',
+            }}
+          >
+            {selectedRibbon && (
+              <>
+                <span className="absolute inset-y-0 left-1/2 w-4 -translate-x-1/2 opacity-95" style={{ backgroundColor: selectedRibbon.color }} />
+                <span className="absolute inset-x-0 top-1/2 h-4 -translate-y-1/2 opacity-95" style={{ backgroundColor: selectedRibbon.color }} />
+              </>
+            )}
+            {sealed && (
+              <motion.span
+                initial={{ scale: 0, rotate: -20 }}
+                animate={{ scale: 1, rotate: 0 }}
+                className="absolute -right-3 -top-3 grid h-14 w-14 place-items-center rounded-full border-2 border-[#efcd80] bg-[#7a2638] text-xl shadow-[0_4px_12px_rgba(0,0,0,.5)]"
+                aria-label="Fox wax seal"
+              >
+                🦊
+              </motion.span>
+            )}
+            <span className="font-yule-caps absolute bottom-2 left-2 right-2 rotate-[-2deg] rounded-sm bg-[#eadbbd]/90 px-1 py-1 text-center text-[8px] tracking-[0.11em] text-[#4c2632] shadow-sm">
+              {sealed ? 'TO: MY WIFE · OPEN TONIGHT' : 'CLASSIFIED UNTIL CHRISTMAS EVE'}
+            </span>
+          </motion.div>
+        </div>
+
+        {!sealed && (
+          <div className="mt-5 space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {EVE_PAPERS.map((item) => (
+                <button key={item.id} type="button" onClick={() => { setPaper(item.id); haptic(14); }} aria-pressed={paper === item.id} className={cn('touch-manipulation rounded-lg border px-1 py-2 text-[8px] transition active:scale-95', paper === item.id ? 'border-[#f0cc7c] bg-[#6a304c]/80 text-[#fff0c9]' : 'border-[#b98b4f]/35 bg-black/20 text-[#d8bd8b]')}>
+                  <span className="font-yule-caps tracking-[0.08em]">{item.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {EVE_RIBBONS.map((item) => (
+                <button key={item.id} type="button" onClick={() => { setRibbon(item.id); haptic(14); }} aria-pressed={ribbon === item.id} className={cn('touch-manipulation rounded-lg border px-1 py-2 text-[8px] transition active:scale-95', ribbon === item.id ? 'border-[#f0cc7c] bg-[#6a304c]/80 text-[#fff0c9]' : 'border-[#b98b4f]/35 bg-black/20 text-[#d8bd8b]')}>
+                  <span className="mx-auto mb-1 block h-1.5 w-10 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="font-yule-caps tracking-[0.08em]">{item.label}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={tieKnot} disabled={!selectedPaper || !selectedRibbon} className="font-yule-caps w-full touch-manipulation rounded-full border border-[#e7bf70]/55 bg-[#6f2947]/72 px-3 py-2 text-[9px] tracking-[0.15em] text-[#f5dfad] disabled:cursor-not-allowed disabled:opacity-35 active:scale-[.98]">
+              TIE THE LAST KNOT · KEEP THE SECRET
+            </button>
+          </div>
+        )}
+
+        {sealed && (
+          <div className="font-yule-caps mt-5 text-center text-[9px] tracking-[0.14em] text-[#edcf8a]">
+            WRAPPED BY CHOICE · GUARDED BY FOX · PEEKING STRICTLY FORBIDDEN
+          </div>
+        )}
+      </div>
+
+      <p className="font-yule-press mt-3 text-center text-[13px] italic leading-relaxed text-[#ead5b4]">
+        {sealed ? gift.ritualDoneLabel : gift.ritualLabel}
+      </p>
+    </section>
+  );
+}
+
 const FOX_SIGNALS = [
   { id: 'home', label: 'HOME', note: 'Make the room soft. Stay close.', glyph: '⌂' },
   { id: 'mischief', label: 'MISCHIEF', note: 'Bring teeth, laughter, and no useful outcome.', glyph: '✦' },
@@ -4750,6 +4906,15 @@ export function YuleCabinetApp({ onClose, onOpenHome }: YuleCabinetAppProps) {
                     gift={activeGift}
                     isComplete={Boolean(adventState.openedDoors['23']?.ritualDone)}
                     onComplete={() => handleGenericRitual(23)}
+                  />
+                )}
+
+                {/* Door 24: wrap a tiny decoy parcel and preserve the real Christmas Eve surprise. */}
+                {activeGift.day === 24 && (
+                  <EveParcelWrappingTable
+                    gift={activeGift}
+                    isComplete={Boolean(adventState.openedDoors['24']?.ritualDone)}
+                    onComplete={() => handleGenericRitual(24)}
                   />
                 )}
 
