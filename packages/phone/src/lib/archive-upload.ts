@@ -4,6 +4,7 @@ export function uploadArchive(
   file: File, name: string, csrf: string | null, report: (phase: string) => void,
   signal: AbortSignal, xhr = new XMLHttpRequest(), idleMs = 90000,
 ): Promise<string> {
+  if (file.size > 1024 * 1024) return uploadParts(file, csrf, report, signal);
   return new Promise((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout>;
     let done = false;
@@ -49,4 +50,58 @@ export function uploadArchive(
     progress('Starting');
     try { xhr.send(form); } catch { finish('Could not read this ZIP. Try a local copy.'); }
   });
+}
+
+class StopUpload extends Error {}
+
+// Only hold one slice in JS memory. A new selection always gets a new key;
+// a retry inside this transfer uses the same key, offset and bytes.
+export async function uploadParts(
+  file: File, csrf: string | null, report: (phase: string) => void,
+  signal: AbortSignal, send: (url:string, init:RequestInit) => Promise<Response> = window.fetch.bind(window),
+): Promise<string> {
+  const key = crypto.randomUUID();
+  const unit = 1024 * 1024;
+  const headers = new Headers({'Content-Type':'application/octet-stream'});
+  if (csrf) headers.set('x-csrf-token',csrf);
+  for (let offset = 0; offset < file.size; offset += unit) {
+    const end = Math.min(offset + unit, file.size);
+    const percent = Math.floor(offset * 100 / file.size) + '%';
+    let bytes: ArrayBuffer | undefined;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (signal.aborted) throw new Error('Upload cancelled.');
+      report(attempt ? percent + ' · Retry ' + attempt + '/3' : percent);
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      signal.addEventListener('abort', cancel, {once:true});
+      const timer = setTimeout(cancel, 30000);
+      try {
+        const interrupted = new Promise<never>((_, reject) =>
+          controller.signal.addEventListener('abort', () => reject(new Error('Interrupted')), {once:true}));
+        if (attempt) await Promise.race([new Promise(r => setTimeout(r, 500 * 2 ** attempt)), interrupted]);
+        bytes ??= await Promise.race([file.slice(offset,end).arrayBuffer(), interrupted]);
+        if (bytes.byteLength !== end - offset) throw new StopUpload('Incomplete read. Try a local copy.');
+        const res = await send('/api/files/zip-part/' + key + '/' + offset + '/' + file.size, {
+          method:'POST', credentials:'same-origin', headers, body:bytes, signal:controller.signal,
+        });
+        const data = await res.json().catch(() => null);
+        if (res.status >= 500 || res.status === 408) throw new Error('Temporary server error');
+        if (!res.ok) throw new StopUpload(data?.error || 'Upload stopped (' + res.status + ').');
+        if (data?.received !== end) throw new StopUpload('Home could not confirm this part.');
+        if (end === file.size) {
+          if (!data.fileId || typeof data.fileId !== 'string') throw new StopUpload('Missing ZIP confirmation.');
+          return data.fileId;
+        }
+        break;
+      } catch (err) {
+        if (signal.aborted) throw new Error('Upload cancelled.');
+        if (err instanceof StopUpload) throw err;
+        if (attempt === 3) throw new Error((bytes ? 'Transfer interrupted' : 'Could not read file') + ' at ' + percent + ' after 3 retries.');
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort',cancel);
+      }
+    }
+  }
+  throw new Error('Empty ZIP.');
 }

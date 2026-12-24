@@ -97,3 +97,28 @@ test('Home accepts a Meshy-sized ZIP and explains size limits', async () => {
     }
   });
 });
+
+test('ZIP parts survive lost replies without duplicating bytes or publishing partial files', async () => {
+  await withServer(async base => {
+    const unit = 1024 * 1024;
+    const id = crypto.randomUUID();
+    const send = (offset: number, data: Buffer, size = unit + 3) =>
+      fetch(base + '/files/zip-part/' + id + '/' + offset + '/' + size, {
+        method: 'POST', headers: {'Content-Type':'application/octet-stream'}, body: new Uint8Array(data),
+      });
+    const first = Buffer.alloc(unit, 7);
+    const last = Buffer.from('end');
+    assert.equal((await send(0, first, 200 * unit + 1)).status, 413);
+    assert.equal((await send(unit, last)).status, 409);
+    assert.equal((await send(0, last)).status, 400);
+    for (let i = 0; i < 2; i++) assert.deepEqual(await (await send(0, first)).json(), {received:unit});
+    assert.equal((await send(0, Buffer.alloc(unit))).status, 409);
+    const result = await (await send(unit, last)).json();
+    assert.ok(result.fileId);
+    try {
+      assert.deepEqual(await (await send(unit, last)).json(), result);
+      const saved = await fetch(base + '/files/' + result.fileId);
+      assert.deepEqual(Buffer.from(await saved.arrayBuffer()), Buffer.concat([first,last]));
+    } finally { deleteFile(result.fileId); }
+  });
+});
