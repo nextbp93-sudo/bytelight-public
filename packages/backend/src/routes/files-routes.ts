@@ -31,6 +31,10 @@ export function createFilesRoutes(): Router {
     raw({type:'application/octet-stream', limit:PART, inflate:false}), (req, res) => {
       try {
         const {key, offset, size} = req.params;
+        if (typeof key !== "string" || typeof offset !== "string" || typeof size !== "string") {
+          res.sendStatus(400);
+          return;
+        }
         const {status, ...reply} = acceptPart(key, Number(offset), Number(size), req.body);
         res.status(status).json(reply);
       } catch {
