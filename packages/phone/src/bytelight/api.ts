@@ -6,7 +6,7 @@
 import { getState, setState } from './store';
 import { authRetryDelay, classifyAuthCheck, type AuthCheckResponse } from './auth-check';
 
-function getCsrfToken(): string | null {
+export function getCsrfToken(): string | null {
   const match = document.cookie.match(/(?:^|;\s*)bytelight_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : null;
 }

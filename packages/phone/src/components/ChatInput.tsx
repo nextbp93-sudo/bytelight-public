@@ -1,4 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { getCsrfToken } from '../bytelight/api';
+import { uploadArchive } from '../lib/archive-upload';
 import { archiveLimit, modelArchive } from '../lib/model-archive';
 import { clipType, splitClips } from '../lib/chat-clips';
 import { PerchFox } from './PerchFox';
@@ -244,6 +246,8 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
   // because their text rides inline in the message body.
   const [attachment, setAttachment] = useState<{ type: 'gif', data: string, name?: string } | null>(null);
   const [images, setImages] = useState<ImageAttachment[]>([]);
+  const archiveRequest = useRef<AbortController | null>(null);
+  const [uploadPhase, setUploadPhase] = useState('');
   const [pendingFile, setPendingFile] = useState('');
   const [fileError, setFileError] = useState('');
   const [documents, setDocuments] = useState<DocumentAttachment[]>([]);
@@ -747,14 +751,15 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
     ) {
       if (file.size > archiveLimit) throw new Error('ZIP limit is 200 MB per file.');
       const safeName = file.name.toLowerCase().endsWith('.zip') ? file.name : `${file.name}.zip`;
-      const form = new FormData();
-      form.append('file', new File([file], safeName, { type: 'application/zip' }));
-      const res = await apiFetch('/api/files', { method: 'POST', body: form });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(payload?.error || `Zip upload failed (${res.status})`);
+      const controller = new AbortController();
+      archiveRequest.current = controller;
+      try {
+        const fileId = await uploadArchive(file, safeName, getCsrfToken(), setUploadPhase, controller.signal);
+        return `[Uploaded zip archive: ${safeName} (${(file.size / 1024).toFixed(1)} KB) — server fileId: ${fileId}, path: /opt/bytelight/data/files/${fileId}.zip]`;
+      } finally {
+        archiveRequest.current = null;
+        setUploadPhase('');
       }
-      return `[Uploaded zip archive: ${safeName} (${(file.size / 1024).toFixed(1)} KB) — server fileId: ${payload.fileId}, path: /opt/bytelight/data/files/${payload.fileId}.zip]`;
     }
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       const arrayBuffer = await file.arrayBuffer();
@@ -1403,7 +1408,12 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
           </button>
         </div>
 
-        {pendingFile && <div role="status" className={cn("px-2 text-sm truncate", colors.textMain)}>Attaching {pendingFile}…</div>}
+        {pendingFile && <div role="status" className={cn("flex items-center gap-2 px-2 text-sm", colors.textMain)}>
+          <span className="shrink-0">{uploadPhase || 'Attaching'}</span>
+          <span className="min-w-0 truncate">{pendingFile}</span>
+          {uploadPhase && <button type="button" className="ml-auto shrink-0 p-2 underline"
+            onClick={() => archiveRequest.current?.abort()}>Cancel</button>}
+        </div>}
         {fileError && (
           <div role="alert" className={cn("flex items-center gap-2 px-2 text-sm", colors.textMain)}>
             <span className="break-all">{fileError}</span>
