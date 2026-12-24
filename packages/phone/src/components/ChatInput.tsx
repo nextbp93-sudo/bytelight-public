@@ -745,7 +745,7 @@ export function ChatInput({ showFox = true, onSend, onError, giphyApiKey, disabl
       file.type === 'application/zip' ||
       file.type === 'application/x-zip-compressed'
     ) {
-      if (file.size > archiveLimit) throw new Error('ZIP limit is 96 MB per file.');
+      if (file.size > archiveLimit) throw new Error('ZIP limit is 200 MB per file.');
       const safeName = file.name.toLowerCase().endsWith('.zip') ? file.name : `${file.name}.zip`;
       const form = new FormData();
       form.append('file', new File([file], safeName, { type: 'application/zip' }));

@@ -1,6 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
-export const archiveLimit = 96 * 1024 * 1024;
-const tooLarge = 'ZIP limit is 96 MB. Try a smaller export.';
+export const archiveLimit = 200 * 1024 * 1024;
+const tooLarge = 'ZIP limit is 200 MB. Try a smaller export.';
 
 export async function modelArchive(file: File): Promise<File> {
   if (!/\.(glb|fbx)$/i.test(file.name)) return file;

@@ -20,11 +20,11 @@ test('ordinary documents and ZIPs pass through, bad model sizes fail early', asy
     assert.equal(await modelArchive(f), f);
   }
   await assert.rejects(modelArchive(new File([], 'empty.glb')), /empty/);
-  await assert.rejects(modelArchive({name:'big.fbx', size:100663297} as File), /96 MB/);
+  await assert.rejects(modelArchive({name:'big.fbx', size:209715201} as File), /200 MB/);
 });
 
-test('56.5 MB bathtub fits with ZIP overhead', async () => {
-  const file = new File([new Uint8Array(56500000)], 'clawfoot_bathtub_3d.glb');
+test('110 MB character fits with ZIP overhead', async () => {
+  const file = new File([new Uint8Array(110000000)], 'character.glb');
   const zip = await modelArchive(file);
-  assert.ok(zip.size > file.size && zip.size <= 96 * 1024 * 1024);
+  assert.ok(zip.size > file.size && zip.size <= 200 * 1024 * 1024);
 });
