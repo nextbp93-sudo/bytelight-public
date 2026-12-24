@@ -1,5 +1,6 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
-import { Router } from 'express';
+import { acceptPart, PART } from '../services/zip-parts.js';
+import { Router, raw } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { getDb } from '../services/db.js';
@@ -22,6 +23,20 @@ const uploadRateLimiter = rateLimit({
 
 export function createFilesRoutes(): Router {
   const router = Router();
+
+  const partLimit = rateLimit({
+    windowMs: 60_000, max: 900, validate: { trustProxy: false },
+  });
+  router.post('/files/zip-part/:key/:offset/:size', partLimit,
+    raw({type:'application/octet-stream', limit:PART, inflate:false}), (req, res) => {
+      try {
+        const {key, offset, size} = req.params;
+        const {status, ...reply} = acceptPart(key, Number(offset), Number(size), req.body);
+        res.status(status).json(reply);
+      } catch {
+        res.status(500).json({error:'Could not store the ZIP part.'});
+      }
+    });
 
   // File upload
   // Sacred chain: uploadRateLimiter → upload.single('file') → handler
