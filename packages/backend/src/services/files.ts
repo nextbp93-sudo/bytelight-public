@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { PROJECT_ROOT } from '../config.js';
 
 const FILES_DIR = join(PROJECT_ROOT, 'data', 'files');
-export const MAX_ZIP_SIZE = 96 * 1024 * 1024;
+export const MAX_ZIP_SIZE = 200 * 1024 * 1024;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 const ALLOWED_TYPES: Record<string, string> = {
