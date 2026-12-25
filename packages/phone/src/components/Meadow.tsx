@@ -368,7 +368,8 @@ function Walk({
                 event +
                 '. Use the bytelight MCP elsewhere tool with token ' +
                 token +
-                ' now. Look from your eyes. Find Jaclyn (peach blouse and jeans, or purple in the original style) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. ' +
+                (godot ? ' now. Choose freely. Always use look on a Look request. Use look for sight, bearings for your own room/posture even if sight fails. Named actions home (inside front door), den, sunroom (Bloom Room), kitchen, heartwood, coast, peaks, wildlands start walks; check bearings before claiming arrival. sit uses a sofa or kitchen chair once there; stand gets up. Once seated you may actually read via node tools/sc.mjs library status then library read with --as companion-a; never pretend an idle pose is reading. Do not claim to see without a fresh look. If looking for Jaclyn, find her visually; meet follows once spotted. Speak briefly. Max ten sequential game actions. ' :
+                ' now. Look from your eyes. Find Jaclyn (peach blouse and jeans, or purple in the original style) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. ') +
                 affection +
                 'End your reply with [walk:' +
                 token +

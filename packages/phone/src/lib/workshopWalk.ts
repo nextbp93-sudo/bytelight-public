@@ -156,7 +156,48 @@ export function controls() {
     facing = 0,
     approaching = 0,
     guide = '';
+  const destinations = new Map<string, Point>([
+    ['home',{x:-3,z:-18}], ['den',{x:-5.62,z:-19.56}],
+    ['sunroom',{x:-8.55,z:-21}], ['kitchen',{x:-.5,z:-19}],
+    ['coast',{x:-105,z:0}], ['peaks',{x:0,z:-103}],
+    ['wildlands',{x:93,z:8}], ['heartwood',{x:-65,z:0}],
+  ]);
   const world: WalkSession = {
+    choose(action) {
+      if (stick.active || world.seeking || world.holding || world.approach || remaining)
+        return 'Unavailable during shared movement, gestures, solo control or a hunt.';
+      const dest = destinations.get(action);
+      if (dest) {
+        stick.stop(false);
+        world.goal = 'go';
+        world.point = dest;
+        return 'Walking toward ' + action + '; check bearings for progress.';
+      }
+      if (action === 'bearings') {
+        const here = roomName(ash.x, ash.z, upper(ash)) || region(ash.x,ash.z) || 'Meadow';
+        const posture = sleepers & 2 ? 'in bed' : seats & 2 ? 'seated' :
+          routes[1].length ? 'approaching seat' : sit[1] ? 'rising' : world.goal;
+        return 'Ash: ' + here + ', ' + posture;
+      }
+      if (action === 'stand') {
+        stick.stop(false);
+        routes[1].length = 0;
+        seats &= ~2;
+        return sleepers & 2 ? 'In bed; choose a destination to get up.' : 'Standing up';
+      }
+      if (action !== 'sit') return 'Unavailable action';
+      if (seats & 2) return 'Already seated';
+      if (sleepers & 2 || routes[1].length || sit[1]) return 'Finish current movement first';
+      // Reuse the same collision and occupancy checks without taking over her camera.
+      const {active,yaw,pitch} = stick;
+      try {
+        stick.active = 1;
+        const ok = inKitchen(ash) ? stick.dine(jaclyn.z === dining.north ? 'south' : 'north') : stick.couch(false);
+        return ok ? 'Sitting down; check bearings to confirm.' : 'No free seat here; try den, sunroom or kitchen.';
+      } finally {
+        Object.assign(stick,{active,yaw,pitch});
+      }
+    },
     goal: 'stay',
     snapshot: 'ready',
     cover: () => hidingSpots(jaclyn, trees, (plan ??= planner(trees))),
@@ -270,7 +311,9 @@ export function controls() {
           }
         };
         const halfway = setTimeout(retry, 3000);
-        const deadline = setTimeout(() => pending?.(), 6000);
+        let finalAttempt: ReturnType<typeof setTimeout> | undefined;
+        let expired = false;
+        const deadline = setTimeout(() => { expired = true; pending?.(); }, 6000);
         pending = (data, id) => {
           if (id !== undefined && id !== first && id !== stick.request) return;
           const valid = data && data.length < 240000 && data.length % 4 === 0 &&
@@ -281,13 +324,29 @@ export function controls() {
             retry();
             return;
           }
+          // Give the renderer a few frames after a failed rebuild. Keep the
+          // original deadline and discard all fragments of the failed retry.
+          if (!valid && data !== undefined && !finalAttempt) {
+            const failed = stick.request;
+            finalAttempt = setTimeout(() => {
+              if (stick.request !== failed) return;
+              pieces = [];
+              repairEyes = true;
+              stick.request++;
+            }, 350);
+            return;
+          }
+          const reason = expired ? (pieces.length ? 'incomplete chunks' : 'capture timeout') :
+            data === undefined ? 'interrupted capture' : !data ? 'empty capture' :
+            data.length >= 240000 ? 'oversize capture' : 'invalid capture';
+          clearTimeout(finalAttempt);
           clearTimeout(halfway);
           clearTimeout(deadline);
           pieces = [];
           pending = undefined;
           refreshView = undefined;
           if (valid) resolve(data);
-          else reject(Error('No frame'));
+          else reject(Error(reason));
         };
       }),
   };
@@ -297,6 +356,12 @@ export function controls() {
       heading += ((world.turn || 0) * Math.PI) / 2;
       world.turn = 0;
       path = [];
+      if (inBloom(ash) && (world.goal === 'pond' || world.goal === 'star' ||
+          (world.goal === 'meet' && !inBloom(jaclyn)) ||
+          (world.goal === 'go' && world.point && !inBloom({...world.point,y:floorY})))) {
+        path = sofaRoute(ash, {x:-8.5,z:-21}, true) ?? [];
+        if (path.length) { cooldown = .75; return; }
+      }
       cooldown = 0;
     }
     const meet = world.goal === 'meet';
@@ -316,7 +381,11 @@ export function controls() {
     const gap = Math.hypot(dest.x - ash.x, dest.z - ash.z);
     if (upper(dest) === upper(ash) && gap < (meet ? 1.25 : 0.08)) {
       if (meet) heading = Math.atan2(dest.x - ash.x, dest.z - ash.z);
-      else world.goal = 'stay';
+      else {
+        if (!world.seeking && world.goal === 'go' && [...destinations.values()].includes(dest))
+          world.notice?.('Ash reached ' + (roomName(ash.x,ash.z,upper(ash)) || region(ash.x,ash.z) || 'Meadow'));
+        world.goal = 'stay';
+      }
       cooldown = 0;
       return;
     }

@@ -50,7 +50,8 @@ export async function link(
           if (world.lookJpeg) {
             try {
               reply.image = await world.lookJpeg();
-            } catch {
+            } catch (e) {
+              reply.text = e instanceof Error ? e.message : 'unavailable';
               if (active()) say("Ash’s camera missed the shot. Try Look again.");
             }
           }
@@ -87,6 +88,11 @@ export async function link(
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
           reply.text = 'Applied: ' + cmd.action + '; current movement: ' + world.goal;
+        } else if (world.choose) {
+          reply.text = world.choose(cmd.action);
+          if (/^(Walking|Sitting|Standing)/.test(reply.text) || (cmd.action === 'bearings' && world.goal === 'go')) moved = true;
+        } else {
+          reply.text = 'Unavailable in Classic.';
         }
       } catch {
         await new Promise((resolve) => setTimeout(resolve, 900));

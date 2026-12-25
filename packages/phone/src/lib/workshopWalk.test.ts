@@ -589,3 +589,71 @@ test('stair cadence stays under 3.5 treads/sec and small steering errors do not 
     assert.ok(Math.abs(end.x - start.x) < .06);
   }
 });
+
+test('Ash walks through the door, sits independently and goes exploring', () => {
+  const s=controls(), w=s.world;
+  s.setTrees('[{"west":true,"x":40,"z":0,"r":0.5}]');
+  const before=JSON.parse(s.save());
+  for(const action of ['den','sit','stand','sunroom','sit','coast','peaks','wildlands','heartwood','kitchen','sit','stand']){
+    assert.match(w.choose!(action),/^(Walking|Sitting|Standing)/);
+    for(let i=0;i<1800 && (i<200 || w.goal!=='stay');i++) s.step(.04);
+    const after=JSON.parse(s.save());
+    assert.equal(!!(after.seats&2),action==='sit',action);
+    assert.deepEqual(after.people[0],before.people[0]);
+    assert.equal(after.yaw,before.yaw);
+    if(!['sit','stand'].includes(action))
+      assert.ok(Math.hypot(after.people[1].x-w.point!.x,after.people[1].z-w.point!.z)<.2,action+JSON.stringify(after.people[1]));
+  }
+  for (const key of ['seeking','holding'] as const) {
+    w[key]=true;
+    assert.match(w.choose!('den'),/Unavailable/);
+    w[key]=false;
+  }
+});
+
+test('two empty captures allow a delayed fresh retry, never an obsolete frame',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const s=controls();
+  const frame=s.world.lookJpeg!();
+  const original=s.request;
+  s.receive(original,'');
+  s.receive(original+1,'');
+  t.mock.timers.tick(500);
+  assert.equal(s.request,original+2);
+  s.receive(original+1,'/9j/AAAA');
+  s.eyePart(s.request,0,1,'/9j/Ag==');
+  assert.equal(await frame,'/9j/Ag==');
+});
+
+test('Ash can join a seated Jaclyn in the Bloom Room without unseating her',()=>{
+  const s=controls();
+  const bookmark=JSON.parse(s.save());
+  bookmark.people[0]={x:-9.82,z:-21.82,y:1.92};
+  bookmark.people[1]={x:-8.6,z:-16,y:1.5};
+  bookmark.seats=1;
+  s.restore(JSON.stringify(bookmark));
+  assert.equal(s.step(.01).seats,1);
+  s.world.choose!('sunroom');
+  for(let i=0;i<350;i++) s.step(.04);
+  assert.match(s.world.choose!('bearings'),/Sunroom/);
+  assert.match(s.world.choose!('sit'),/^Sitting/);
+  for(let i=0;i<200;i++) s.step(.04);
+  assert.equal(s.step(.01).seats,3);
+  assert.deepEqual(JSON.parse(s.save()).people[0],bookmark.people[0]);
+});
+
+test('camera reports an empty rebuild separately from timeout or cancellation',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const s=controls();
+  const a=s.world.lookJpeg!();
+  s.receive(s.request,''); s.receive(s.request,'');
+  t.mock.timers.tick(400);
+  s.receive(s.request,'');
+  await assert.rejects(a,/empty capture/);
+  const b=s.world.lookJpeg!();
+  t.mock.timers.tick(6100);
+  await assert.rejects(b,/capture timeout/);
+  const c=s.world.lookJpeg!();
+  s.stop();
+  await assert.rejects(c,/interrupted capture/);
+});

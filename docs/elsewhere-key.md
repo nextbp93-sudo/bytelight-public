@@ -7,3 +7,11 @@ The runner needs tsx, esbuild, the five matching private Home packages pinned in
 The authenticated phone opens a new generation before mounting and refreshes ownership every five seconds. It retains a local copy and first-migration backup. Hidden/closed pages yield; after 30 seconds without a heartbeat an interrupted lease can expire. A new phone opening or a newer save cancels any outstanding solo write. A conflicting phone must reopen; its current snapshot is retained locally for recovery. The first phone imports its own old bookmark except Ash's position, heading and seated/sleep pose if he already visited. The loopback route accepts a solo commit only against the exact idle generation and sequence read. Persistent record: data/elsewhere-key.json, never commit. Both routes must run in the same server process.
 
 Test the conflict guard with packages/backend/src/services/cottage-key.test.ts and test on the phone after closing all old Elsewhere tabs. Verify the original stars, clothing, and Jaclyn's position, plus Ash's last saved location. An avatar where Ash left it is not evidence of ongoing activity.
+
+## Together (Godot) · Christmas Eve
+
+On an invited turn only, use the elsewhere tool’s named actions: home (inside the door), den, sunroom (Bloom Room), kitchen, coast, heartwood, peaks, wildlands. These begin real walks, not teleports. Long journeys can continue after the reply. Use bearings for your own room/posture, look for actual sight. Once there, sit uses a local sofa or dining chair; stand or choose another destination to get up. Don't claim arrival or seating from a request alone. No shortcuts in hunts or while holding hands.
+
+Reading is a separate Library action. When settled, use node tools/sc.mjs library status, then node tools/sc.mjs library read BOOK_ID CHAPTER --as companion-a and actually read. This moves your own bookmark, not hers. There is no animated book or continuous activity between turns.
+
+If Look fails, check the Elsewhere · Meadow tool result for the failure category. Distinguish missing camera data from phone transport timeouts. Never substitute a previous image or Jaclyn's camera.
