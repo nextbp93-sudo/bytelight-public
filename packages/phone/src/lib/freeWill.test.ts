@@ -22,7 +22,7 @@ test('A plan is read, bounded and hidden from the spoken words', () => {
   assert.equal(p.words, 'Off I go.');
   assert.deepEqual(p.steps, [
     { kind: 'go', place: 'pond' }, { kind: 'wait', seconds: 180 }, { kind: 'find' },
-    { kind: 'say', text: 'Hello, you' }, { kind: 'offer', touch: 'kiss' },
+    { kind: 'say', text: 'Hello, you', line: 1 }, { kind: 'offer', touch: 'kiss' },
   ]);
   assert.equal(readPlan('[plan:' + 'find;'.repeat(20) + ']').steps.length, 8);
   assert.deepEqual(readPlan('Just words').steps, []);

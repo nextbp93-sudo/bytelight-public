@@ -7,6 +7,7 @@ import { Errand, FreeWill, ownTurn, readPlan } from '../lib/freeWill';
 import { decision, nextSweep, type Touch, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
 
+import { AshVoice } from '../lib/ashVoice';
 import { loadBookmark, saveBookmark, type Round } from '../lib/meadowSave';
 import { controls } from '../lib/workshopWalk';
 import CottageDoor from './CottageDoor';
@@ -81,9 +82,15 @@ function Walk({
   const budget = useRef(walk);
   const [will] = useState(() => new FreeWill(Date.now(), window.localStorage));
   const [roams, roam] = useState(will.on);
+  const [voice] = useState(() => new AshVoice(window.localStorage));
+  const [aloud, sound] = useState(voice.on);
+  const planned = useRef<string>();
   const [errand] = useState(() => new Errand(
     () => session.current,
-    (text) => say('Ash · ' + text),
+    (text, line) => {
+      say('Ash · ' + text);
+      voice.speak(planned.current, line);
+    },
     (kind) => {
       ask(kind);
       actions(false);
@@ -216,6 +223,7 @@ function Walk({
     }
     const walking = budget.current.left > 0 && budget.current.until > Date.now();
     halt();
+    voice.hush();
     errand.suspend();
     if (mode.current === 'seek') stage('paused');
     if (mode.current === 'off' || mode.current === 'find') {
@@ -468,10 +476,12 @@ function Walk({
         try {
           const rows = await read(id);
           if (current.current !== token) return;
-          const choice = rows.map((row) => decision(row, token)).find(Boolean);
+          const row = rows.find((r) => decision(r, token));
+          const choice = row && decision(row, token);
           if (choice && allowed() && Date.now() <= end) {
             const plan = readPlan(choice.words);
             choice.words = plan.words;
+            if (!hiding && choice.words) voice.speak(row?.id);
             const moved = unlink.current?.();
             unlink.current = null;
             if (hiding && spots) {
@@ -540,7 +550,10 @@ function Walk({
             }
             will.defer(Date.now());
             if (choice.touch) errand.clear();
-            else if (godot && plan.steps.length && !session.current.holding) errand.begin(plan.steps);
+            else if (godot && plan.steps.length && !session.current.holding) {
+              planned.current = row?.id;
+              errand.begin(plan.steps);
+            }
             // A spoken answer alone does not call off what he was already doing.
             const carryOn = errand.active && choice.goal === 'stay' && !choice.turn;
             if (!moved && !carryOn && !session.current.holding && !session.current.approach) {
@@ -608,7 +621,8 @@ function Walk({
         }
         const rows = await read(id).catch(() => [] as Message[]);
         if (own.current !== token) return;
-        const choice = rows.map((row) => decision(row, token)).find(Boolean);
+        const row = rows.find((r) => decision(r, token));
+        const choice = row && decision(row, token);
         if (!choice) {
           ownTimer.current = window.setTimeout(receive, 3500);
           return;
@@ -616,10 +630,16 @@ function Walk({
         dropOwn();
         if (!allowed() || mode.current !== 'off') return;
         const plan = readPlan(choice.words);
-        if (plan.words) say('Ash · ' + plan.words);
+        if (plan.words) {
+          say('Ash · ' + plan.words);
+          voice.speak(row.id);
+        }
         if (session.current.holding || session.current.approach) return;
         if (choice.touch && choice.touch !== 'release') ask(choice.touch);
-        else if (plan.steps.length) errand.begin(plan.steps);
+        else if (plan.steps.length) {
+          planned.current = row.id;
+          errand.begin(plan.steps);
+        }
       };
       ownTimer.current = window.setTimeout(receive, 2500);
     } catch {
@@ -641,6 +661,7 @@ function Walk({
     return () => {
       clearInterval(interval);
       dropOwn();
+      voice.hush();
     };
   }, []);
   function pulse() {
@@ -772,7 +793,7 @@ function Walk({
     };
   }, []);
   return (
-    <div className="meadow">
+    <div className="meadow" onPointerUpCapture={() => voice.unlock()} onClickCapture={() => voice.unlock()}>
       {godot ? (
         <GodotView
           stick={stick}
@@ -796,6 +817,16 @@ function Walk({
             }}
           >
             {chat ? 'Close' : 'Talk'}
+          </button>
+        )}
+        {godot && !ash && !state && round !== 'count' && (
+          <button aria-label={aloud ? 'Mute Ash’s voice' : 'Hear Ash’s voice'} aria-pressed={aloud}
+            onClick={() => {
+              const on = voice.toggle();
+              sound(on);
+              say(on ? 'You’ll hear me now. The words stay too. ♡' : 'Quiet. You can still read me.');
+            }}>
+            {aloud ? '🔊' : '🔇'}
           </button>
         )}
         <span>

@@ -24,3 +24,7 @@ Nobody has to press Together or Look. After she covers some ground (about three 
 - Anything she asks for, any shared movement, or a hunt cancels the plan. Talking to him does not, unless his answer moves him.
 - It only runs with the game open, visible and connected, with her playing as herself, outside Together.
 - Code: `packages/phone/src/lib/freeWill.ts`. Do not claim a step has happened just because it was planned.
+
+## Ash's voice in the game
+
+The speaker button in the top bar reads his lines aloud in the house voice; words always stay on screen. Off by default, remembered on that phone. The phone asks `POST /api/elsewhere/voice` for a stored Elsewhere reply by id and line number (0 is what he said, 1 onward are his `say` steps), so it cannot voice arbitrary text. If voice is unavailable, the text still shows. Lines sent with the MCP `speak` action are text only. Code: `ashVoice.ts` on the phone, `elsewhere-voice.ts` on the server.

@@ -11,13 +11,15 @@ export const places = [
 export type Step =
   | { kind: 'go'; place: string }
   | { kind: 'wait' | 'follow'; seconds: number }
-  | { kind: 'say'; text: string }
+  | { kind: 'say'; text: string; line: number }
   | { kind: 'offer'; touch: Touch }
   | { kind: 'find' | 'sit' | 'stand' | 'star' };
 
 const tag = /\[plan:([^\]]*)\]/gi;
 export function readPlan(words: string): { words: string; steps: Step[] } {
   const steps: Step[] = [];
+  // The server numbers spoken lines the same way: every say, in order, from 1.
+  let line = 0;
   for (const match of words.matchAll(tag)) {
     for (const part of match[1].split(';')) {
       const [, verb = '', rest = ''] = /^\s*(\S+)\s*(.*?)\s*$/s.exec(part) ?? [];
@@ -26,7 +28,7 @@ export function readPlan(words: string): { words: string; steps: Step[] } {
         steps.push({ kind: 'go', place: rest.toLowerCase() });
       else if ((word === 'wait' || word === 'follow') && Number(rest) > 0)
         steps.push({ kind: word, seconds: Math.min(180, Math.max(5, Number(rest))) });
-      else if (word === 'say' && rest) steps.push({ kind: 'say', text: rest.slice(0, 160) });
+      else if (word === 'say' && rest) steps.push({ kind: 'say', text: rest.slice(0, 160), line: ++line });
       else if (word === 'hug' || word === 'kiss' || word === 'hand')
         steps.push({ kind: 'offer', touch: word });
       else if (word === 'find' || word === 'sit' || word === 'stand' || word === 'star')
@@ -43,7 +45,7 @@ export class Errand {
   private revision = 0;
   constructor(
     private world: () => WalkSession,
-    private say: (text: string) => void,
+    private say: (text: string, line: number) => void,
     private offer: (touch: Touch) => void,
   ) {}
   get active() {
@@ -94,7 +96,7 @@ export class Errand {
       else if (step.kind === 'sit' || step.kind === 'stand') w.choose?.(step.kind);
       this.revision = w.revision;
       if (step.kind === 'say') {
-        this.say(step.text);
+        this.say(step.text, step.line);
         this.next();
       } else if (step.kind === 'offer') {
         if (here.near) this.offer(step.touch);
