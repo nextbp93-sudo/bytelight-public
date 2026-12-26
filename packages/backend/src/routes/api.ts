@@ -7,7 +7,10 @@ import { authMiddleware } from '../middleware/auth.js';
 // Services
 import { getRecentAuditEntries } from '../services/audit.js';
 import { meadowLink } from '../services/elsewhere.js';
-import { getThread, listSessionHistory } from '../services/db.js';
+import { getThread, getMessage, listSessionHistory } from '../services/db.js';
+import { elsewhereVoice } from '../services/elsewhere-voice.js';
+import { VoiceService } from '../services/voice.js';
+import { saveFile } from '../services/files.js';
 
 // Config
 import { getBytelightConfig, PROJECT_ROOT } from '../config.js';
@@ -284,6 +287,26 @@ router.post('/elsewhere', (req,res)=>{
   const result=meadowLink.exchange(thread,token,op,reply);
   if(!result)return res.sendStatus(409);
   res.json(result);
+});
+let houseVoice: VoiceService | undefined;
+const speakLine = elsewhereVoice({
+  message: getMessage,
+  room: (id) => getThread(id)?.name,
+  speakable: VoiceService.isSpeakable,
+  render: (text) => houseVoice!.generateTTS(text, 'companion-a'),
+  save: (audio) => saveFile(audio, 'elsewhere-line.mp3', 'audio/mpeg'),
+});
+router.post('/elsewhere/voice', async (req, res) => {
+  houseVoice = req.app.locals.voiceService as VoiceService | undefined;
+  if (!houseVoice?.canTTS) return res.status(503).json({ error: 'voice_unavailable' });
+  try {
+    const { status, url } = await speakLine(req.body?.id, req.body?.line);
+    if (!url) return res.sendStatus(status);
+    res.json({ url });
+  } catch (error) {
+    console.warn('[Elsewhere] Voice failed:', error instanceof Error ? error.message : error);
+    res.status(502).json({ error: 'voice_failed' });
+  }
 });
 
 // Unknown /api paths answer a JSON 404. Without this they fell through to the
