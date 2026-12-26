@@ -70,6 +70,15 @@ export type Goal = 'meet' | 'pond' | 'star' | 'stay' | 'go';
 export type Touch = 'hug' | 'kiss' | 'hand';
 export type WalkSession = {
   choose?: (action: string) => string;
+  whereabouts?: () => {
+    ash: string;
+    jaclyn: string;
+    near: boolean;
+    visible: boolean;
+    seated: boolean;
+    settling: boolean;
+    asleep: boolean;
+  };
   singleFile?: () => void;
   doorstep?: () => void;
   cover?: () => ReturnType<typeof hidingSpots>;

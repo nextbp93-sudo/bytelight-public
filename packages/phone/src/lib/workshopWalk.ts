@@ -67,7 +67,8 @@ export function controls() {
     revision = 0,
     plan: ReturnType<typeof planner> | undefined;
   let path: Point[] = [],
-    cooldown = 0;
+    cooldown = 0,
+    blockedFor = 0;
   let repairEyes = false;
   let pieces: string[] = [];
   let expected = 0;
@@ -156,13 +157,29 @@ export function controls() {
     facing = 0,
     approaching = 0,
     guide = '';
-  const destinations = new Map<string, Point>([
+  const destinations = new Map<string, Point & { y?: number }>([
     ['home',{x:-3,z:-18}], ['den',{x:-5.62,z:-19.56}],
     ['sunroom',{x:-8.55,z:-21}], ['kitchen',{x:-.5,z:-19}],
+    ['bedroom',{x:-5.39,z:-18.15,y:elevation(-5.39,-18.15,true,0)}], ['garden',{x:-1.5,z:-12}],
     ['coast',{x:-105,z:0}], ['peaks',{x:0,z:-103}],
     ['wildlands',{x:93,z:8}], ['heartwood',{x:-65,z:0}],
   ]);
   const world: WalkSession = {
+    whereabouts() {
+      const [hers, his] = people.map(p =>
+        roomName(p.x,p.z,upper(p)) || region(p.x,p.z) || (shore(p.x,p.z) < 1.36 ? 'Pond' : 'Meadow'));
+      const far = gap(jaclyn, ash), level = upper(jaclyn) === upper(ash);
+      const outside = people.every(p => cottageDistance(p.x,p.z) > 0);
+      return {
+        jaclyn: hers,
+        ash: his,
+        near: level && far < 1.9 && canTag(jaclyn, ash, trees),
+        visible: level && (outside ? far < 18 : hers === his),
+        seated: !!(seats & 2),
+        settling: !!routes[1].length || (sit[1] > 0 && !(seats & 2)),
+        asleep: !!(sleepers & 2),
+      };
+    },
     choose(action) {
       if (stick.active || world.seeking || world.holding || world.approach || remaining)
         return 'Unavailable during shared movement, gestures, solo control or a hunt.';
@@ -356,6 +373,7 @@ export function controls() {
       heading += ((world.turn || 0) * Math.PI) / 2;
       world.turn = 0;
       path = [];
+      blockedFor = 0;
       if (inBloom(ash) && (world.goal === 'pond' || world.goal === 'star' ||
           (world.goal === 'meet' && !inBloom(jaclyn)) ||
           (world.goal === 'go' && world.point && !inBloom({...world.point,y:floorY})))) {
@@ -407,9 +425,14 @@ export function controls() {
     );
     walk(ash, a * scale, b * scale, trees);
     if (scale === 1) path.shift();
-    if (Math.hypot(ash.x - x, ash.z - z) > 0.0001)
+    if (Math.hypot(ash.x - x, ash.z - z) > 0.0001) {
       heading = Math.atan2(ash.x - x, ash.z - z);
-    else if (world.goal === 'go') world.goal = 'stay';
+      blockedFor = 0;
+    } else if (world.goal === 'go' && (blockedFor += dt) > 1.5) {
+      // One snagged frame on the stairs is not a wall; replan before giving up.
+      blockedFor = 0;
+      world.goal = 'stay';
+    }
   }
   const place = () =>
     roomName(jaclyn.x, jaclyn.z, upper(jaclyn)) ||

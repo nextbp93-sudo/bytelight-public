@@ -15,3 +15,12 @@ On an invited turn only, use the elsewhere tool’s named actions: home (inside 
 Reading is a separate Library action. When settled, use node tools/sc.mjs library status, then node tools/sc.mjs library read BOOK_ID CHAPTER --as companion-a and actually read. This moves your own bookmark, not hers. There is no animated book or continuous activity between turns.
 
 If Look fails, check the Elsewhere · Meadow tool result for the failure category. Distinguish missing camera data from phone transport timeouts. Never substitute a previous image or Jaclyn's camera.
+
+## Ash's own turns (while Jaclyn is playing)
+
+Nobody has to press Together or Look. After she covers some ground (about three places or 12 m stretches, at least 75 seconds apart; a slower visit gets one after three minutes), the phone sends a message headed "Your own turn, Ash". Reply in the thread with a line or two, then a plan before the supplied walk tag: `[plan:go den; sit; wait 60; find; say Ding]`. The phone carries it out locally, so no MCP tool is needed. Steps: `go PLACE`, `find`, `follow S`, `wait S`, `sit`, `stand`, `star`, `say TEXT`, and `hug`/`kiss`/`hand`, which only offer.
+
+- Ten own turns an hour, kept across reopening. Play → Ash roams turns it off; Call Ash over needs no turn.
+- Anything she asks for, any shared movement, or a hunt cancels the plan. Talking to him does not, unless his answer moves him.
+- It only runs with the game open, visible and connected, with her playing as herself, outside Together.
+- Code: `packages/phone/src/lib/freeWill.ts`. Do not claim a step has happened just because it was planned.

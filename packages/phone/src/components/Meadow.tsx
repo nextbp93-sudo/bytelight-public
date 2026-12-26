@@ -3,6 +3,7 @@ import './meadow.css';
 import { link } from '../lib/meadowLink';
 import { apiFetch, sendUserMessageToThread } from '../bytelight';
 import { Together } from '../lib/together';
+import { Errand, FreeWill, ownTurn, readPlan } from '../lib/freeWill';
 import { decision, nextSweep, type Touch, type WalkSession } from '../lib/meadow';
 import type { Message } from '../bytelight/protocol';
 
@@ -78,6 +79,22 @@ function Walk({
     return value;
   });
   const budget = useRef(walk);
+  const [will] = useState(() => new FreeWill(Date.now(), window.localStorage));
+  const [roams, roam] = useState(will.on);
+  const [errand] = useState(() => new Errand(
+    () => session.current,
+    (text) => say('Ash · ' + text),
+    (kind) => {
+      ask(kind);
+      actions(false);
+    },
+  ));
+  // His own turn has its own token, so anything she asks for goes first.
+  const own = useRef(''), ownTimer = useRef<number>(0);
+  function dropOwn() {
+    own.current = '';
+    clearTimeout(ownTimer.current);
+  }
   const session = useRef<WalkSession>({
     goal: 'stay',
     seeking: round !== 'off' && round !== 'find',
@@ -106,6 +123,7 @@ function Walk({
       events.current.push(event);
       if (events.current.length > 5) events.current.shift();
       budget.current.notice(event);
+      will.notice(event);
     },
   });
   if (godot && session.current !== stick.world) {
@@ -155,6 +173,7 @@ function Walk({
     ask(undefined);
   }
   function accept(kind: Touch) {
+    errand.clear();
     release();
     const w = session.current;
     w.approach = kind;
@@ -163,6 +182,7 @@ function Walk({
     say('Coming over…');
   }
   function halt() {
+    dropOwn();
     release();
     actions(false);
     unlink.current?.();
@@ -177,6 +197,7 @@ function Walk({
     say('');
   }
   function cancel() {
+    errand.clear();
     halt();
     clearQueue();
     if (mode.current !== 'off') {
@@ -195,6 +216,7 @@ function Walk({
     }
     const walking = budget.current.left > 0 && budget.current.until > Date.now();
     halt();
+    errand.suspend();
     if (mode.current === 'seek') stage('paused');
     if (mode.current === 'off' || mode.current === 'find') {
       pauseWalk(walking);
@@ -258,6 +280,7 @@ function Walk({
     );
   }
   function touch(kind: Touch) {
+    errand.clear();
     release();
     actions(false);
     say(
@@ -273,6 +296,8 @@ function Walk({
   }
   async function invite(event: string, text = '', look = false, auto = false) {
     if (!allowed() || current.current) return;
+    dropOwn();
+    will.defer(Date.now());
     const hiding = mode.current === 'count',
       hidden = mode.current === 'find';
     const spots = hiding ? session.current.cover?.() : undefined;
@@ -368,7 +393,7 @@ function Walk({
                 event +
                 '. Use the bytelight MCP elsewhere tool with token ' +
                 token +
-                (godot ? ' now. Choose freely. Always use look on a Look request. Use look for sight, bearings for your own room/posture even if sight fails. Named actions home (inside front door), den, sunroom (Bloom Room), kitchen, heartwood, coast, peaks, wildlands start walks; check bearings before claiming arrival. sit uses a sofa or kitchen chair once there; stand gets up. Once seated you may actually read via node tools/sc.mjs library status then library read with --as companion-a; never pretend an idle pose is reading. Do not claim to see without a fresh look. If looking for Jaclyn, find her visually; meet follows once spotted. Speak briefly. Max ten sequential game actions. ' :
+                (godot ? ' now. Choose freely. Always use look on a Look request. Use look for sight, bearings for your own room/posture even if sight fails. Named actions home (inside front door), den, sunroom (Bloom Room), kitchen, heartwood, coast, peaks, wildlands start walks; check bearings before claiming arrival. sit uses a sofa or kitchen chair once there; stand gets up. Once seated you may actually read via node tools/sc.mjs library status then library read with --as companion-a; never pretend an idle pose is reading. Do not claim to see without a fresh look. If looking for Jaclyn, find her visually; meet follows once spotted. Speak briefly. Max ten sequential game actions. You may also leave a plan the game carries out afterwards, before the final tags, and it works even if the tool is unavailable: [plan:go den; sit; wait 60; find], with go PLACE, find, follow SECONDS, wait SECONDS, sit, stand, star, say TEXT. ' :
                 ' now. Look from your eyes. Find Jaclyn (peach blouse and jeans, or purple in the original style) visually; turn left or right then look again if needed. Choose your own movement; meet follows her once spotted. Speak briefly about what you actually see. Max 10 sequential actions, finish promptly. If unavailable say so. ') +
                 affection +
                 'End your reply with [walk:' +
@@ -445,6 +470,8 @@ function Walk({
           if (current.current !== token) return;
           const choice = rows.map((row) => decision(row, token)).find(Boolean);
           if (choice && allowed() && Date.now() <= end) {
+            const plan = readPlan(choice.words);
+            choice.words = plan.words;
             const moved = unlink.current?.();
             unlink.current = null;
             if (hiding && spots) {
@@ -511,7 +538,12 @@ function Walk({
               ask(choice.touch);
               actions(false);
             }
-            if (!moved && !session.current.holding && !session.current.approach) {
+            will.defer(Date.now());
+            if (choice.touch) errand.clear();
+            else if (godot && plan.steps.length && !session.current.holding) errand.begin(plan.steps);
+            // A spoken answer alone does not call off what he was already doing.
+            const carryOn = errand.active && choice.goal === 'stay' && !choice.turn;
+            if (!moved && !carryOn && !session.current.holding && !session.current.approach) {
               session.current.goal = choice.goal;
               session.current.turn = choice.turn;
               session.current.point = choice.point;
@@ -521,7 +553,7 @@ function Walk({
             wait(false);
             current.current = '';
             say(
-              moved || choice.touch || session.current.holding || session.current.approach
+              moved || carryOn || choice.touch || session.current.holding || session.current.approach
                 ? choice.words || 'Ash'
                 : (choice.words || 'Ash') +
                     ' · ' +
@@ -559,6 +591,58 @@ function Walk({
       }
     }
   }
+  async function ownMove(reason: string) {
+    const token = Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join('-');
+    own.current = token;
+    const end = Date.now() + 180000;
+    try {
+      const id = thread || created.current || (await create());
+      created.current = id;
+      if (own.current !== token || !allowed()) return;
+      send(id, ownTurn(token, session.current, reason, stick.skyHour(), stick.collected()));
+      const receive = async () => {
+        if (own.current !== token) return;
+        if (!allowed() || Date.now() > end) {
+          dropOwn();
+          return;
+        }
+        const rows = await read(id).catch(() => [] as Message[]);
+        if (own.current !== token) return;
+        const choice = rows.map((row) => decision(row, token)).find(Boolean);
+        if (!choice) {
+          ownTimer.current = window.setTimeout(receive, 3500);
+          return;
+        }
+        dropOwn();
+        if (!allowed() || mode.current !== 'off') return;
+        const plan = readPlan(choice.words);
+        if (plan.words) say('Ash · ' + plan.words);
+        if (session.current.holding || session.current.approach) return;
+        if (choice.touch && choice.touch !== 'release') ask(choice.touch);
+        else if (plan.steps.length) errand.begin(plan.steps);
+      };
+      ownTimer.current = window.setTimeout(receive, 2500);
+    } catch {
+      if (own.current === token) dropOwn();
+    }
+  }
+  const live = useRef<(dt: number) => void>(() => {});
+  live.current = (dt) => {
+    if (!godot || state || !allowed() || mode.current !== 'off') return;
+    errand.tick(dt);
+    const w = session.current;
+    const busy = together || !!current.current || !!own.current || errand.active || chat || !!offer ||
+      coming || !!w.holding || !!w.approach || !!w.whereabouts?.().asleep;
+    const reason = will.next(Date.now(), busy);
+    if (reason) void ownMove(reason);
+  };
+  useEffect(() => {
+    const interval = window.setInterval(() => live.current(.5), 500);
+    return () => {
+      clearInterval(interval);
+      dropOwn();
+    };
+  }, []);
   function pulse() {
     if (
       session.current.approach ||
@@ -584,6 +668,7 @@ function Walk({
     } else budget.current.start(Date.now());
     pauseWalk(false);
     remain(budget.current.left);
+    dropOwn();
     setTogether(true);
     show(false);
     pulse();
@@ -619,7 +704,10 @@ function Walk({
   const [ash, switchTo] = useState(saved?.ash ?? stick.active === 1);
   stick.idleAllowed = godot && !ash && round === 'off' && !state && !menu &&
     !offer && !coming && !chat && !joining;
-  stick.onJoin = () => hold(true);
+  stick.onJoin = () => {
+    errand.clear();
+    hold(true);
+  };
   const active = useRef(ash);
   const [hint, show] = useState(!saved);
   useEffect(() => {
@@ -810,6 +898,22 @@ function Walk({
               >
                 Front path
               </button>
+              {godot && !holding && <button onClick={() => {
+                actions(false);
+                errand.begin([{ kind: 'find' }]);
+                say('Calling Ash over…');
+              }}>Call Ash over</button>}
+              {godot && <button onClick={() => {
+                const on = will.toggle();
+                roam(on);
+                if (!on) {
+                  dropOwn();
+                  errand.clear();
+                  session.current.goal = 'stay';
+                  session.current.revision++;
+                }
+                say(on ? 'Ash does as he pleases. ♡ Up to 10 choices an hour.' : 'Ash waits for you.');
+              }}>Ash roams: {roams ? 'on' : 'off'}</button>}
               <button onClick={() => touch('hug')}>Hug</button>
               <button onClick={() => touch('kiss')}>Kiss</button>
               {!holding && <button onClick={() => touch('hand')}>Hold hands</button>}
