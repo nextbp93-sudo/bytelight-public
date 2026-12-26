@@ -84,7 +84,7 @@ function Walk({
   const [roams, roam] = useState(will.on);
   const [voice] = useState(() => new AshVoice(window.localStorage));
   const [aloud, sound] = useState(voice.on);
-  const planned = useRef<string>();
+  const planned = useRef<string | undefined>(undefined);
   const [errand] = useState(() => new Errand(
     () => session.current,
     (text, line) => {

@@ -23,11 +23,11 @@ test('Silent until she turns it on, and it remembers', async () => {
   assert.deepEqual(asked, []);
   assert.equal(v.toggle(), true);
   assert.equal(memory.get('bytelight.elsewhere.voice.v1'), 'on');
+  v.hush();
   assert.equal(setup('on').v.on, true);
 });
 test('Lines play in order on one unlocked element, and a failure is skipped', async () => {
   const { v, clip, played, made } = setup('on');
-  v.speak('early');
   v.unlock();
   v.unlock();
   v.speak('bad');
@@ -39,6 +39,26 @@ test('Lines play in order on one unlocked element, and a failure is skipped', as
   await tick();
   assert.deepEqual(played.slice(1), ['/a0', '/a1']);
   assert.equal(made(), 1);
+  v.hush();
+});
+test('A line the phone refused plays on her next tap', async () => {
+  const { v, clip, played } = setup('on');
+  v.unlock();
+  const play = clip.play;
+  clip.play = async () => { throw Error('NotAllowed'); };
+  v.speak('a');
+  await tick();
+  assert.deepEqual(played.slice(1), []);
+  clip.play = play;
+  v.unlock();
+  assert.deepEqual(played.slice(1), ['/a0']);
+});
+test('Turning it on repeats his last line, even one she only read', async () => {
+  const { v, played } = setup();
+  v.speak('a', 2);
+  v.toggle();
+  await tick();
+  assert.deepEqual(played.slice(1), ['/a2']);
   v.hush();
 });
 test('Hush drops everything waiting, then he can speak again', async () => {
