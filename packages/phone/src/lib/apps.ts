@@ -62,6 +62,7 @@ const APP_DEFS: AppDef[] = [
   { id: 'pigeonpost', name: 'Pigeon Post', icon: Bird, category: 'Fun', kind: 'screen', screen: 'pigeonpost' },
   { id: 'games', name: 'Fleet Room', icon: Anchor, category: 'Fun', kind: 'screen', screen: 'games' },
   { id: 'elsewhere', name: 'Elsewhere', icon: House, category: 'Fun', kind: 'screen', screen: 'elsewhere' },
+  { id: 'ramble', name: 'Elsewhere II', icon: TreePine, category: 'Fun', kind: 'screen', screen: 'ramble' },
   { id: 'blackbox', name: 'The Black Box', icon: Drama, category: 'Fun', kind: 'screen', screen: 'blackbox' },
 ];
 

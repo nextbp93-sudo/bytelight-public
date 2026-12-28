@@ -43,6 +43,7 @@ import { CanvasApp } from './components/CanvasApp';
 import { XRayApp } from './components/XRayApp';
 import { GamesApp } from './components/GamesApp';
 import Meadow from './components/Meadow';
+import Ramble from './components/Ramble';
 import { BlackBoxApp, blackBoxOpeningMessage, type BlackBoxPrompt } from './components/BlackBoxApp';
 import { CompanionsApp } from './components/CompanionsApp';
 import { WeatherApp } from './components/WeatherApp';
@@ -385,6 +386,7 @@ export type OsScreen =
   | 'inbox'
   | 'games'
   | 'elsewhere'
+  | 'ramble'
   | 'blackbox'
   | 'library'
   | 'pigeonpost'
@@ -2381,6 +2383,7 @@ export default function App() {
             themeMode={theme.mode}
           />
         )}
+        {osState === 'ramble' && <Ramble back={closeApp} />}
         {osState === 'elsewhere' && (
           <Meadow key="elsewhere" back={closeApp}
             openShelf={() => { shelfReturn.current = true; setOsState('library'); }}

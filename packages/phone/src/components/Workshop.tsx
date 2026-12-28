@@ -19,8 +19,10 @@ export default function GodotView({
   stick,
   status,
   move,
+  ramble,
 }: {
-  stick: ReturnType<typeof controls>;
+  ramble?: string[][];
+  stick: Pick<ReturnType<typeof controls>, 'h' | 'v' | 'tapX' | 'tapY' | 'inBed' | 'zoomBed' | 'orbit'>;
   status: React.Dispatch<React.SetStateAction<string>>;
   move: () => void;
 }) {
@@ -39,12 +41,12 @@ export default function GodotView({
     let stop = () => {};
     const run = async () => {
       const [runtime, ...parts] = await Promise.all(
-        packages.map((pair) => download(pair, abort.signal)),
+        (ramble ? [packages[0], ...ramble] : packages).map((pair) => download(pair, abort.signal)),
       );
       const { unzipSync } = await import('three/addons/libs/fflate.module.js');
       if (abort.signal.aborted) return;
       const files = unzipSync(runtime);
-      files['game.pck'] = joinWorkshopPack(parts.map(part => unzipSync(part)['game.part']));
+      files['game.pck'] = joinWorkshopPack(parts.map(part => unzipSync(part)['game.part']), ramble ? 2 : 4);
       const win = host.contentWindow as Window &
         typeof globalThis & {
           workshop: typeof stick;
@@ -61,7 +63,7 @@ export default function GodotView({
       doc.body.append(canvas);
       // Match the original meadow's mobile detail without the cost of 3x Retina.
       const resize = () => {
-        const scale = Math.min(window.devicePixelRatio || 1, 1.45);
+        const scale = Math.min(window.devicePixelRatio || 1, ramble ? 1 : 1.45);
         const width = Math.round(host.clientWidth * scale),
           height = Math.round(host.clientHeight * scale);
         if (
@@ -107,7 +109,7 @@ export default function GodotView({
         focusCanvas: false,
         canvasResizePolicy: 0,
         onPrint: (line: string) => {
-          if (line.includes('Cottage ready') && !abort.signal.aborted)
+          if (line.includes(ramble ? 'Ramble ready' : 'Cottage ready') && !abort.signal.aborted)
             status('');
         },
       });
@@ -149,7 +151,7 @@ export default function GodotView({
       abort.abort();
       stop();
     };
-  }, [stick]);
+  }, [stick, ramble]);
   const span = () => {
     const [a,b] = fingers.current.values();
     return Math.hypot(a[0]-b[0], a[1]-b[1]);
@@ -169,7 +171,7 @@ export default function GodotView({
   return (
     <>
       <iframe
-        title="Godot cottage"
+        title={ramble ? 'Elsewhere II pond walk' : 'Godot cottage'}
         ref={frame}
         style={{
           width: '100%',
