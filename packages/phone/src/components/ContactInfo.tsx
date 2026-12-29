@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { apiFetch } from '../bytelight';
 import getCroppedImg from '../lib/cropImage';
 import { normalizeCompanionRows } from '../lib/companion-row';
+import { useBackHandler } from '../lib/use-back-handler';
 import { ModelPill } from './ModelPill';
 
 interface ContactInfoProps {
@@ -176,6 +177,21 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ themeConfig, themeMode
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
 
+  useBackHandler(true, () => {
+    if (cropImageSrc) setCropImageSrc(null);
+    else onClose();
+  });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (cropImageSrc) setCropImageSrc(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cropImageSrc, onClose]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Blank, never a stranger: for the frames before the roster lands there is no card
   // to show, and an empty one reads as loading while a wrong one reads as an answer.
@@ -259,15 +275,23 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ themeConfig, themeMode
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+      onClick={() => { if (!cropImageSrc) onClose(); }}
+      style={{
+        paddingTop: 'calc(var(--sat, 0px) + 1rem)',
+        paddingBottom: 'calc(var(--sab, 0px) + 1rem)',
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/80 backdrop-blur-md"
     >
-      <div className={cn(
-        "w-full max-w-md overflow-hidden border relative transition-all duration-500 flex flex-col max-h-[90vh]",
-        themeConfig.radius,
-        colors.panelBg,
-        colors.panelBorder,
-        "backdrop-blur-3xl"
-      )}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          "w-full max-w-md overflow-hidden border relative transition-all duration-500 flex flex-col max-h-full",
+          themeConfig.radius,
+          colors.panelBg,
+          colors.panelBorder,
+          "backdrop-blur-3xl"
+        )}
+      >
         {cropImageSrc && (
           <div className="absolute inset-0 z-50 bg-black flex flex-col">
             <div className="relative flex-1">
@@ -328,12 +352,14 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ themeConfig, themeMode
 
         {/* Close Button */}
         <button 
+          type="button"
+          aria-label="Close contact card"
           onClick={onClose} 
           className={cn(
-            "absolute top-4 right-4 z-10 p-2 rounded-full transition-all backdrop-blur-md border",
+            "absolute top-4 right-4 z-30 p-2.5 rounded-full transition-all backdrop-blur-md border shadow-sm",
             colors.panelBg,
             colors.panelBorder,
-            "hover:opacity-80"
+            "hover:opacity-80 active:scale-95"
           )}
         >
           <X size={18} className={colors.textMain} />
@@ -581,6 +607,19 @@ export const ContactInfo: React.FC<ContactInfoProps> = ({ themeConfig, themeMode
               </div>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className={cn(
+              'w-full py-3 rounded-2xl border text-xs font-bold uppercase tracking-[0.2em] transition-all active:scale-98 hover:opacity-85',
+              colors.panelBg,
+              colors.panelBorder,
+              colors.textMain,
+            )}
+          >
+            Done
+          </button>
         </div>
       </div>
     </motion.div>
