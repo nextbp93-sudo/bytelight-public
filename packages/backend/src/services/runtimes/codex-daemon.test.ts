@@ -884,6 +884,46 @@ describe('InteractiveCodexRuntime — live activity (Slice 1)', () => {
     assert.deepEqual(events[events.length - 1], { type: 'done', finishReason: 'stop' });
   });
 
+  test('failed daemon turn (e.g. retired model_not_found) surfaces error immediately instead of hanging until silence timeout', async () => {
+    const retiredMsg = "The 'gpt-5.6-sol' model is not supported when using Codex with a ChatGPT account.";
+    conn.respond = (method) => {
+      switch (method) {
+        case 'initialize':
+          return { result: {} };
+        case 'thread/start':
+          return { result: { thread: { id: 'daemon-thread-1' } } };
+        case 'turn/start':
+          return { result: { turn: { id: 'turn-1' } } };
+        case 'thread/read':
+          return {
+            result: {
+              thread: {
+                id: 'daemon-thread-1',
+                turns: [{
+                  id: 'turn-1',
+                  status: 'failed',
+                  error: { message: retiredMsg, codexErrorInfo: 'modelNotFound' },
+                  items: [],
+                }],
+              },
+            },
+          };
+        default:
+          return { result: {} };
+      }
+    };
+
+    const rt = new InteractiveCodexRuntime({ ...FAST, turnTimeoutMs: 5_000 });
+    const events = await collect(rt.runTurn(buildInput()));
+
+    const errEv = events.find((e) => e.type === 'error') as Extract<AgentRuntimeEvent, { type: 'error' }>;
+    assert.ok(errEv, 'expected terminal error event');
+    assert.equal(errEv.message, retiredMsg);
+    assert.equal(errEv.recoverable, false);
+    assert.deepEqual(events[events.length - 1], { type: 'done', finishReason: 'error' });
+    assertSingleTerminal(events);
+  });
+
   test('notifications for another daemon thread are filtered out', async () => {
     scriptActivityTurn(conn, [
       [{ method: 'item/completed', params: { threadId: 'someone-elses-thread', item: { id: 'r-x', type: 'reasoning', text: 'foreign thinking' } } }],
