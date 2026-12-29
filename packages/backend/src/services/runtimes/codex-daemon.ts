@@ -1722,6 +1722,19 @@ export class InteractiveCodexRuntime implements AgentRuntime {
         yield { type: 'done', finishReason: 'stop' };
         return;
       }
+
+      if (lastTurn.status === 'failed') {
+        while (activityQueue.length) yield activityQueue.shift()!;
+        const failMsg =
+          (typeof lastTurn.error?.message === 'string' && lastTurn.error.message.trim())
+          || (typeof lastTurn.error === 'string' && lastTurn.error.trim())
+          || 'Codex turn failed';
+        console.warn(`[CodexDaemon] Turn failed: ${failMsg}`);
+        this.activeTurnId = null;
+        yield { type: 'error', message: failMsg, recoverable: false };
+        yield { type: 'done', finishReason: 'error' };
+        return;
+      }
     }
 
     if (this.aborted) {

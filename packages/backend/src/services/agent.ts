@@ -73,7 +73,13 @@ import { sidecarProviderFor } from './agent/sidecar.js';
 // (thread > companion > system > config) — tag wiring template
 // stable-pre-rollback-2026-06-20 agent.ts:20/651.
 import { resolveModelForTurn } from './agent/model-resolution.js';
-import { availableWakeEngines, isProviderExhausted, isQuotaError, markProviderExhausted, type WakeEngine } from './agent/wake-failover.js';
+import {
+  availableWakeEngines,
+  isWakeEngineUnavailable,
+  isWakeFailoverError,
+  markWakeEngineFailed,
+  type WakeEngine,
+} from './agent/wake-failover.js';
 import { DEFAULT_LOCAL_BRAIN_ID, getLocalBrainId, isLocalBrain } from './local-brain.js';
 import { buildAgentTurnInput } from './agent/turn-input.js';
 import { attachImagesToLatestUserMessage } from './agent/attachment-images.js';
@@ -1105,11 +1111,27 @@ export class AgentService {
     return guardedWake(job => queryQueue.enqueue(PRIORITIES.autonomous, job, AUTONOMOUS_QUEUE_TIMEOUT_MS), async () => {
       const lane = ownerId ? this.wakeLaneFor(ownerId) : null;
       const laneOpts = lane ? { lane: { companionId: lane } } : undefined;
-      // Wake failover (Jaclyn, 2026-12-08): GPT → Claude → Neon. Skip any
-      // engine already known to be out of quota; on a fresh quota wall,
-      // retry silently on the next one. The last engine tried surfaces its
-      // error normally so a fully spent chain is never invisible.
-      const engines = availableWakeEngines();
+      // Wake failover: honour the operator's chosen Wakes model first
+      // (Contact Info → Lane → Wakes), backed by GPT-6.3 Astra → Claude → Neon.
+      // Skip any engine known to be out of quota or retired/unsupported; on a
+      // fresh quota or deprecation failure, retry silently on the next live engine.
+      let preferredWakeEngine: WakeEngine | null = null;
+      try {
+        const companionIdForWake = lane ?? ownerId;
+        const resolved = resolveModelForTurn({
+          isAutonomous: true,
+          threadId,
+          ...(companionIdForWake ? { companionId: companionIdForWake } : {}),
+        });
+        preferredWakeEngine = {
+          provider: resolved.tierConfig.provider,
+          model: resolved.tierConfig.model,
+          effort: resolved.tierConfig.effort,
+        };
+      } catch (err) {
+        console.warn('[WakeFailover] preferred wake model lookup failed, using backup chain:', err);
+      }
+      const engines = availableWakeEngines(Date.now(), preferredWakeEngine);
       if (engines.length === 0) {
         console.warn('[WakeFailover] every wake engine is spent — using the configured autonomous model');
         return this._processQuery(threadId, prompt, true, undefined, laneOpts);
@@ -1121,8 +1143,8 @@ export class AgentService {
           wakeEngine: engine,
           quotaFailover: i < engines.length - 1,
         });
-        if (!isProviderExhausted(engine.provider)) return reply;
-        console.warn(`[WakeFailover] ${engine.provider}/${engine.model} out of quota — trying the next engine`);
+        if (!isWakeEngineUnavailable(engine)) return reply;
+        console.warn(`[WakeFailover] ${engine.provider}/${engine.model} unavailable — trying the next engine`);
       }
       return '';
     }, timer);
@@ -1984,8 +2006,8 @@ export class AgentService {
               // (resetSafetyTimer) remains the backstop if a runtime ever
               // hangs instead of terminating.
               console.error(`[Agent] Runtime error (recoverable=${event.recoverable}): ${event.message}`);
-              if (isAutonomous && isQuotaError(event.message)) {
-                markProviderExhausted(tierConfig.provider, event.message);
+              if (isAutonomous && isWakeFailoverError(event.message)) {
+                markWakeEngineFailed({ provider: tierConfig.provider, model: tierConfig.model }, event.message);
                 if (platformOpts?.quotaFailover && !fullResponse.trim()) {
                   endedSilently = true;
                   break;
@@ -2315,10 +2337,10 @@ export class AgentService {
         return this._processQuery(threadId, content, isAutonomous, threadMeta, platformOpts, true);
       }
 
-      if (isAutonomous && isQuotaError(errMsg)) {
-        markProviderExhausted(tierConfig.provider, errMsg);
+      if (isAutonomous && isWakeFailoverError(errMsg)) {
+        markWakeEngineFailed({ provider: tierConfig.provider, model: tierConfig.model }, errMsg);
       }
-      if (isAutonomous && platformOpts?.quotaFailover && isQuotaError(errMsg) && !fullResponse.trim()) {
+      if (isAutonomous && platformOpts?.quotaFailover && isWakeFailoverError(errMsg) && !fullResponse.trim()) {
         endedSilently = true;
       } else {
         fullResponse = fullResponse || `[Agent error: ${errMsg}]`;
