@@ -64,10 +64,12 @@ async function shareHouseFile(href: string, suggestedName?: string) {
     const el = document.createElement('button');
     el.type = 'button';
     el.textContent = label;
-    el.style.cssText = 'padding:12px;margin:12px 3px 0;border-radius:14px;background:#ffffff20;min-height:46px';
+    el.style.cssText = 'padding:12px;margin:12px 3px 0;border-radius:14px;background:#ffffff20;min-height:46px;color:#fff;border:0';
     panel.append(el);
     return el;
   };
+  const view = button('View PDF');
+  view.hidden = true;
   const save = button('Share / Save');
   save.hidden = true;
   const close = button('Close');
@@ -77,6 +79,7 @@ async function shareHouseFile(href: string, suggestedName?: string) {
   document.body.append(panel);
   panel.showModal();
   const fallback = () => {
+    info.hidden = false;
     info.textContent = 'Copy the link and paste it into Safari to download.';
     save.hidden = false;
     save.textContent = 'Copy link';
@@ -87,7 +90,6 @@ async function shareHouseFile(href: string, suggestedName?: string) {
       } catch { info.textContent = href; }
     };
   };
-  if (!navigator.share) return fallback();
   try {
     const res = await fetch(href, { signal: request.signal });
     if (!res.ok || res.redirected) throw new Error();
@@ -99,7 +101,15 @@ async function shareHouseFile(href: string, suggestedName?: string) {
     if (!panel.open) return;
     const file = new File([blob], name, { type: blob.type });
     const data = { files: [file] };
-    if (navigator.canShare && !navigator.canShare(data)) return fallback();
+    if (blob.type === "application/pdf" || /\.pdf$/i.test(name)) {
+      view.hidden = false;
+      view.onclick = () => {
+        view.remove();
+        info.hidden = true;
+        void readPdf(panel, file, button, request.signal);
+      };
+    }
+    if (!navigator.share || (navigator.canShare && !navigator.canShare(data))) return fallback();
     info.textContent = name + ' — Choose “Save to Files” in the share sheet.';
     save.hidden = false;
     save.onclick = async () => {
@@ -112,5 +122,77 @@ async function shareHouseFile(href: string, suggestedName?: string) {
     };
   } catch {
     info.textContent = 'Could not load this file. Close and try again.';
+  }
+}
+
+// One canvas at a time. The toolbar stays outside the scrollable page so
+// even a zoomed document cannot hide the way back to the conversation.
+async function readPdf(panel: HTMLDialogElement, file: File, button: (label: string) => HTMLButtonElement, signal: AbortSignal) {
+  panel.style.cssText += ';width:96vw;max-width:760px;height:86dvh;max-height:86dvh;padding:6px;display:flex;flex-direction:column;overflow:hidden';
+  const top = document.createElement('div');
+  top.append(...panel.children);
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:6px 0';
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'display:block;width:100%;max-width:none;height:auto';
+  sheet.append(canvas);
+  const nav = document.createElement('div');
+  const count = document.createElement('span');
+  count.setAttribute('role', 'status');
+  count.textContent = 'Loading…';
+  const zoom = button('Zoom');
+  top.prepend(zoom);
+  const prev = button('Previous');
+  const next = button('Next');
+  nav.append(prev, count, next);
+  panel.append(top, sheet, nav);
+  for (const el of panel.querySelectorAll('button')) {
+    el.style.cssText += ';margin:2px;padding:9px;font-size:14px';
+  }
+  zoom.onclick = () => {
+    const enlarge = zoom.textContent === 'Zoom';
+    canvas.style.width = enlarge ? '200%' : '100%';
+    zoom.textContent = enlarge ? 'Fit' : 'Zoom';
+  };
+  prev.disabled = next.disabled = true;
+  try {
+    // ChatInput configures the shared worker URL at app startup.
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const data = await file.arrayBuffer();
+    if (signal.aborted) return;
+    const task = getDocument({ data });
+    signal.addEventListener('abort', () => {
+      void task.destroy().catch(() => {});
+      canvas.width = canvas.height = 0;
+    }, { once: true });
+    const pdf = await task.promise;
+    let index = 1;
+    async function show(n: number) {
+      prev.disabled = next.disabled = true;
+      count.textContent = 'Loading…';
+      try {
+        const page = await pdf.getPage(n);
+        if (signal.aborted) return;
+        const size = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(1700 / size.width, 2300 / size.height) });
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        sheet.scrollTo(0, 0);
+        await page.render({ canvas, viewport }).promise;
+        page.cleanup();
+        index = n;
+        count.textContent = n + ' / ' + pdf.numPages;
+      } catch {
+        count.textContent = 'Page unavailable';
+      }
+      prev.disabled = index <= 1;
+      next.disabled = index >= pdf.numPages;
+    }
+    prev.onclick = () => void show(index - 1);
+    next.onclick = () => void show(index + 1);
+    await show(1);
+  } catch {
+    sheet.textContent = 'Could not preview this PDF. You can still save it or close.';
+    count.textContent = '';
   }
 }
