@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { ChatFileAnchor } from './ChatFileAnchor';
 import React, { useState, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -88,6 +89,7 @@ export function MessageSegments({ segments, themeConfig, themeMode, customEmojis
               <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkBreaks]}
                 components={{
+                  a: ChatFileAnchor,
                   p: ({ children }) => <span className="block">{children}</span>,
                   // Discord-style "-# whisper" subtext (preprocessed to h6 above)
                   h6: ({ children }) => <span className="block text-[11px] leading-snug opacity-60 italic">{children}</span>,

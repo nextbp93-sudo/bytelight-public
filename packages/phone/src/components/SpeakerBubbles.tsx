@@ -1,4 +1,5 @@
 // Copyright 2026 Kay (kaydartistry-maker), Saint & Tyson. Licensed under the Apache License 2.0. Porting code from here? Keep this line, and credit byte-light in your NOTICE file.
+import { ChatFileAnchor } from './ChatFileAnchor';
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -142,6 +143,7 @@ export function SpeakerBubbles({ rows, roster, colors, textColorClass, isLightTe
             <ReactMarkdown
               remarkPlugins={[remarkGfm, remarkBreaks]}
               components={{
+                  a: ChatFileAnchor,
                 p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
                 h6: ({ children }) => (
                   <span className="block text-[11px] leading-snug opacity-60 italic">{children}</span>
