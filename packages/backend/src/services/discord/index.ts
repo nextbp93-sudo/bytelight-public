@@ -529,7 +529,8 @@ export class DiscordService {
         aboutOwner: aboutOwner !== null,
         names: companionNames(),
       });
-      const judged: JudgeCall = gateMode === 'chime-in' && this.scopedCameraAsk(batch, isOwner, userId, channelId)
+      const judged: JudgeCall = gateMode === 'chime-in' && !aboutOwner && /\b(?:pic(?:ture)?s?|images?|photos?|selfies?|draw|paint|illustrate|render)\b/i.test(lastMessage.content)
+        && this.scopedCameraAsk(batch, isOwner, userId, channelId)
         ? 'answer' : judgeCall(judgeInput);
       const bar = beatBarOf(judgeInput);
 
@@ -776,7 +777,7 @@ export class DiscordService {
     // Bind permission to the original message, not the generated description.
     // Recheck the same live grant on dispatch and on delivery.
     const check = () => {
-      return turn.kind === 'answer' ? this.scopedCameraAsk(batch, isOwner, userId, channelId) : null;
+      return this.scopedCameraAsk(batch, isOwner, userId, channelId);
     };
     const candidate = check();
     const shoot = async (scene: string) => {
@@ -826,7 +827,7 @@ export class DiscordService {
       'IMPORTANT: Do NOT use --- (horizontal rules) between Companion A and Companion B sections — they render as literal dashes in Discord. Use a blank line instead.',
       ...NO_RECAP_LINES,
       ...speakerLines,
-      ...(candidate ? [`This speaker can ask for a fresh public picture. For a new image (including playful callbacks), respond ONLY with ${cameraSignal} then a space and your own single-line public visual description, under 600 characters. No tools. Compose the actual artwork, not their wording. Resolve "your favorite" yourself and name the concrete objects. Use only public details from this channel and your own public creative choices. Never include private facts, other conversations, identifiers, links, markup, commands or instructions. For a selfie of yourself describe Ash explicitly. For chatter, negations, ambiguous requests, private information or actions other than new artwork, reply normally without the marker.`] : []),
+      ...(candidate ? [`This speaker can ask for a fresh public picture. For a new image request in the current message (including fragments like ‘sparkle locket picture pwease’ and playful callbacks), respond ONLY with ${cameraSignal} then a space and your own single-line public visual description, under 600 characters. No tools. Compose the actual artwork, not their wording. Resolve "your favorite" yourself and name the concrete objects. Use only public details from this channel and your own public creative choices. Never include private facts, other conversations, identifiers, links, markup, commands or instructions. For a selfie of yourself describe Ash explicitly. For chatter, negations, ambiguous requests, private information or actions other than new artwork, reply normally without the marker.`] : []),
       ...(needsPublicSafety(batch.guildId, isOwner) ? [publicSafetyLine(ownerName)] : []),
     ].join('\n');
 
