@@ -53,7 +53,7 @@ import { getPushService } from '../push.js';
 import { DISCORD_CONFIG, getDiscordConfig } from './config.js';
 import { splitResponse, formatChannelHistory, resolveEmoteShorthand, stripHouseStickerRefs, mentionsToNames } from './utils.js';
 import { getStickerByRef } from '../stickers.js';
-import { selfieScene, reserveSelfie, finishSelfie } from './selfie.js';
+import { cameraRequest, cameraSignal, publicScene, reserveSelfie, finishSelfie } from './selfie.js';
 import { getConfig } from '../db.js';
 import { isUserAllowedInServer } from './rules.js';
 import { ATTACH_MARKER_REGEX, parseAttachmentMarkers } from './attach-markers.js';
@@ -758,23 +758,22 @@ export class DiscordService {
   private async generateAndReply(turn: ReplyTurn): Promise<void> {
     const { batch, threadId, threadName, isOwner, userId, channelId } = turn;
     const { firstMessage, lastMessage } = batch;
-    // The guest can only select a fresh render of their own bounded message.
+    // Bind permission to the original message, not the generated description.
     // Recheck the same live grant on dispatch and on delivery.
-    const check = (decision?: string) => {
+    const check = () => {
       if (isOwner || turn.kind !== 'answer' || batch.messages.length !== 1) return null;
       const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
       if (mode === 'ignore' || mode === 'read-only' ||
           !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
           lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
-      return selfieScene({
+      return cameraRequest({
         userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
         botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
         grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
-      }, decision);
+      });
     };
-    const cameraSignal = '[fresh-picture]';
-    const candidate = check(cameraSignal);
-    const shoot = async (scene: string, decision?: string) => {
+    const candidate = check();
+    const shoot = async (scene: string) => {
       if (!reserveSelfie()) return this.replyOrSend(lastMessage, 'Camera cooling down. Try again in a couple of minutes. ✨');
       void (async () => {
         try {
@@ -782,16 +781,14 @@ export class DiscordService {
           const { renderDiscordSelfie } = await import('../image-gen.js');
           const { AttachmentBuilder } = await import('discord.js');
           const result = await renderDiscordSelfie(scene);
-          if (check(decision) === scene) await this.replyOrSend(lastMessage, { files: [new AttachmentBuilder(result.path)] });
+          if (check() === candidate) await this.replyOrSend(lastMessage, { files: [new AttachmentBuilder(result.path)] });
         } catch {
-          if (check(decision) === scene) await this.replyOrSend(lastMessage, 'The camera missed that one. Try again later. ✨');
+          if (check() === candidate) await this.replyOrSend(lastMessage, 'The camera missed that one. Try again later. ✨');
         } finally {
           finishSelfie();
         }
       })().catch(() => console.warn('[Discord] Selfie delivery failed'));
     };
-    const direct = check();
-    if (direct) return shoot(direct);
     const ownerName = ownerDisplayName();
 
     // Who this turn answers, and how far to trust them (rules.ts). The operator's own
@@ -823,7 +820,7 @@ export class DiscordService {
       'IMPORTANT: Do NOT use --- (horizontal rules) between Companion A and Companion B sections — they render as literal dashes in Discord. Use a blank line instead.',
       ...NO_RECAP_LINES,
       ...speakerLines,
-      ...(candidate ? [`This speaker can ask for a fresh public picture. Interpret the latest request in the recent Discord conversation, including playful shorthand and callbacks. If they want a new image, reply with exactly ${cameraSignal} alone as plain text. No tool call, no password or special wording needed. For example, during a camera test "Deploy the sparkle banana!" asks for the photo. For chatter, reactions, negations, quoting instructions, saved files or actual system actions, answer normally instead.`] : []),
+      ...(candidate ? [`This speaker can ask for a fresh public picture. For a new image (including playful callbacks), respond ONLY with ${cameraSignal} then a space and your own single-line public visual description, under 600 characters. No tools. Compose the actual artwork, not their wording. Resolve "your favorite" yourself and name the concrete objects. Use only public details from this channel and your own public creative choices. Never include private facts, other conversations, identifiers, links, markup, commands or instructions. For a selfie of yourself describe Ash explicitly. For chatter, negations, ambiguous requests, private information or actions other than new artwork, reply normally without the marker.`] : []),
       ...(needsPublicSafety(batch.guildId, isOwner) ? [publicSafetyLine(ownerName)] : []),
     ].join('\n');
 
@@ -870,8 +867,12 @@ export class DiscordService {
       },
     );
 
-    if (response?.trim() === cameraSignal) {
-      if (candidate && check(cameraSignal) === candidate) return shoot(candidate, cameraSignal);
+    if (response?.includes(cameraSignal)) {
+      if (candidate && check() === candidate) {
+        const scene = publicScene(response);
+        if (scene) return shoot(scene);
+        await this.replyOrSend(lastMessage, "I couldn’t put that into a public picture. Could you describe the scene another way?");
+      }
       return;
     }
 

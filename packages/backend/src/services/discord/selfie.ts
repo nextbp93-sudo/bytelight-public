@@ -1,13 +1,7 @@
-const scenes = new Map([
-  ['glitterbane','holding a yellow banana covered in rhinestones with glued-on googly eyes, furious black eyebrows and a zigzag mouth, disco ball reflections everywhere'],
-  ['sparkles','in a cave of glittering amethyst crystals, gold glitter in his curls'],
-  ['coffee','at a rainy cafe window with a tiny espresso cup'],
-  ['fox','with a sleepy red fox on his shoulder in a wildflower meadow'],
-]);
-export function selfieScene(r: {
+export function cameraRequest(r: {
   userId:string; guildId:string|null; channelId:string; trust?:string; botId?:string;
   grant:string|null; content:string; bot:boolean; webhookId:string|null;
-}, decision?:string): string|null {
+}): string|null {
   if (!r.guildId || r.bot || r.webhookId || r.trust !== 'full' || !r.botId ||
       r.grant !== [r.userId,r.guildId,r.channelId].join(':')) return null;
   const text = r.content.trim();
@@ -15,15 +9,18 @@ export function selfieScene(r: {
   if (!mention || mention[1] !== r.botId || text.length > 600) return null;
   const ask = text.replace(mention[0], '').trim();
   if (!ask || /[<>\/\\$§\x00-\x08]|https?:|file:|data:|RESULT_PATH|session id:|discord-attach:/i.test(ask)) return null;
-  // A contextual yes/no can select the guest's own text, never rewrite it.
-  if (decision !== undefined) return decision.trim() === '[fresh-picture]' ? 'request:' + ask : null;
-  const simple = /^selfie(?:\s+(\w+))?[!.]*$/i.exec(ask);
-  const preset = simple && scenes.get(simple[1]?.toLowerCase() ?? 'sparkles');
-  if (preset) return preset;
-  if (/\b(?:let['’]?s see|show me|see)\s+your favou?rite sparkly item[!.?]*$/i.test(ask)) return scenes.get('glitterbane')!;
-  const request = /^(?:hey[ ,!]+)?(?:please[ ,!]+)?(?:selfie|pic|photo|picture|image|portrait|draw|paint|illustrate|sketch|show me|let['’]?s see)\b|\b(?:draw|sketch|paint|illustrate|photograph)\s+.+|\b(?:make|take|snap|generate|send|give|create|see|get|have|want|love|need|show|render)\b.{0,55}\b(?:pic|picture|photo|image|portrait|selfie|drawing|painting)\b/i;
-  if (!request.test(ask) || /\b(?:love|like|saw)\s+(?:your|that|this|the)\b/i.test(ask)) return null;
-  return 'request:' + ask;
+  return ask;
+}
+
+// This is a public visual description, never a tool call, reference selector or file.
+export const cameraSignal = '[fresh-picture]';
+export function publicScene(answer: string): string | null {
+  const line = answer.trim();
+  if (!line.startsWith(cameraSignal + ' ')) return null;
+  const scene = line.slice(cameraSignal.length).trim();
+  if (!scene || scene.length > 600 ||
+      /[<>@#`{}\[\]\/\\$§\p{C}]|https?:|file:|data:|RESULT_PATH|session id:|discord-attach:|\d{7}|\byour favou?rite\b/iu.test(scene)) return null;
+  return 'request:' + scene;
 }
 
 export async function sessionImage(id:string|null, find:(id:string)=>Promise<string|null>) {
