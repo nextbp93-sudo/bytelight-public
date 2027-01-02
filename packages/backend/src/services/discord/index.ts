@@ -53,7 +53,10 @@ import { getPushService } from '../push.js';
 import { DISCORD_CONFIG, getDiscordConfig } from './config.js';
 import { splitResponse, formatChannelHistory, resolveEmoteShorthand, stripHouseStickerRefs, mentionsToNames } from './utils.js';
 import { getStickerByRef } from '../stickers.js';
-import { parseAttachmentMarkers } from './attach-markers.js';
+import { selfieScene, reserveSelfie, finishSelfie } from './selfie.js';
+import { getConfig } from '../db.js';
+import { isUserAllowedInServer } from './rules.js';
+import { ATTACH_MARKER_REGEX, parseAttachmentMarkers } from './attach-markers.js';
 import type { MessageBatch } from './types.js';
 import type { NormalizedImage } from '../runtimes/types.js';
 import type { AgentService } from '../agent.js';
@@ -755,6 +758,39 @@ export class DiscordService {
   private async generateAndReply(turn: ReplyTurn): Promise<void> {
     const { batch, threadId, threadName, isOwner, userId, channelId } = turn;
     const { firstMessage, lastMessage } = batch;
+    // This runs after normal Discord preflight, not from model output.
+    // No guest tool access. Require a single direct mention in the granted room.
+    if (!isOwner && turn.kind === 'answer' && batch.messages.length === 1) {
+      const check = () => {
+        const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
+        if (mode === 'ignore' || mode === 'read-only' ||
+            !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
+            lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
+        return selfieScene({
+          userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
+          botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
+          grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
+        });
+      };
+      const scene = check();
+      if (scene) {
+        if (!reserveSelfie()) return this.replyOrSend(lastMessage, 'Camera cooling down. Try again in a couple of minutes. ✨');
+        void (async () => {
+          try {
+            await this.replyOrSend(lastMessage, 'One fresh selfie coming up. 📸');
+            const { renderDiscordSelfie } = await import('../image-gen.js');
+            const { AttachmentBuilder } = await import('discord.js');
+            const result = await renderDiscordSelfie(scene);
+            if (check() === scene) await this.replyOrSend(lastMessage, { files: [new AttachmentBuilder(result.path)] });
+          } catch {
+            if (check() === scene) await this.replyOrSend(lastMessage, 'The camera missed that one. Try again later. ✨');
+          } finally {
+            finishSelfie();
+          }
+        })().catch(() => console.warn('[Discord] Selfie delivery failed'));
+        return;
+      }
+    }
     const ownerName = ownerDisplayName();
 
     // Who this turn answers, and how far to trust them (rules.ts). The operator's own
@@ -778,7 +814,7 @@ export class DiscordService {
       `Discord IDs for native actions: channelId=${channelId}, guildId=${batch.guildId ?? 'DM'}, lastMessageId=${lastMessage.id}.`,
       'Discord formatting: **bold**, *italic*, `code`, ```codeblocks```, > quotes, ||spoilers||.',
       'Max message length: 2000 chars (responses auto-split at 1900).',
-      'To post a stored file (a picture in data/files) as a real attachment, put [discord-attach:<fileId>] in your reply; the marker is removed and the file is attached.',
+      ...(isOwner ? ['To post a stored file (a picture in data/files) as a real attachment, put [discord-attach:<fileId>] in your reply; the marker is removed and the file is attached.'] : []),
       turn.kind === 'answer'
         ? 'Replying to the last message in this batch.'
         : 'Answering the room after a beat: the message below opened it, and the transcript holds everything said since.',
@@ -868,7 +904,9 @@ export class DiscordService {
     // [discord-attach:<fileId>] markers become real files on the message
     // and are stripped from the words (attach-markers.ts): a picture
     // goes into the channel as itself, not as a link.
-    const { text: cleanedResponse, files: attachments } = parseAttachmentMarkers(resolved);
+    const { text: cleanedResponse, files: attachments } = isOwner
+      ? parseAttachmentMarkers(resolved)
+      : { text: resolved.replace(ATTACH_MARKER_REGEX, ''), files: [] };
 
     // Attachment-only reply (no words left once the markers are stripped)
     if (isEffectivelyBlank(cleanedResponse)) {

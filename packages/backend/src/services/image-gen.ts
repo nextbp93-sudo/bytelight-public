@@ -18,6 +18,7 @@
  * OpenAI backend only works once its own key is set. Studio settings can
  * still switch it off.
  */
+import { sessionImage } from './discord/selfie.js';
 
 import { spawn } from 'child_process';
 import { promises as fs } from 'fs';
@@ -834,7 +835,17 @@ export function codexWorldLine(position: number, count = 1): string {
   return `${which}: use ${them} only for the setting and props (the place, environment, architecture, vehicles or objects, light and mood the scene happens in). ${count > 1 ? 'They are not people' : 'It is not a person'} and not a style reference.`;
 }
 
-async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
+
+export async function renderDiscordSelfie(scene: string) {
+  const settings = getImageGenSettings();
+  if (!settings.enabled || settings.backend !== 'codex') throw new Error('Camera off');
+  return generateViaCodex({
+    subjects: ['companion-a'], size: 'portrait',
+    prompt: 'Candid photorealistic front-camera selfie of the adult man in the references, fully dressed in charcoal shirt and silver locket, amber eyes, amused crooked grin, ' + scene,
+  }, true);
+}
+
+async function generateViaCodex(input: GenerateInput, isolated = false): Promise<GenerateResult> {
   const start = Date.now();
   const { guidance: sizeDesc } = resolveSize(input);
   const sizeGuidance = sizeDesc ? `Make it ${sizeDesc}.` : '';
@@ -897,6 +908,10 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
     const scanSessionId = (chunk: string) => {
       if (!sessionId) sessionId = /session id:\s*([0-9a-f-]{36})/i.exec(chunk)?.[1] ?? null;
     };
+    // Public deliveries must not use stdout paths or the global newest image.
+    const lookup = () => isolated
+      ? sessionImage(sessionId, id => findNewestCodexImage(start, id))
+      : findNewestCodexImage(start, sessionId);
     let settled = false;
     let lastSize = -1;
     let stableHits = 0;
@@ -929,7 +944,7 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
     const checkForImage = () => {
       void (async () => {
         try {
-          const p = foundPath ?? stdoutPath ?? (await findNewestCodexImage(start, sessionId));
+          const p = foundPath ?? (isolated ? null : stdoutPath) ?? (await lookup());
           if (!p) return;
           foundPath = p;
           const sz = (await fs.stat(p)).size;
@@ -957,7 +972,7 @@ async function generateViaCodex(input: GenerateInput): Promise<GenerateResult> {
       settle(() => reject(new ImageGenError(`Could not run codex CLI (${bin}): ${err.message}`)));
     });
     child.on('close', async (code) => {
-      const p = stdoutPath ?? (await findNewestCodexImage(start, sessionId).catch(() => null));
+      const p = (isolated ? null : stdoutPath) ?? (await lookup().catch(() => null));
       if (p) settle(() => resolve(p));
       else if (/rejected by the safety system|can't (help with|generate) that image|unable to generate that image/i.test(stdout + stderr)) {
         settle(() => reject(new ImageGenError('SAFETY_REFUSED: The image request was rejected by the safety system.')));
