@@ -7,7 +7,7 @@ const scenes = new Map([
 export function selfieScene(r: {
   userId:string; guildId:string|null; channelId:string; trust?:string; botId?:string;
   grant:string|null; content:string; bot:boolean; webhookId:string|null;
-}): string|null {
+}, decision?:string): string|null {
   if (!r.guildId || r.bot || r.webhookId || r.trust !== 'full' || !r.botId ||
       r.grant !== [r.userId,r.guildId,r.channelId].join(':')) return null;
   const text = r.content.trim();
@@ -15,6 +15,8 @@ export function selfieScene(r: {
   if (!mention || mention[1] !== r.botId || text.length > 600) return null;
   const ask = text.replace(mention[0], '').trim();
   if (!ask || /[<>\/\\$§\x00-\x08]|https?:|file:|data:|RESULT_PATH|session id:|discord-attach:/i.test(ask)) return null;
+  // A contextual yes/no can select the guest's own text, never rewrite it.
+  if (decision !== undefined) return decision.trim() === '[fresh-picture]' ? 'request:' + ask : null;
   const simple = /^selfie(?:\s+(\w+))?[!.]*$/i.exec(ask);
   const preset = simple && scenes.get(simple[1]?.toLowerCase() ?? 'sparkles');
   if (preset) return preset;

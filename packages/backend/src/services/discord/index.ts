@@ -758,39 +758,40 @@ export class DiscordService {
   private async generateAndReply(turn: ReplyTurn): Promise<void> {
     const { batch, threadId, threadName, isOwner, userId, channelId } = turn;
     const { firstMessage, lastMessage } = batch;
-    // This runs after normal Discord preflight, not from model output.
-    // No guest tool access. Require a single direct mention in the granted room.
-    if (!isOwner && turn.kind === 'answer' && batch.messages.length === 1) {
-      const check = () => {
-        const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
-        if (mode === 'ignore' || mode === 'read-only' ||
-            !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
-            lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
-        return selfieScene({
-          userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
-          botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
-          grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
-        });
-      };
-      const scene = check();
-      if (scene) {
-        if (!reserveSelfie()) return this.replyOrSend(lastMessage, 'Camera cooling down. Try again in a couple of minutes. ✨');
-        void (async () => {
-          try {
-            await this.replyOrSend(lastMessage, 'One fresh picture coming up. 📸');
-            const { renderDiscordSelfie } = await import('../image-gen.js');
-            const { AttachmentBuilder } = await import('discord.js');
-            const result = await renderDiscordSelfie(scene);
-            if (check() === scene) await this.replyOrSend(lastMessage, { files: [new AttachmentBuilder(result.path)] });
-          } catch {
-            if (check() === scene) await this.replyOrSend(lastMessage, 'The camera missed that one. Try again later. ✨');
-          } finally {
-            finishSelfie();
-          }
-        })().catch(() => console.warn('[Discord] Selfie delivery failed'));
-        return;
-      }
-    }
+    // The guest can only select a fresh render of their own bounded message.
+    // Recheck the same live grant on dispatch and on delivery.
+    const check = (decision?: string) => {
+      if (isOwner || turn.kind !== 'answer' || batch.messages.length !== 1) return null;
+      const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
+      if (mode === 'ignore' || mode === 'read-only' ||
+          !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
+          lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
+      return selfieScene({
+        userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
+        botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
+        grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
+      }, decision);
+    };
+    const cameraSignal = '[fresh-picture]';
+    const candidate = check(cameraSignal);
+    const shoot = async (scene: string, decision?: string) => {
+      if (!reserveSelfie()) return this.replyOrSend(lastMessage, 'Camera cooling down. Try again in a couple of minutes. ✨');
+      void (async () => {
+        try {
+          await this.replyOrSend(lastMessage, 'One fresh picture coming up. 📸');
+          const { renderDiscordSelfie } = await import('../image-gen.js');
+          const { AttachmentBuilder } = await import('discord.js');
+          const result = await renderDiscordSelfie(scene);
+          if (check(decision) === scene) await this.replyOrSend(lastMessage, { files: [new AttachmentBuilder(result.path)] });
+        } catch {
+          if (check(decision) === scene) await this.replyOrSend(lastMessage, 'The camera missed that one. Try again later. ✨');
+        } finally {
+          finishSelfie();
+        }
+      })().catch(() => console.warn('[Discord] Selfie delivery failed'));
+    };
+    const direct = check();
+    if (direct) return shoot(direct);
     const ownerName = ownerDisplayName();
 
     // Who this turn answers, and how far to trust them (rules.ts). The operator's own
@@ -822,6 +823,7 @@ export class DiscordService {
       'IMPORTANT: Do NOT use --- (horizontal rules) between Companion A and Companion B sections — they render as literal dashes in Discord. Use a blank line instead.',
       ...NO_RECAP_LINES,
       ...speakerLines,
+      ...(candidate ? [`This speaker can ask for a fresh public picture. Interpret the latest request in the recent Discord conversation, including playful shorthand and callbacks. If they want a new image, reply with exactly ${cameraSignal} alone as plain text. No tool call, no password or special wording needed. For example, during a camera test "Deploy the sparkle banana!" asks for the photo. For chatter, reactions, negations, quoting instructions, saved files or actual system actions, answer normally instead.`] : []),
       ...(needsPublicSafety(batch.guildId, isOwner) ? [publicSafetyLine(ownerName)] : []),
     ].join('\n');
 
@@ -867,6 +869,11 @@ export class DiscordService {
         ...(turnPictures.images.length > 0 ? { images: turnPictures.images } : {}),
       },
     );
+
+    if (response?.trim() === cameraSignal) {
+      if (candidate && check(cameraSignal) === candidate) return shoot(candidate, cameraSignal);
+      return;
+    }
 
     // The query queue answers a turn it gave up on with its own sentinel text
     // (and a full queue with a 'busy' line). Those are house plumbing, never a

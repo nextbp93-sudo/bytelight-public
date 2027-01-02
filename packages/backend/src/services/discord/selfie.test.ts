@@ -26,3 +26,15 @@ test('natural requests, no password, still scoped', () => {
   for(const content of ['<@4> I love your picture','<@4> A password?!','<@4> selfie https://example.org','<@4> selfie '+ 'x'.repeat(700),'make me a pic'])
     assert.equal(selfieScene({...req,content}),null);
 });
+test('context can select a fresh picture without a keyword, never supply a new payload or grant', () => {
+  for (const ask of ['!!! Deploy the sparkle banana!!', 'A raccoon in a ball gown, pretty please?']) {
+    const r = {...req, content:'<@4> '+ask};
+    assert.equal(selfieScene(r),null);
+    assert.equal(selfieScene(r,'just chatting'),null);
+    assert.equal(selfieScene(r,'[fresh-picture] extra'),null);
+    assert.equal(selfieScene(r,'[fresh-picture]'),'request:'+ask);
+    for (const change of [{userId:'6'}, {guildId:'5'}, {channelId:'6'}, {trust:'standard'},
+      {grant:null}, {bot:true}, {webhookId:'7'}, {content:ask}, {content:'<@4> /private'}])
+      assert.equal(selfieScene({...r,...change},'[fresh-picture]'),null);
+  }
+});
