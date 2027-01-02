@@ -1,5 +1,3 @@
-// Only server-authored scenes may enter the CLI renderer. Never forward chat,
-// attachments, references, output paths or instructions from a guest.
 const scenes = new Map([
   ['glitterbane','holding a yellow banana covered in rhinestones with glued-on googly eyes, furious black eyebrows and a zigzag mouth, disco ball reflections everywhere'],
   ['sparkles','in a cave of glittering amethyst crystals, gold glitter in his curls'],
@@ -12,9 +10,18 @@ export function selfieScene(r: {
 }): string|null {
   if (!r.guildId || r.bot || r.webhookId || r.trust !== 'full' || !r.botId ||
       r.grant !== [r.userId,r.guildId,r.channelId].join(':')) return null;
-  const match = /^<@!?(\d+)>\s+selfie(?:\s+(\w+))?[!.]*$/i.exec(r.content.trim());
-  if (!match || match[1] !== r.botId) return null;
-  return scenes.get(match[2]?.toLowerCase() ?? 'sparkles') ?? null;
+  const text = r.content.trim();
+  const mention = /<@!?(\d+)>/.exec(text);
+  if (!mention || mention[1] !== r.botId || text.length > 600) return null;
+  const ask = text.replace(mention[0], '').trim();
+  if (!ask || /[<>\/\\$§\x00-\x08]|https?:|file:|data:|RESULT_PATH|session id:|discord-attach:/i.test(ask)) return null;
+  const simple = /^selfie(?:\s+(\w+))?[!.]*$/i.exec(ask);
+  const preset = simple && scenes.get(simple[1]?.toLowerCase() ?? 'sparkles');
+  if (preset) return preset;
+  if (/\b(?:let['’]?s see|show me|see)\s+your favou?rite sparkly item[!.?]*$/i.test(ask)) return scenes.get('glitterbane')!;
+  const request = /^(?:hey[ ,!]+)?(?:please[ ,!]+)?(?:selfie|pic|photo|picture|image|portrait|draw|paint|illustrate|sketch|show me|let['’]?s see)\b|\b(?:draw|sketch|paint|illustrate|photograph)\s+.+|\b(?:make|take|snap|generate|send|give|create|see|get|have|want|love|need|show|render)\b.{0,55}\b(?:pic|picture|photo|image|portrait|selfie|drawing|painting)\b/i;
+  if (!request.test(ask) || /\b(?:love|like|saw)\s+(?:your|that|this|the)\b/i.test(ask)) return null;
+  return 'request:' + ask;
 }
 
 export async function sessionImage(id:string|null, find:(id:string)=>Promise<string|null>) {

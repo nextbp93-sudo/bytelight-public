@@ -777,7 +777,7 @@ export class DiscordService {
         if (!reserveSelfie()) return this.replyOrSend(lastMessage, 'Camera cooling down. Try again in a couple of minutes. ✨');
         void (async () => {
           try {
-            await this.replyOrSend(lastMessage, 'One fresh selfie coming up. 📸');
+            await this.replyOrSend(lastMessage, 'One fresh picture coming up. 📸');
             const { renderDiscordSelfie } = await import('../image-gen.js');
             const { AttachmentBuilder } = await import('discord.js');
             const result = await renderDiscordSelfie(scene);

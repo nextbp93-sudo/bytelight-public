@@ -18,3 +18,11 @@ test('no global fallback when the camera has no session', async () => {
   const valid='abcdef12-1234-1234-1234-123456789abc';
   assert.equal(await sessionImage(valid,async id=>id),valid);
 });
+test('natural requests, no password, still scoped', () => {
+  for(const content of ['<@4> yayayaya! Wooooo! Okay let’s see your favorite sparkly item!!','<@4> make me a pic of a purple dragon','hey <@!4> can I get a selfie of you on Mars?', '<@4> draw a moonlit pond']) {
+    assert.ok(selfieScene({...req,content}),content);
+    assert.equal(selfieScene({...req,content,userId:'6'}),null);
+  }
+  for(const content of ['<@4> I love your picture','<@4> A password?!','<@4> selfie https://example.org','<@4> selfie '+ 'x'.repeat(700),'make me a pic'])
+    assert.equal(selfieScene({...req,content}),null);
+});
