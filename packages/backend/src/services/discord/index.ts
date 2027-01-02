@@ -529,7 +529,8 @@ export class DiscordService {
         aboutOwner: aboutOwner !== null,
         names: companionNames(),
       });
-      const judged: JudgeCall = judgeCall(judgeInput);
+      const judged: JudgeCall = gateMode === 'chime-in' && this.scopedCameraAsk(batch, isOwner, userId, channelId)
+        ? 'answer' : judgeCall(judgeInput);
       const bar = beatBarOf(judgeInput);
 
       // Run preflight checks. A bot turn the judge is holding is not counted
@@ -750,6 +751,20 @@ export class DiscordService {
     }
   }
 
+  private scopedCameraAsk(batch: MessageBatch, isOwner: boolean, userId: string, channelId: string): string | null {
+      const { lastMessage } = batch;
+      if (isOwner || batch.messages.length !== 1) return null;
+      const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
+      if (mode === 'ignore' || mode === 'read-only' ||
+          !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
+          lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
+      return cameraRequest({
+        userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
+        botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
+        grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
+      });
+  }
+
   /**
    * Everything after the message is stored: the prompt, the turn, the reply in
    * the channel. An answer now comes here straight from _processBatch; a beat
@@ -761,16 +776,7 @@ export class DiscordService {
     // Bind permission to the original message, not the generated description.
     // Recheck the same live grant on dispatch and on delivery.
     const check = () => {
-      if (isOwner || turn.kind !== 'answer' || batch.messages.length !== 1) return null;
-      const mode = gateModeFor(channelId, batch.guildId, DISCORD_CONFIG.requireMentionInGuilds, batch.parentChannelId);
-      if (mode === 'ignore' || mode === 'read-only' ||
-          !isUserAllowedInServer(userId, batch.guildId) || userId !== lastMessage.author.id ||
-          lastMessage.channelId !== channelId || lastMessage.guildId !== batch.guildId) return null;
-      return cameraRequest({
-        userId, guildId: batch.guildId, channelId, trust: getUserRule(userId)?.trustLevel,
-        botId: this.client.user?.id, bot: lastMessage.author.bot, webhookId: lastMessage.webhookId,
-        grant: getConfig('discord.selfieGrant'), content: lastMessage.content,
-      });
+      return turn.kind === 'answer' ? this.scopedCameraAsk(batch, isOwner, userId, channelId) : null;
     };
     const candidate = check();
     const shoot = async (scene: string) => {

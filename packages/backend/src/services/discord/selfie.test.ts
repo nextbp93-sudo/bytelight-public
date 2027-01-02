@@ -24,7 +24,7 @@ test('all eligible messages require a separate, composed camera decision', () =>
     assert.equal(cameraRequest(r), ask);
     assert.equal(publicScene(ask), null);
     for (const change of [{userId:'6'}, {guildId:'5'}, {channelId:'6'}, {trust:'standard'},
-      {grant:null}, {bot:true}, {webhookId:'7'}, {content:ask}, {content:'<@4> /private'},
+      {grant:null}, {bot:true}, {webhookId:'7'}, {content:'nice weather'}, {content:'<@4> /private'},
       {content:'<@4> '+ 'x'.repeat(700)}])
       assert.equal(cameraRequest({...r,...change}),null);
   }
@@ -37,4 +37,14 @@ test('only a bounded public scene, not a bare decision or attachment', () => {
     'photo 1234567890', 'C:\\private'])
     assert.equal(publicScene('[fresh-picture] '+bad),null);
   assert.equal(publicScene('quote [fresh-picture] fox'),null);
+});
+
+test('natural untagged image asks work only for the scoped guest', () => {
+  for (const content of ['lol ash please, can you make the picture?', 'Could you draw a sparkly fox?', 'Please make me a selfie']) {
+    assert.equal(cameraRequest({...req, content}), content);
+    assert.equal(cameraRequest({...req, content, userId:'8'}), null);
+    assert.equal(cameraRequest({...req, content, channelId:'8'}), null);
+  }
+  for (const content of ['I love your picture', 'she asked if you can make a picture', '<@9> can you make a picture?'])
+    assert.equal(cameraRequest({...req, content}), null);
 });

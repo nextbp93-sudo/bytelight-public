@@ -6,8 +6,11 @@ export function cameraRequest(r: {
       r.grant !== [r.userId,r.guildId,r.channelId].join(':')) return null;
   const text = r.content.trim();
   const mention = /<@!?(\d+)>/.exec(text);
-  if (!mention || mention[1] !== r.botId || text.length > 600) return null;
-  const ask = text.replace(mention[0], '').trim();
+  if ((mention && mention[1] !== r.botId) || text.length > 600) return null;
+  const ask = mention ? text.replace(mention[0], '').trim() : text;
+  // Untagged room talk needs a directed, affirmative image ask before it
+  // can even reach the separate public-scene decision.
+  if (!mention && !/^(?:(?:lol|hey|ash|please)[,!]?\s+)*(?:(?:can|could|would|will) you\s+)?(?:please\s+)?(?:(?:make|generate|create|send|show|take)\b[^.!?]*\b(?:picture|pic|image|selfie|photo)\b|(?:draw|paint|illustrate)\s+\S)/i.test(ask)) return null;
   if (!ask || /[<>\/\\$§\x00-\x08]|https?:|file:|data:|RESULT_PATH|session id:|discord-attach:/i.test(ask)) return null;
   return ask;
 }
